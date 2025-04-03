@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Document from "@/components/Document";
+import { Providers } from "@/app/providers";
 import "./globals.css";
 
 
@@ -12,5 +14,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return children;
+  return (
+    <Document>
+      <Providers>{children}</Providers>
+    </Document>
+  )
 }

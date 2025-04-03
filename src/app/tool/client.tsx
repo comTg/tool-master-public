@@ -20,7 +20,7 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger
-} from "@/components/ui/tooltip";
+} from "@/components/ui/tooltip_white";
 import { LetterText, FileImage } from "lucide-react";
 import Logo from "@/components/shared/Logo";
 
@@ -94,7 +94,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                               isActive={isItemActive(item)}
                             >
                               <div 
-                                className="flex items-center gap-2 p-[8px]"
+                                className="flex items-center gap-2 p-[8px] cursor-pointer"
                                 onClick={() => handleItemClick(item)}
                               >
                                 <item.icon className="w-4 h-4 shrink-0" />
