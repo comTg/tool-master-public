@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Sidebar,
@@ -21,7 +21,7 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from "@/components/ui/tooltip_white";
-import { LetterText, FileImage } from "lucide-react";
+import { LetterText, FileImage, House } from "lucide-react";
 import Logo from "@/components/shared/Logo";
 
 interface MenuItem {
@@ -56,6 +56,15 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
   const handleItemClick = (item: MenuItem) => {
     console.log('handle item click', item);
     router.push(item.url || item.href || "/");
+  }
+
+  // 判断是否在工具首页
+  const isToolHome = useMemo(() => {
+    return pathname !== "/tool";
+  }, [pathname]);
+
+  const goToToolHome = () => {
+    router.push("/tool");
   }
 
   const isItemActive = (item: MenuItem) => {
@@ -144,8 +153,9 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
           <SidebarFooter />
         </Sidebar>
         <main className="flex-1 flex flex-col">
-          <div className="p-2">
+          <div className="flex items-center gap-2 p-2">
             <SidebarTrigger />
+            {isToolHome && <House className="cursor-pointer" onClick={goToToolHome} />}
           </div>
           <div className="flex-1">{children}</div>
         </main>
