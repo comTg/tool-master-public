@@ -21,7 +21,7 @@ export function ResultPreview({ resultImage, format, onCopy, onDownload }: Resul
   return (
     <div className="h-full flex flex-col border border-gray-200 rounded-lg overflow-hidden">
       <div className="p-3 border-b flex items-center justify-between bg-gray-50">
-        <p className="font-medium">转换结果 (.{format})</p>
+        <p className="font-medium">{format}</p>
         <div className="flex gap-2">
           <Button
             variant="outline"
