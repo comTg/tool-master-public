@@ -36,12 +36,12 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
   const sidebarItems: MenuItem[] = [
     {
       title: "文本处理",
-      url: "/#text",
+      url: "/tool/#text",
       icon: LetterText
     },
     {
       title: "图片处理",
-      url: "/#image",
+      url: "/tool/#image",
       icon: FileImage 
     },
   ]
@@ -55,6 +55,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
 
   const handleItemClick = (item: MenuItem) => {
     console.log('handle item click', item);
+    router.push(item.url || item.href || "/");
   }
 
   const isItemActive = (item: MenuItem) => {
