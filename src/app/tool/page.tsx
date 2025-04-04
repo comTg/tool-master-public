@@ -1,5 +1,6 @@
 
-import { Images } from "lucide-react";
+import { Images, ALargeSmall } from "lucide-react";
+
 import AppItem from "@/components/tool/AppItem";
 const ToolApp = [
   {
@@ -7,6 +8,12 @@ const ToolApp = [
     description: "Convert Webp to other formats",
     icon: Images,
     href: "/tool/webp-converter",
+  },
+  {
+    title: "Text Converter",
+    description: "Convert text to other formats",
+    icon: ALargeSmall,
+    href: "/tool/text-converter",
   }
 ]
 
