@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Play, Trash2, Maximize2, Minimize2, ChevronDown, Terminal } from "lucide-react";
+import { Play, Trash2, Maximize2, Minimize2, ChevronDown, Terminal, Copy, Check } from "lucide-react";
 import { FullScreen, useFullScreenHandle } from "react-full-screen";
 import CodeEditor from "./CodeEditor";
+import { cn } from "@/lib/utils";
 
 // 默认的JavaScript代码示例
 const DEFAULT_CODE = `// 在这里编写JavaScript代码
@@ -32,13 +33,25 @@ interface ConsoleOutput {
   content: string;
 }
 
-export default function CodeExecutor() {
-  const [code, setCode] = useState<string>("");
+interface CodeExecutorProps {
+  initialCode?: string;
+  title?: string;
+  description?: string;
+}
+
+export default function CodeExecutor({ 
+  initialCode = 'console.log("Hello, world!");',
+  title = "代码编辑器",
+  description
+}: CodeExecutorProps) {
+  const [code, setCode] = useState<string>(initialCode);
   const [outputs, setOutputs] = useState<ConsoleOutput[]>([]);
   const [isExecuting, setIsExecuting] = useState<boolean>(false);
   const [showResults, setShowResults] = useState<boolean>(false);
   const fullScreenHandle = useFullScreenHandle();
   const containerRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
 
   // 执行代码
   const executeCode = () => {
@@ -235,6 +248,7 @@ export default function CodeExecutor() {
         window.dispatchEvent(event);
       }, 100);
     }
+    setIsFullscreen(!fullScreenHandle.active);
   };
 
   // 切换结果面板显示
@@ -244,6 +258,13 @@ export default function CodeExecutor() {
 
   // 计算编辑器高度
   const editorHeight = fullScreenHandle.active ? "100%" : "450px";
+
+  // 复制代码
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
     <div className="w-full relative" ref={containerRef}>
@@ -264,49 +285,67 @@ export default function CodeExecutor() {
           {/* 代码编辑区域 */}
           <div className={`w-full max-w-full ${fullScreenHandle.active ? 'flex-1 flex flex-col' : ''}`}>
             <Card className={`${fullScreenHandle.active ? 'h-full flex flex-col' : 'w-full max-w-full'}`}>
-              <CardHeader className={`py-3 ${fullScreenHandle.active ? 'flex-shrink-0' : ''}`}>
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2 overflow-hidden">
-                    <CardTitle>代码编辑器</CardTitle>
+              <CardHeader className={cn("flex justify-between flex-row items-center p-4 pb-0", 
+                isFullscreen && "flex-shrink-0")}>
+                <div className="flex gap-2 items-center">
+                  <CardTitle className="text-lg">{title || "代码编辑器"}</CardTitle>
+                  {description && (
+                    <CardDescription>{description}</CardDescription>
+                  )}
+                  <Button
+                    onClick={loadExampleCode}
+                    variant="ghost"
+                    size="sm"
+                    className="cursor-pointer"
+                  >
+                    加载示例
+                  </Button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button 
+                    onClick={clearCode}
+                    variant="outline"
+                    size="sm"
+                    className="cursor-pointer"
+                  >
+                    <Trash2 className="mr-1 h-4 w-4" />
+                    清空
+                  </Button>
+                  <Button
+                    onClick={executeCode}
+                    variant="default"
+                    size="sm"
+                    disabled={isExecuting}
+                    className="cursor-pointer"
+                  >
+                    <Play className="mr-1 h-4 w-4" />
+                    运行代码
+                  </Button>
+                  <div className="flex items-center gap-1">
                     <Button
-                      onClick={loadExampleCode}
                       variant="outline"
-                      size="sm"
-                      className="cursor-pointer ml-2"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground" 
+                      title="复制代码"
+                      onClick={handleCopyCode}
                     >
-                      加载示例
+                      {copied ? 
+                        <Check className="h-4 w-4" /> : 
+                        <Copy className="h-4 w-4" />
+                      }
                     </Button>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Button 
-                      onClick={clearCode}
+                    <Button
                       variant="outline"
-                      size="sm"
-                      className="cursor-pointer"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground"
+                      title={isFullscreen ? "退出全屏" : "全屏"}
+                      onClick={toggleFullScreen}
                     >
-                      <Trash2 className="mr-1 h-4 w-4" />
-                      清空
+                      {isFullscreen ? 
+                        <Minimize2 className="h-4 w-4" /> : 
+                        <Maximize2 className="h-4 w-4" />
+                      }
                     </Button>
-                    <Button 
-                      onClick={executeCode}
-                      disabled={isExecuting || !code.trim()}
-                      size="sm"
-                      className="cursor-pointer"
-                    >
-                      <Play className="mr-1 h-4 w-4" />
-                      运行代码
-                    </Button>
-                    {!fullScreenHandle.active && (
-                      <Button 
-                        onClick={toggleFullScreen}
-                        variant="outline"
-                        size="sm"
-                        className="cursor-pointer"
-                      >
-                        <Maximize2 className="mr-1 h-4 w-4" />
-                        全屏
-                      </Button>
-                    )}
                   </div>
                 </div>
               </CardHeader>
