@@ -1,3 +1,5 @@
+"use client";
+
 import { ConversionFormat } from "@/components/tool/webp-converter/ConversionButtons";
 import GIF from 'gif.js';
 import { WebPRiffParser } from './libwebp';
@@ -128,6 +130,26 @@ export class ImageConverter {
       img.src = URL.createObjectURL(webpFile);
     });
   }
+
+  static async fetchToSharpConverter(webpFile: File): Promise<string> {
+    const formData = new FormData();
+    formData.append("file", webpFile);
+
+    const response = await fetch("/api/webp-to-gif", {
+      method: "POST",
+      body: formData,
+    });
+
+    if (response.ok) {
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      return url;
+    } else {
+      const data = await response.json();
+      throw new Error(data.message || "转换失败，无法从Sharp转换器获取结果");
+    }
+
+  }
   
   /**
    * 将动态WebP转换为GIF
@@ -135,6 +157,15 @@ export class ImageConverter {
    * @returns GIF数据URL
    */
   static async convertAnimatedWebpToGif(webpFile: File): Promise<string> {
+
+    try {
+      // 尝试使用sharp转换
+      const url = await ImageConverter.fetchToSharpConverter(webpFile);
+      return url;
+    } catch (error) {
+      console.warn(error);
+    }
+
     // 尝试找到worker脚本
     let workerPath;
     try {
