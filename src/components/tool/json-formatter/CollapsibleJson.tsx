@@ -14,8 +14,11 @@ export const CollapsibleJson: React.FC<CollapsibleJsonProps> = ({
   initialCollapsed = false,
   level = 0,
 }) => {
-  // 大于1级的默认折叠，提高初始渲染性能
-  const shouldCollapse = level === 2 ? initialCollapsed : true;
+  // 折叠逻辑：
+  // 1. 0级和1级默认展开
+  // 2. 2级及以上默认折叠
+  // 3. 如果initialCollapsed=true，则覆盖上述规则，全部折叠
+  const shouldCollapse = initialCollapsed || (level >= 2);
   const [collapsed, setCollapsed] = useState(shouldCollapse);
   
   const isObject = data !== null && typeof data === "object";
@@ -107,7 +110,7 @@ export const CollapsibleJson: React.FC<CollapsibleJsonProps> = ({
             )}
             <CollapsibleJson
               data={value}
-              initialCollapsed={true}
+              initialCollapsed={false}
               level={level + 1}
             />
             {index < Object.entries(data as Record<string, unknown>).length - 1 && (

@@ -291,6 +291,7 @@ export default function JsonFormatter({ inputText, setInputText }: JsonFormatter
                         <CollapsibleJson 
                           data={parsedJson} 
                           initialCollapsed={false}
+                          level={0}
                         />
                       </div>
                     )
