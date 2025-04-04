@@ -10,7 +10,7 @@ export default function TextConverter() {
   const [outputText, setOutputText] = useState("");
 
   return (
-    <div className="container mx-auto p-6 py-8">
+    <div className="mx-auto p-6 py-8">
       <h1 className="text-3xl font-bold mb-6">文本编码转换工具</h1>
       
       <Card className="w-full">

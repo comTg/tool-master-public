@@ -62,7 +62,7 @@ export default function WebpConverter() {
   };
 
   return (
-    <div className="container mx-auto p-6">
+    <div className="mx-auto p-6">
       <div className="mb-6">
         <h1 className="text-2xl font-bold mb-2">WebP 转换工具</h1>
         <p className="text-gray-500">将 WebP 图像转换为 GIF、PNG 或 JPG 格式</p>

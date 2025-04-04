@@ -1,5 +1,5 @@
 
-import { Images, ALargeSmall } from "lucide-react";
+import { Images, ALargeSmall, FileJson } from "lucide-react";
 
 import AppItem from "@/components/tool/AppItem";
 const ToolApp = [
@@ -14,6 +14,12 @@ const ToolApp = [
     description: "Convert text to other formats",
     icon: ALargeSmall,
     href: "/tool/text-converter",
+  },
+  {
+    title: "JSON Formatter",
+    description: "Format JSON to other formats",
+    icon: FileJson,
+    href: "/tool/json-formatter",
   }
 ]
 
