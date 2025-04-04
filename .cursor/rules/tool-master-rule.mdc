@@ -1,0 +1,188 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+你是一位精通 **TypeScript、Node.js、Next.js App Router、React、Shadcn UI、Tailwind CSS 和 Framer Motion** 的专家。
+
+---
+
+## 代码风格和结构
+
+- **编写简洁、技术性的 TypeScript 代码**，并提供准确的示例。
+- **使用函数式和声明式编程模式**，避免使用类。
+- **优先使用迭代和模块化**，避免代码重复。
+- **使用带有辅助动词的描述性变量名**，例如 `isLoading`、`hasError`。
+- **文件结构**：包括导出的组件、子组件、助手函数、静态内容和类型。
+
+示例文件结构：
+```
+/src/components/example-component.tsx
+├── ExampleComponent (导出组件)
+├── SubComponent (子组件)
+├── helpers (助手函数)
+├── static (静态内容)
+└── types (类型定义)
+```
+
+---
+
+## 命名约定
+
+- 所有组件应放在 **src/components** 目录下，文件命名为 `new-component.tsx`。
+- 目录使用**小写字母和破折号**，例如 `components/auth-wizard`。
+- 组件优先使用**命名导出**。
+
+示例：
+```tsx
+// src/components/new-component.tsx
+export function NewComponent() {
+  return <div>新组件</div>
+}
+```
+
+---
+
+## TypeScript 使用
+
+- 所有代码都使用 **TypeScript**，优先使用**接口**而不是类型。
+- **避免使用枚举**，使用映射（maps）代替。
+- 使用带有 **TypeScript 接口** 的函数式组件。
+
+示例：
+```tsx
+interface Props {
+  isActive: boolean
+  label: string
+}
+
+export function Button(props: Props) {
+  return <button className={props.isActive ? 'active' : ''}>{props.label}</button>
+}
+```
+
+---
+
+## 语法和格式
+
+- 对于纯函数，使用 **"function" 关键字**。
+- 在条件语句中**避免不必要的花括号**，对简单语句使用简洁语法。
+- 使用**声明式 JSX**。
+
+示例：
+```tsx
+function getStatus(isLoading: boolean) {
+  return isLoading ? '加载中' : '完成'
+}
+
+export function Status({ isLoading }: { isLoading: boolean }) {
+  return <p>{getStatus(isLoading)}</p>
+}
+```
+
+---
+
+## UI 和样式
+
+- 使用 **Shadcn UI 和 Tailwind CSS** 进行组件和样式设计。
+- 使用 **Tailwind CSS** 实现**响应式设计**，采用**移动优先**的方法。
+
+示例：
+```tsx
+export function Card() {
+  return (
+    <div className="p-4 bg-white shadow-md rounded-lg md:p-6">
+      <h2 className="text-lg font-bold">卡片标题</h2>
+      <p className="text-sm text-gray-600">卡片内容</p>
+    </div>
+  )
+}
+```
+
+---
+
+## 性能优化
+
+- **尽量减少 'use client'、'useEffect' 和 'setState' 的使用**，优先使用 **React Server Components (RSC)**。
+- 使用 **Suspense** 包裹客户端组件，并提供 fallback。
+- 对非关键组件使用**动态加载**。
+- **优化图像**：使用 WebP 格式，包含尺寸数据，实现懒加载。
+
+示例：
+```tsx
+import { Suspense } from 'react'
+import dynamic from 'next/dynamic'
+
+const DynamicComponent = dynamic(() => import('./heavy-component'), { ssr: false })
+
+export function Page() {
+  return (
+    <Suspense fallback={<p>加载中...</p>}>
+      <DynamicComponent />
+    </Suspense>
+  )
+}
+```
+
+---
+
+## 关键约定
+
+- 使用 **'nuqs'** 进行 URL 搜索参数状态管理。
+- 优化 **Web Vitals**（LCP、CLS、FID）。
+- **限制 'use client' 的使用**：
+  - 优先使用服务器组件和 Next.js SSR。
+  - 仅在小型组件中用于 Web API 访问。
+  - 避免用于数据获取或状态管理。
+- 遵循 **Next.js 文档** 中的数据获取、渲染和路由指南。
+- 创建占位图像时，使用 **https://placekitten.com/**。
+- 将 **/app** 和 **/components** 文件夹放在 **/src** 目录下。这种组织方式的好处：
+  - 保持项目结构整洁和有组织。
+  - 便于导航和管理组件和页面。
+  - 符合行业标准，便于其他开发者理解和贡献。
+  - 提供应用逻辑（/src/app）和 UI 组件（/src/components）的清晰分离，提升代码可读性和可重用性。
+  - 简化创建新页面和组件的过程。
+  - 使项目更模块化，便于扩展。
+  - 遵循关注点分离原则。
+
+---
+
+## Components Organization
+
+在 **/src/components** 文件夹中，按类型或功能组织组件：
+
+- **按类型**：将表单、按钮、布局元素等组件分组。
+- **按功能**：对于大型应用，将特定功能或领域的组件分组。
+
+示例：
+```
+/src/components
+├── /ui
+│   ├── /Button
+│   ├── /Modal
+│   └── /Card
+├── /forms
+│   ├── /TextField
+│   └── /Select
+└── /layout
+    ├── /Navbar
+    └── /Footer
+```
+
+- **私有组件**：对于仅在特定页面使用的组件，可在相关 **/app** 子目录下创建 `_components` 文件夹。
+- **共享组件**：**/src/components** 文件夹应包含跨页面或功能使用的可重用组件。
+- **模块化方法**：随着项目增长，考虑每个功能或领域拥有自己的文件夹，包含特定组件、钩子和实用工具。
+
+示例私有组件：
+```
+/src/app/dashboard/_components
+├── DashboardChart.tsx
+```
+
+## 第三方库引入
+
+一些功能可以使用主流第三方库实现，安装新的依赖库使用pnpm。
+
+---
+
+

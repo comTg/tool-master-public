@@ -1,4 +1,4 @@
-import { Images, ALargeSmall, FileJson, QrCode, Code } from "lucide-react";
+import { Images, ALargeSmall, FileJson, QrCode, Code, FileCode2 } from "lucide-react";
 
 import AppItem from "@/components/tool/AppItem";
 const ToolApp = [
@@ -31,6 +31,12 @@ const ToolApp = [
     description: "Write and run JavaScript code in browser",
     icon: Code,
     href: "/tool/code-runner",
+  },
+  {
+    title: "Code Compare",
+    description: "Compare two code files",
+    icon: FileCode2,
+    href: "/tool/code-compare",
   }
 ]
 
