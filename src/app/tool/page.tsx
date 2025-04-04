@@ -1,5 +1,4 @@
-
-import { Images, ALargeSmall, FileJson } from "lucide-react";
+import { Images, ALargeSmall, FileJson, QrCode } from "lucide-react";
 
 import AppItem from "@/components/tool/AppItem";
 const ToolApp = [
@@ -20,6 +19,12 @@ const ToolApp = [
     description: "Format JSON to other formats",
     icon: FileJson,
     href: "/tool/json-formatter",
+  },
+  {
+    title: "QR Code Tool",
+    description: "Generate and scan QR codes easily",
+    icon: QrCode,
+    href: "/tool/qr-code",
   }
 ]
 
