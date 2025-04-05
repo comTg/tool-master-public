@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import { Tldraw } from '@tldraw/tldraw'
 import '@tldraw/tldraw/tldraw.css'
 import { WhiteboardToolbar } from './WhiteboardToolbar'
@@ -12,14 +12,41 @@ interface WhiteboardProps {
 
 export function Whiteboard({ className = '' }: WhiteboardProps) {
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  
+  // 监听全屏状态变化
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement)
+    }
+    
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange)
+    }
+  }, [])
   
   const toggleFullscreen = useCallback(() => {
-    setIsFullscreen(!isFullscreen)
-  }, [isFullscreen])
+    if (!containerRef.current) return
+    
+    if (!document.fullscreenElement) {
+      // 进入全屏
+      containerRef.current.requestFullscreen().catch(err => {
+        console.error(`全屏错误: ${err.message}`)
+      })
+    } else {
+      // 退出全屏
+      document.exitFullscreen().catch(err => {
+        console.error(`退出全屏错误: ${err.message}`)
+      })
+    }
+  }, [])
 
   return (
-    // <Card className={`whiteboard-container overflow-hidden border ${isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'h-[calc(100vh-6rem)]'} ${className}`}>
-      <div className={`whiteboard-container overflow-hidden relative ${isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'h-[calc(100vh-4rem)]'} p-0 ${className}`}>
+      <div 
+        ref={containerRef}
+        className={`whiteboard-container overflow-hidden relative ${isFullscreen ? 'bg-white' : 'h-[calc(100vh-4rem)]'} p-0 ${className}`}
+      >
         <Tldraw 
           components={{
             InFrontOfTheCanvas: () => (
@@ -28,6 +55,5 @@ export function Whiteboard({ className = '' }: WhiteboardProps) {
           }}
         />
       </div>
-    // </Card>
   )
 } 

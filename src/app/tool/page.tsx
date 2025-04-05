@@ -1,8 +1,10 @@
 "use client";
 
 import { Images, ALargeSmall, FileJson, QrCode, Code, FileCode2, Palette, Brush } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import AppItem from "@/components/tool/AppItem";
+
 const ToolApp = [
   {
     title: "文本处理",
@@ -95,11 +97,55 @@ const ToolApp = [
 ]
 
 export default function ToolHome() {
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    // 初始页面加载时处理hash
+    const hash = window.location.hash.substring(1);
+    if (hash && sectionRefs.current[hash]) {
+      // 滚动到元素位置
+      sectionRefs.current[hash]?.scrollIntoView({ behavior: "smooth" });
+    }
+
+    // 监听hash变更事件
+    const handleHashChange = () => {
+      const newHash = window.location.hash.substring(1);
+      if (newHash && sectionRefs.current[newHash]) {
+        sectionRefs.current[newHash]?.scrollIntoView({ behavior: "smooth" });
+      }
+    };
+
+    window.addEventListener('hashchange', handleHashChange);
+    
+    // 清理函数
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, []);
+
   return (
     <div className="mx-auto p-6">
+      {/* 简单导航栏 */}
+      {/* <div className="flex flex-wrap gap-3 mb-6 bg-white p-3 rounded-lg shadow-sm sticky top-0 z-10">
+        {ToolApp.map((item) => (
+          <a 
+            key={item.id} 
+            href={`#${item.id}`}
+            className="px-3 py-1.5 rounded-md text-sm font-medium bg-gray-50 hover:bg-gray-100 border border-gray-100 transition-colors"
+          >
+            {item.title}
+          </a>
+        ))}
+      </div> */}
+      
       <div className="flex flex-col gap-4">
         {ToolApp.map((item) => (
-          <div key={item.id} id={item.id}>
+          <div 
+            key={item.id} 
+            id={item.id}
+            className="rounded-xl mb-4"
+            ref={(el: HTMLDivElement | null) => { sectionRefs.current[item.id] = el; }}
+          >
             <h2 className="text-lg font-bold mb-4">{item.title}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {item.list.map((app) => (

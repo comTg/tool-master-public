@@ -69,7 +69,7 @@ export function WhiteboardToolbar({ isFullscreen, onToggleFullscreen }: Whiteboa
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="absolute top-2 right-50 z-10 flex items-center gap-1 rounded-lg bg-white/90 p-1 shadow-md">
+      <div className="absolute top-2 right-45 z-[9999] flex items-center gap-1 rounded-lg bg-white/90 p-1 shadow-md">
         <ToolbarButton 
           tooltip="撤销" 
           onClick={undoAction}

@@ -21,7 +21,7 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from "@/components/ui/tooltip_white";
-import { LetterText, FileImage, House, Palette } from "lucide-react";
+import { LetterText, FileImage, House, Palette, File } from "lucide-react";
 import Logo from "@/components/shared/Logo";
 
 interface MenuItem {
@@ -48,6 +48,11 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
       title: "颜色处理",
       url: "/tool/#color",
       icon: Palette
+    },
+    {
+      title: "文档工具",
+      url: "/tool/#document",
+      icon: File
     }
   ]
 
