@@ -45,7 +45,7 @@ export function Whiteboard({ className = '' }: WhiteboardProps) {
   return (
       <div 
         ref={containerRef}
-        className={`whiteboard-container overflow-hidden relative ${isFullscreen ? 'bg-white' : 'h-[calc(100vh-4rem)]'} p-0 ${className}`}
+        className={`whiteboard-container overflow-hidden relative ${isFullscreen ? 'bg-white' : 'h-[calc(100vh-5rem)]'} p-0 ${className}`}
       >
         <Tldraw 
           components={{
