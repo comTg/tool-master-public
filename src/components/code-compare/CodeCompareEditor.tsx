@@ -624,7 +624,7 @@ export default function CodeCompareEditor({
       >
         <div className="h-full overflow-hidden flex flex-col relative">
           <div className="bg-muted p-2 flex justify-between items-center">
-            <h3 className="text-sm font-medium">原始代码</h3>
+            <h3 className="text-sm font-medium">原始文本</h3>
             <div className="flex space-x-2">
               <Button 
                 variant="outline" 
@@ -667,7 +667,7 @@ export default function CodeCompareEditor({
         </div>
         <div className="h-full overflow-hidden flex flex-col relative">
           <div className="bg-muted p-2 flex justify-between items-center">
-            <h3 className="text-sm font-medium">目标代码</h3>
+            <h3 className="text-sm font-medium">目标文本</h3>
             <div className="flex space-x-2">
               <Button 
                 variant="outline" 

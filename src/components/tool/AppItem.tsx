@@ -36,7 +36,7 @@ const AppItem = ({
         </div>
         <div>
           <h3 className="text-lg font-medium mb-1">{title}</h3>
-          <p className="text-sm text-gray-500">{description}</p>
+          <p className="text-sm text-gray-500 line-clamp-1">{description}</p>
         </div>
       </div>
     </Link>

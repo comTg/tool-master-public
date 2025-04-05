@@ -1,6 +1,6 @@
 "use client";
 
-import { Images, ALargeSmall, FileJson, QrCode, Code, FileCode2, Palette } from "lucide-react";
+import { Images, ALargeSmall, FileJson, QrCode, Code, FileCode2, Palette, Brush } from "lucide-react";
 
 import AppItem from "@/components/tool/AppItem";
 const ToolApp = [
@@ -33,10 +33,10 @@ const ToolApp = [
         iconColor: "text-amber-600"
       },
       {
-        title: "代码比较",
-        description: "",
+        title: "文本比较",
+        description: "支持文本比较，文本差异等",
         icon: FileCode2,
-        href: "/tool/code-compare",
+        href: "/tool/text-compare",
         bgColor: "bg-emerald-50",
         iconColor: "text-emerald-600"
       }
@@ -77,18 +77,31 @@ const ToolApp = [
         iconColor: "text-pink-600"
       }
     ]
+  },
+  {
+    title: "文档工具",
+    id: "document",
+    list: [
+      {
+        title: "白板 & 画板",
+        description: "支持白板 & 画板",
+        icon: Brush,
+        href: "/tool/whiteboard",
+        bgColor: "bg-green-50",
+        iconColor: "text-green-600"
+      }
+    ]
   }
-
 ]
 
 export default function ToolHome() {
   return (
-    <div className="container mx-auto p-4">
+    <div className="mx-auto p-6">
       <div className="flex flex-col gap-4">
         {ToolApp.map((item) => (
           <div key={item.id} id={item.id}>
             <h2 className="text-lg font-bold mb-4">{item.title}</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {item.list.map((app) => (
                 <AppItem key={app.href} {...app} />
               ))}

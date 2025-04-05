@@ -127,7 +127,7 @@ export default function CodeCompareContainer({
           className="cursor-pointer"
         >
           <ArrowLeftRight className="h-4 w-4 mr-1" />
-          交换代码
+          交换文本
         </Button>
         <Button 
           variant="outline" 
