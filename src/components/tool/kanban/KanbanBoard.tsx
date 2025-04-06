@@ -9,8 +9,18 @@ import { Button } from "@/components/ui/button"
 import { DndContext, DragEndEvent, DragOverEvent, DragOverlay, PointerSensor, useSensor, useSensors, DragStartEvent } from "@dnd-kit/core"
 import { arrayMove } from "@dnd-kit/sortable"
 import { restrictToWindowEdges } from "@dnd-kit/modifiers"
-import { Download, MoveHorizontal, Plus, Upload } from "lucide-react"
+import { Download, MoveHorizontal, Plus, Upload, Check } from "lucide-react"
 import { Card } from "@/components/ui/card"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 export function KanbanBoard() {
   const [selectedTask, setSelectedTask] = useState<KanbanTask | null>(null)
@@ -18,6 +28,9 @@ export function KanbanBoard() {
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [addToStatus, setAddToStatus] = useState<TaskStatus>("todo")
   const [activeTask, setActiveTask] = useState<KanbanTask | null>(null)
+  const [isImportAlertOpen, setIsImportAlertOpen] = useState(false)
+  const [isSuccessAlertOpen, setIsSuccessAlertOpen] = useState(false)
+  const [importFile, setImportFile] = useState<File | null>(null)
   
   const { tasks, isLoading, initialize, moveTask, reorderTasks, exportData, importData } = useKanbanStore()
   
@@ -148,16 +161,27 @@ export function KanbanBoard() {
       const file = (e.target as HTMLInputElement).files?.[0]
       if (!file) return
       
-      try {
-        const jsonData = await file.text()
-        await importData(jsonData)
-      } catch (error) {
-        console.error("Failed to import data:", error)
-        alert("导入数据失败，请确保文件格式正确")
-      }
+      setImportFile(file)
+      setIsImportAlertOpen(true)
     }
     
     input.click()
+  }
+  
+  // 确认导入
+  const handleImportConfirm = async () => {
+    if (!importFile) return
+    
+    try {
+      const jsonData = await importFile.text()
+      await importData(jsonData)
+      setIsSuccessAlertOpen(true)
+    } catch (error) {
+      console.error("Failed to import data:", error)
+      alert("导入数据失败，请确保文件格式正确")
+    } finally {
+      setImportFile(null)
+    }
   }
   
   // 获取每个状态的任务
@@ -174,127 +198,170 @@ export function KanbanBoard() {
   }
   
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <div className="space-x-2">
-          <Button variant="outline" size="sm" onClick={handleExport} className="cursor-pointer">
-            <Download className="h-4 w-4 mr-2" />
-            导出数据
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleImport} className="cursor-pointer">
-            <Upload className="h-4 w-4 mr-2" />
-            导入数据
-          </Button>
-        </div>
-        <div className="flex items-center space-x-4">
-          <div className="hidden md:flex items-center text-sm text-gray-500">
-            <MoveHorizontal className="h-4 w-4 mr-1" />
-            <span>支持自由拖拽</span>
-          </div>
-          <Button 
-            onClick={() => handleAddClick("todo")} 
-            className="cursor-pointer"
-            size="sm"
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            新建任务
-          </Button>
-        </div>
-      </div>
-      
-      <DndContext
-        sensors={sensors}
-        modifiers={[restrictToWindowEdges]}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        onDragOver={handleDragOver}
-      >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="relative">
-            <KanbanColumn
-              status="todo"
-              title="待办项"
-              tasks={todoTasks}
-              onTaskClick={handleTaskClick}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              className="absolute bottom-4 right-4 cursor-pointer"
-              onClick={() => handleAddClick("todo")}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              添加任务
+    <>
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+          <div className="space-x-2">
+            <Button variant="outline" size="sm" onClick={handleExport} className="cursor-pointer">
+              <Download className="h-4 w-4 mr-2" />
+              导出数据
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleImport} className="cursor-pointer">
+              <Upload className="h-4 w-4 mr-2" />
+              导入数据
             </Button>
           </div>
-          
-          <div className="relative">
-            <KanbanColumn
-              status="doing"
-              title="正在做"
-              tasks={doingTasks}
-              onTaskClick={handleTaskClick}
-            />
-            <Button
+          <div className="flex items-center space-x-4">
+            <div className="hidden md:flex items-center text-sm text-gray-500">
+              <MoveHorizontal className="h-4 w-4 mr-1" />
+              <span>支持自由拖拽</span>
+            </div>
+            <Button 
+              onClick={() => handleAddClick("todo")} 
+              className="cursor-pointer"
               size="sm"
-              variant="ghost"
-              className="absolute bottom-4 right-4 cursor-pointer"
-              onClick={() => handleAddClick("doing")}
             >
-              <Plus className="h-4 w-4 mr-2" />
-              添加任务
-            </Button>
-          </div>
-          
-          <div className="relative">
-            <KanbanColumn
-              status="done"
-              title="已完成"
-              tasks={doneTasks}
-              onTaskClick={handleTaskClick}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              className="absolute bottom-4 right-4 cursor-pointer"
-              onClick={() => handleAddClick("done")}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              添加任务
+              <Plus className="h-4 w-4 mr-1" />
+              新建任务
             </Button>
           </div>
         </div>
         
-        {/* 拖拽覆盖层 - 显示拖拽中的任务 */}
-        <DragOverlay>
-          {activeTask && (
-            <Card 
-              className={`p-3 w-64 shadow-xl ${
-                activeTask.status === 'done' ? 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-800' : ''
-              }`}
+        <DndContext
+          sensors={sensors}
+          modifiers={[restrictToWindowEdges]}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          onDragOver={handleDragOver}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="relative">
+              <KanbanColumn
+                status="todo"
+                title="待办项"
+                tasks={todoTasks}
+                onTaskClick={handleTaskClick}
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                className="absolute bottom-4 right-4 cursor-pointer"
+                onClick={() => handleAddClick("todo")}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                添加任务
+              </Button>
+            </div>
+            
+            <div className="relative">
+              <KanbanColumn
+                status="doing"
+                title="正在做"
+                tasks={doingTasks}
+                onTaskClick={handleTaskClick}
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                className="absolute bottom-4 right-4 cursor-pointer"
+                onClick={() => handleAddClick("doing")}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                添加任务
+              </Button>
+            </div>
+            
+            <div className="relative">
+              <KanbanColumn
+                status="done"
+                title="已完成"
+                tasks={doneTasks}
+                onTaskClick={handleTaskClick}
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                className="absolute bottom-4 right-4 cursor-pointer"
+                onClick={() => handleAddClick("done")}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                添加任务
+              </Button>
+            </div>
+          </div>
+          
+          {/* 拖拽覆盖层 - 显示拖拽中的任务 */}
+          <DragOverlay>
+            {activeTask && (
+              <Card 
+                className={`p-3 w-64 shadow-xl ${
+                  activeTask.status === 'done' ? 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-800' : ''
+                }`}
+              >
+                <h3 className={`text-base font-medium ${activeTask.status === 'done' ? 'line-through text-green-700 dark:text-green-400' : ''}`}>
+                  {activeTask.title}
+                </h3>
+                <div className="mt-2 text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
+                  {activeTask.description}
+                </div>
+              </Card>
+            )}
+          </DragOverlay>
+        </DndContext>
+        
+        <TaskDrawer 
+          task={selectedTask} 
+          isOpen={isDrawerOpen} 
+          onClose={handleDrawerClose} 
+        />
+        
+        <AddTaskDialog 
+          isOpen={addDialogOpen}
+          onClose={() => setAddDialogOpen(false)}
+          initialStatus={addToStatus}
+        />
+      </div>
+      
+      {/* 导入确认对话框 */}
+      <AlertDialog open={isImportAlertOpen} onOpenChange={setIsImportAlertOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认导入数据</AlertDialogTitle>
+            <AlertDialogDescription>
+              导入的数据将与现有数据合并，相同ID的任务将被更新。确定要导入吗？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="cursor-pointer" onClick={() => setImportFile(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleImportConfirm} 
+              className="cursor-pointer"
             >
-              <h3 className={`text-base font-medium ${activeTask.status === 'done' ? 'line-through text-green-700 dark:text-green-400' : ''}`}>
-                {activeTask.title}
-              </h3>
-              <div className="mt-2 text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
-                {activeTask.description}
-              </div>
-            </Card>
-          )}
-        </DragOverlay>
-      </DndContext>
+              确认导入
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       
-      <TaskDrawer 
-        task={selectedTask} 
-        isOpen={isDrawerOpen} 
-        onClose={handleDrawerClose} 
-      />
-      
-      <AddTaskDialog 
-        isOpen={addDialogOpen}
-        onClose={() => setAddDialogOpen(false)}
-        initialStatus={addToStatus}
-      />
-    </div>
+      {/* 导入成功对话框 */}
+      <AlertDialog open={isSuccessAlertOpen} onOpenChange={setIsSuccessAlertOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>导入成功</AlertDialogTitle>
+            <AlertDialogDescription>
+              数据导入成功，已与现有数据合并。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction className="cursor-pointer">
+              <Check className="h-4 w-4 mr-2" />
+              确定
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 } 

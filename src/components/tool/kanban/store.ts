@@ -196,21 +196,47 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
 
   importData: async (jsonData) => {
     try {
-      const tasks = JSON.parse(jsonData) as KanbanTask[]
+      const importedTasks = JSON.parse(jsonData) as KanbanTask[]
+      const currentTasks = [...get().tasks]
+      
+      // 合并现有任务和新导入的任务
+      const mergedTasks: KanbanTask[] = [...currentTasks]
+      
+      for (const importedTask of importedTasks) {
+        const existingTaskIndex = currentTasks.findIndex(t => t.id === importedTask.id)
+        
+        if (existingTaskIndex !== -1) {
+          // 更新现有任务，但保留其状态和排序
+          mergedTasks[existingTaskIndex] = {
+            ...importedTask,
+            updatedAt: new Date().toISOString()
+          }
+        } else {
+          // 添加新任务，确保order正确
+          const tasksInSameStatus = mergedTasks.filter(t => t.status === importedTask.status)
+          const newOrder = tasksInSameStatus.length
+          
+          mergedTasks.push({
+            ...importedTask,
+            order: newOrder,
+            updatedAt: new Date().toISOString()
+          })
+        }
+      }
       
       const db = await openKanbanDB()
       const tx = db.transaction(STORE_NAME, 'readwrite')
       
-      // 清空当前数据
+      // 先清空数据库
       await tx.store.clear()
       
-      // 添加导入的数据
-      for (const task of tasks) {
+      // 然后添加合并后的数据
+      for (const task of mergedTasks) {
         await tx.store.add(task)
       }
       
       await tx.done
-      set({ tasks })
+      set({ tasks: mergedTasks })
     } catch (error) {
       console.error('Failed to import data:', error)
       throw error
