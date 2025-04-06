@@ -1,6 +1,6 @@
 "use client";
 
-import { Images, ALargeSmall, FileJson, QrCode, Code, FileCode2, Palette, Brush } from "lucide-react";
+import { Images, ALargeSmall, FileJson, QrCode, Code, FileCode2, Palette, Brush, ListTodo } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import AppItem from "@/components/tool/AppItem";
@@ -81,8 +81,8 @@ const ToolApp = [
     ]
   },
   {
-    title: "文档工具",
-    id: "document",
+    title: "项目工具",
+    id: "project",
     list: [
       {
         title: "白板 & 画板",
@@ -91,6 +91,14 @@ const ToolApp = [
         href: "/tool/whiteboard",
         bgColor: "bg-green-50",
         iconColor: "text-green-600"
+      },
+      {
+        title: "任务看板",
+        description: "支持对任务进行管理",
+        icon: ListTodo,
+        href: "/tool/kanban",
+        bgColor: "bg-blue-50",
+        iconColor: "text-blue-600"
       }
     ]
   }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { Tldraw } from '@tldraw/tldraw'
+import { Tldraw, Editor } from '@tldraw/tldraw'
 import '@tldraw/tldraw/tldraw.css'
 import { WhiteboardToolbar } from './WhiteboardToolbar'
 // import { Card, CardContent } from '@/components/ui/card'
@@ -42,6 +42,12 @@ export function Whiteboard({ className = '' }: WhiteboardProps) {
     }
   }, [])
 
+  // 当Tldraw组件挂载完成时，设置默认工具为画笔
+  const handleMount = useCallback((editor: Editor) => {
+    // 将默认工具设置为画笔
+    editor.setCurrentTool('draw')
+  }, [])
+
   return (
       <div 
         ref={containerRef}
@@ -53,6 +59,7 @@ export function Whiteboard({ className = '' }: WhiteboardProps) {
               <WhiteboardToolbar isFullscreen={isFullscreen} onToggleFullscreen={toggleFullscreen} />
             ),
           }}
+          onMount={handleMount}
         />
       </div>
   )

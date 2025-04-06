@@ -21,7 +21,7 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from "@/components/ui/tooltip_white";
-import { LetterText, FileImage, House, Palette, File } from "lucide-react";
+import { LetterText, FileImage, House, Palette, Briefcase } from "lucide-react";
 import Logo from "@/components/shared/Logo";
 
 interface MenuItem {
@@ -50,9 +50,9 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
       icon: Palette
     },
     {
-      title: "文档工具",
-      url: "/tool/#document",
-      icon: File
+      title: "项目工具",
+      url: "/tool/#project",
+      icon: Briefcase
     }
   ]
 
