@@ -164,7 +164,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
         </Sidebar>
         <main className="flex-1 flex flex-col bg-[#F9FAFB]">
           <div className="flex items-center gap-2 p-2">
-            <SidebarTrigger />
+            <SidebarTrigger className="cursor-pointer text-2xl" />
             {isToolHome && <House className="cursor-pointer" onClick={goToToolHome} />}
           </div>
           <div className="flex-1">{children}</div>
