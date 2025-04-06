@@ -1,6 +1,6 @@
 "use client";
 
-import { Images, ALargeSmall, FileJson, QrCode, Code, FileCode2, Palette, Brush, ListTodo } from "lucide-react";
+import { Images, ALargeSmall, FileJson, QrCode, Code, FileCode2, Palette, Brush, ListTodo, Keyboard } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import AppItem from "@/components/tool/AppItem";
@@ -99,6 +99,20 @@ const ToolApp = [
         href: "/tool/kanban",
         bgColor: "bg-blue-50",
         iconColor: "text-blue-600"
+      }
+    ]
+  },
+  {
+    title: "其他工具",
+    id: "other",
+    list: [
+      {
+        title: "键盘测试",
+        description: "支持键盘测试",
+        icon: Keyboard,
+        href: "/tool/keyboard-tester",
+        bgColor: "bg-red-50",
+        iconColor: "text-red-600"
       }
     ]
   }
