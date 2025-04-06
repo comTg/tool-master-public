@@ -103,35 +103,62 @@ export default function CodeExecutor({
         });
       };
 
-      // 使用 Function 构造器执行代码，返回最后一个表达式的值
-      const result = new Function(`
+      // 创建一个支持异步执行的函数
+      const executeAsync = async () => {
         try {
-          ${code};
-          return (function() {
-            const lastExp = (function() { 
-              ${extractLastExpression(code)} 
-            })();
-            return lastExp;
-          })();
+          // 包装代码以支持异步执行
+          const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+          
+          // 分别执行主要代码和最后表达式
+          const mainCode = code.trim();
+          const lastExpression = extractLastExpression(code);
+          
+          // 执行主代码
+          await new AsyncFunction(mainCode)();
+          
+          // 执行最后表达式并获取结果(如果有)
+          if (lastExpression && !lastExpression.includes("return undefined")) {
+            const resultFunc = new AsyncFunction(`return ${lastExpression.replace("return ", "")}`);
+            const result = await resultFunc();
+            
+            if (result !== undefined) {
+              newOutputs.push({
+                type: "result",
+                content: formatOutput(result)
+              });
+            }
+          }
+          
+          // 更新UI
+          setOutputs([...newOutputs]);
+          if (newOutputs.length > 0) {
+            setShowResults(true);
+          }
         } catch (error) {
-          throw error;
+          newOutputs.push({
+            type: "error",
+            content: error instanceof Error ? error.message : String(error)
+          });
+          
+          // 更新UI显示错误
+          setOutputs([...newOutputs]);
+          setShowResults(true);
+        } finally {
+          // 恢复原始控制台方法
+          console.log = originalConsole.log;
+          console.info = originalConsole.info;
+          console.warn = originalConsole.warn;
+          console.error = originalConsole.error;
+          setIsExecuting(false);
         }
-      `)();
+      };
 
-      // 添加执行结果
-      if (result !== undefined) {
-        newOutputs.push({
-          type: "result",
-          content: formatOutput(result)
-        });
-      }
+      // 执行异步代码
+      executeAsync();
+      return; // 立即返回，异步执行将在后台继续
 
-      // 恢复原始控制台方法
-      console.log = originalConsole.log;
-      console.info = originalConsole.info;
-      console.warn = originalConsole.warn;
-      console.error = originalConsole.error;
     } catch (error) {
+      // 处理初始化阶段的错误
       newOutputs.push({
         type: "error",
         content: error instanceof Error ? error.message : String(error)
@@ -142,14 +169,13 @@ export default function CodeExecutor({
       console.info = console.info;
       console.warn = console.warn;
       console.error = console.error;
-    }
-
-    setOutputs(newOutputs);
-    setIsExecuting(false);
-    
-    // 如果有输出结果，显示结果区域
-    if (newOutputs.length > 0) {
-      setShowResults(true);
+      
+      setOutputs(newOutputs);
+      setIsExecuting(false);
+      
+      if (newOutputs.length > 0) {
+        setShowResults(true);
+      }
     }
   };
 
