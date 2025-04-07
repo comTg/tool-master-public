@@ -13,8 +13,6 @@ const nextConfig = {
     minimumCacheTTL: 60,
   },
 
-  swcMinify: true,
-
   experimental: {
     optimizeCss: true,
     optimizePackageImports: ['lucide-react'],

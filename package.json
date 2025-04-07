@@ -26,6 +26,7 @@
     "@tldraw/tldraw": "^3.11.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "critters": "^0.0.25",
     "framer-motion": "^12.6.3",
     "gif.js": "^0.2.0",
     "idb": "^8.0.2",
