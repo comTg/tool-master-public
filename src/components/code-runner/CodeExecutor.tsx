@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Play, Trash2, Maximize2, Minimize2, ChevronDown, Terminal, Copy, Check } from "lucide-react";
@@ -28,6 +28,9 @@ div.style.borderRadius = "4px";
 // 返回结果将在下方显示
 div;`;
 
+// localStorage的键名
+const CODE_STORAGE_KEY = "saved-code";
+
 interface ConsoleOutput {
   type: "log" | "info" | "warn" | "error" | "result";
   content: string;
@@ -52,6 +55,37 @@ export default function CodeExecutor({
   const containerRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+
+  // 从localStorage加载代码
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const savedCode = localStorage.getItem(CODE_STORAGE_KEY);
+        if (savedCode) {
+          setCode(savedCode);
+        }
+      } catch (error) {
+        console.error('从localStorage加载代码失败:', error);
+      }
+    }
+  }, []);
+
+  // 将代码保存到localStorage
+  const saveCodeToStorage = (codeToSave: string) => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(CODE_STORAGE_KEY, codeToSave);
+      } catch (error) {
+        console.error('保存代码到localStorage失败:', error);
+      }
+    }
+  };
+
+  // 更新代码并保存到localStorage
+  const handleCodeChange = (newCode: string) => {
+    setCode(newCode);
+    saveCodeToStorage(newCode);
+  };
 
   // 执行代码
   const executeCode = () => {
@@ -184,11 +218,13 @@ export default function CodeExecutor({
     setCode("");
     setOutputs([]);
     setShowResults(false);
+    saveCodeToStorage("");
   };
 
   // 加载示例代码
   const loadExampleCode = () => {
     setCode(DEFAULT_CODE);
+    saveCodeToStorage(DEFAULT_CODE);
   };
   
   // 格式化输出
@@ -379,7 +415,7 @@ export default function CodeExecutor({
                 <div className={`${fullScreenHandle.active ? 'h-full' : ''}`}>
                   <CodeEditor
                     value={code}
-                    onChange={setCode}
+                    onChange={handleCodeChange}
                     language="javascript"
                     height={editorHeight}
                   />

@@ -21,7 +21,7 @@ export default function CodeRunnerPage() {
       <div className="space-y-2">
         <h1 className="text-3xl font-bold">JavaScript 代码运行器</h1>
         <p className="text-muted-foreground">
-          在浏览器中编写和运行 JavaScript 代码，实时查看执行结果
+          在浏览器中编写和运行 JavaScript 代码，实时查看执行结果，自动保存你的代码
         </p>
         <Separator />
       </div>
@@ -35,6 +35,7 @@ export default function CodeRunnerPage() {
         <ul className="list-disc pl-5 space-y-1">
           <li>编辑器支持JavaScript语法高亮、代码补全和自动缩进</li>
           <li>所有代码在浏览器中安全执行，不会发送到服务器</li>
+          <li>你的代码会自动保存到浏览器的localStorage中，下次访问时自动恢复</li>
           <li>点击&quot;加载示例&quot;按钮可插入示例代码，帮助快速开始</li>
           <li>可以使用<code className="bg-muted-foreground/20 px-1 rounded">console.log()</code>输出内容</li>
           <li>最后一个表达式的值会作为结果显示</li>
