@@ -6,6 +6,20 @@
 const MonacoWebpackPlugin = require('monaco-editor-webpack-plugin');
 
 const nextConfig = {
+  output: 'standalone',
+
+  images: {
+    formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 60,
+  },
+
+  swcMinify: true,
+
+  experimental: {
+    optimizeCss: true,
+    optimizePackageImports: ['lucide-react'],
+  },
+
   webpack: (config, { isServer }) => {
     // 仅在客户端打包时添加插件
     if (!isServer) {
