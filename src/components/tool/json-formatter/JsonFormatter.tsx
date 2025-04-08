@@ -119,7 +119,7 @@ export default function JsonFormatter({ inputText, setInputText }: JsonFormatter
           }`}>
             {/* 输入区域 */}
             <div className={`flex flex-col gap-2 w-full md:w-1/2 ${
-              fullScreenHandle.active ? "h-1/2 md:h-full" : "h-[250px] md:h-[500px]"
+              fullScreenHandle.active ? "h-1/2 md:h-full" : "h-[250px] md:h-[500px] lg:h-[600px]"
             }`}>
               <div className="flex justify-between items-center">
                 <Label htmlFor="json-input" className="text-sm font-medium">
@@ -154,7 +154,7 @@ export default function JsonFormatter({ inputText, setInputText }: JsonFormatter
 
             {/* 结果展示区域 */}
             <div className={`w-full md:w-1/2 ${
-              fullScreenHandle.active ? "h-1/2 md:h-full" : "h-[300px] md:h-[500px]"
+              fullScreenHandle.active ? "h-1/2 md:h-full" : "h-[300px] md:h-[500px] lg:h-[600px]"
             } flex flex-col`}>
               <div className="flex flex-col rounded-md border border-input h-full">
                 <div className="bg-muted p-2 rounded-t-md flex items-center justify-between flex-wrap gap-2">

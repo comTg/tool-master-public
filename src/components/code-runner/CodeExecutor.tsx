@@ -96,99 +96,202 @@ export default function CodeExecutor({
     const newOutputs: ConsoleOutput[] = [];
 
     try {
-      // 拦截控制台输出
-      const originalConsole = {
-        log: console.log,
-        info: console.info,
-        warn: console.warn,
-        error: console.error
-      };
 
-      // 重写console方法
-      console.log = (...args: unknown[]) => {
-        originalConsole.log(...args);
-        newOutputs.push({
-          type: "log",
-          content: formatArgs(args)
-        });
-      };
-
-      console.info = (...args: unknown[]) => {
-        originalConsole.info(...args);
-        newOutputs.push({
-          type: "info",
-          content: formatArgs(args)
-        });
-      };
-
-      console.warn = (...args: unknown[]) => {
-        originalConsole.warn(...args);
-        newOutputs.push({
-          type: "warn",
-          content: formatArgs(args)
-        });
-      };
-
-      console.error = (...args: unknown[]) => {
-        originalConsole.error(...args);
-        newOutputs.push({
-          type: "error",
-          content: formatArgs(args)
-        });
-      };
-
-      // 创建一个支持异步执行的函数
-      const executeAsync = async () => {
-        try {
-          // 包装代码以支持异步执行
-          const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-          
-          // 分别执行主要代码和最后表达式
-          const mainCode = code.trim();
-          const lastExpression = extractLastExpression(code);
-          
-          // 执行主代码
-          await new AsyncFunction(mainCode)();
-          
-          // 执行最后表达式并获取结果(如果有)
-          if (lastExpression && !lastExpression.includes("return undefined")) {
-            const resultFunc = new AsyncFunction(`return ${lastExpression.replace("return ", "")}`);
-            const result = await resultFunc();
-            
-            if (result !== undefined) {
-              newOutputs.push({
-                type: "result",
-                content: formatOutput(result)
-              });
+      const workerScript = `
+          self.onmessage = async function(e) {
+            const formatOutput = (output) => {
+              if (output === null) {
+                return "null";
+              }
+              
+              if (output === undefined) {
+                return "undefined";
+              }
+              
+              if (typeof output === "object") {
+                // 处理DOM元素
+                if (output instanceof HTMLElement) {
+                  return output.outerHTML;
+                }
+                
+                try {
+                  return JSON.stringify(output, null, 2);
+                } catch {
+                  return String(output);
+                }
+              }
+              
+              return String(output);
+            };
+            const formatArgs = (args) => {
+              return args?.map(arg => formatOutput(arg)).join(" ");
+            };
+            let output = [];
+            const originalConsoleLog = console.log;
+            const originalConsoleInfo = console.info;
+            const originalConsoleWarn = console.warn;
+            const originalConsoleError = console.error;
+            console.log = function(...args) {
+                originalConsoleLog.apply(console, args);
+                output.push({
+                  type: "log",
+                  content: formatArgs(args)
+                })
+            };
+            console.info = function(...args) {
+              originalConsoleInfo.apply(console, args);
+              output.push({
+                type: "info",
+                content: formatArgs(args)
+              })
+            };
+            console.warn = function(...args) {
+              originalConsoleWarn.apply(console, args);
+              output.push({
+                type: "warn",
+                content: formatArgs(args)
+              })
+            };
+            console.error = function(...args) {
+              originalConsoleError.apply(console, args);
+              output.push({
+                type: "error",
+                content: formatArgs(args)
+              })
+            };
+            try {
+                // 将用户代码包装为 async 函数
+                const userCode = async () => {
+                    ${code}
+                };
+                const result = await userCode();
+                output.push({
+                  type: "log",
+                  content: formatArgs(result)
+                })
+                self.postMessage({ result: output });
+            } catch (error) {
+                self.postMessage({ error: error.message });
+            } finally {
+                console.log = originalConsoleLog; // 恢复 console.log
+                console.info = originalConsoleInfo;
+                console.warn = originalConsoleWarn;
+                console.error = originalConsoleError;
             }
           }
-          
-          // 更新UI
-          setOutputs([...newOutputs]);
-          if (newOutputs.length > 0) {
-            setShowResults(true);
-          }
-        } catch (error) {
+      `;
+
+      const blob = new Blob([workerScript], { type: 'application/javascript' });
+      const worker = new Worker(URL.createObjectURL(blob));
+      worker.onmessage = function (e) {
+        if (e.data.error) {
           newOutputs.push({
             type: "error",
-            content: error instanceof Error ? error.message : String(error)
+            content: e.data.error
           });
-          
-          // 更新UI显示错误
-          setOutputs([...newOutputs]);
-          setShowResults(true);
-        } finally {
-          // 恢复原始控制台方法
-          console.log = originalConsole.log;
-          console.info = originalConsole.info;
-          console.warn = originalConsole.warn;
-          console.error = originalConsole.error;
-          setIsExecuting(false);
+        } else {
+          newOutputs.push(...e.data.result);
         }
-      };
+        setOutputs(newOutputs);
+        if (newOutputs.length > 0) {
+          setShowResults(true);
+        }
+        setIsExecuting(false);
+        worker.terminate();
+      }
+      worker.postMessage({});
+      // // 拦截控制台输出
+      // const originalConsole = {
+      //   log: console.log,
+      //   info: console.info,
+      //   warn: console.warn,
+      //   error: console.error
+      // };
 
-      // 执行异步代码
-      executeAsync();
+      // // 重写console方法
+      // console.log = (...args: unknown[]) => {
+      //   originalConsole.log(...args);
+      //   newOutputs.push({
+      //     type: "log",
+      //     content: formatArgs(args)
+      //   });
+      // };
+
+      // console.info = (...args: unknown[]) => {
+      //   originalConsole.info(...args);
+      //   newOutputs.push({
+      //     type: "info",
+      //     content: formatArgs(args)
+      //   });
+      // };
+
+      // console.warn = (...args: unknown[]) => {
+      //   originalConsole.warn(...args);
+      //   newOutputs.push({
+      //     type: "warn",
+      //     content: formatArgs(args)
+      //   });
+      // };
+
+      // console.error = (...args: unknown[]) => {
+      //   originalConsole.error(...args);
+      //   newOutputs.push({
+      //     type: "error",
+      //     content: formatArgs(args)
+      //   });
+      // };
+
+      // 创建一个支持异步执行的函数
+      // const executeAsync = async () => {
+      //   try {
+      //     // 包装代码以支持异步执行
+      //     const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+          
+      //     // 分别执行主要代码和最后表达式
+      //     const mainCode = code.trim();
+      //     const lastExpression = extractLastExpression(code);
+          
+      //     // 执行主代码
+      //     await new AsyncFunction(mainCode)();
+          
+      //     // 执行最后表达式并获取结果(如果有)
+      //     if (lastExpression && !lastExpression.includes("return undefined")) {
+      //       const resultFunc = new AsyncFunction(`return ${lastExpression.replace("return ", "")}`);
+      //       const result = await resultFunc();
+            
+      //       if (result !== undefined) {
+      //         newOutputs.push({
+      //           type: "result",
+      //           content: formatOutput(result)
+      //         });
+      //       }
+      //     }
+          
+      //     // 更新UI
+      //     setOutputs([...newOutputs]);
+      //     if (newOutputs.length > 0) {
+      //       setShowResults(true);
+      //     }
+      //   } catch (error) {
+      //     newOutputs.push({
+      //       type: "error",
+      //       content: error instanceof Error ? error.message : String(error)
+      //     });
+          
+      //     // 更新UI显示错误
+      //     setOutputs([...newOutputs]);
+      //     setShowResults(true);
+      //   } finally {
+      //     // 恢复原始控制台方法
+      //     console.log = originalConsole.log;
+      //     console.info = originalConsole.info;
+      //     console.warn = originalConsole.warn;
+      //     console.error = originalConsole.error;
+      //     setIsExecuting(false);
+      //   }
+      // };
+      // // 执行异步代码
+      // executeAsync();
       return; // 立即返回，异步执行将在后台继续
 
     } catch (error) {
@@ -319,7 +422,7 @@ export default function CodeExecutor({
   };
 
   // 计算编辑器高度
-  const editorHeight = fullScreenHandle.active ? "100%" : "450px";
+  const editorHeight = fullScreenHandle.active ? "100%" : "650px";
 
   // 复制代码
   const handleCopyCode = () => {
