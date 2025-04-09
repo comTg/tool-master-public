@@ -15,6 +15,10 @@ export function detectLanguage(code: string): string {
     return "html";
   }
   
+  if (code.includes("<style") && code.includes("</style>")) {
+    return "css";
+  }
+  
   if (code.includes("import React") || code.includes("useState") || 
       code.includes("import {") || code.includes("export default") || 
       code.includes("function") && code.includes("=>") && code.includes("props")) {
@@ -24,7 +28,8 @@ export function detectLanguage(code: string): string {
     return "javascript";
   }
   
-  if (code.includes("const ") && code.includes("=>") && code.includes("let ")) {
+  if (code.includes("const ") && code.includes("=>") && code.includes("let ") ||
+      code.includes("function") && code.includes("{") && code.includes("return")) {
     return "javascript";
   }
   
@@ -46,6 +51,23 @@ export function detectLanguage(code: string): string {
     return "cpp";
   }
   
+  if (code.includes("{") && code.includes("}") && code.includes("\"") && 
+      !code.includes("function") && !code.includes("class") && !code.includes("=>")) {
+    return "json";
+  }
+  
+  if (code.includes("# ") || code.includes("## ") || code.includes("*") && code.includes("**")) {
+    return "markdown";
+  }
+  
+  // CSS 检测
+  if ((code.includes("{") && code.includes("}") && 
+      (code.includes("color:") || code.includes("margin:") || code.includes("padding:")) &&
+      !code.includes("function") && !code.includes("return"))) {
+    return "css";
+  }
+  
+  // JavaScript 默认情况
   if (code.includes("{") && code.includes("}") && code.includes(";")) {
     return "javascript";
   }

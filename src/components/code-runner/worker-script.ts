@@ -10,11 +10,6 @@ const formatOutput = (output) => {
   }
   
   if (typeof output === "object") {
-    // 处理DOM元素
-    if (output instanceof HTMLElement) {
-      return output.outerHTML;
-    }
-    
     try {
       return JSON.stringify(output, null, 2);
     } catch {

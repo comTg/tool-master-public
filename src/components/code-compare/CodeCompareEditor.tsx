@@ -1,13 +1,50 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { Editor } from "@monaco-editor/react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Clipboard, Copy, Code } from "lucide-react";
-import Split from "react-split";
+import { Clipboard, Copy, Code, Loader2, RefreshCw } from "lucide-react";
 import * as diffLib from "diff";
-import { editor } from "monaco-editor";
+
+// CodeMirror 导入
+import { EditorState, Extension, Compartment } from "@codemirror/state";
+import { EditorView, lineNumbers, highlightActiveLine } from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { javascript } from "@codemirror/lang-javascript";
+import { html } from "@codemirror/lang-html";
+import { css } from "@codemirror/lang-css";
+import { json } from "@codemirror/lang-json";
+import { python } from "@codemirror/lang-python";
+import { java } from "@codemirror/lang-java";
+import { cpp } from "@codemirror/lang-cpp";
+import { markdown } from "@codemirror/lang-markdown";
+import { oneDark } from "@codemirror/theme-one-dark";
+import { syntaxHighlighting, defaultHighlightStyle } from "@codemirror/language";
+import { MergeView } from "@codemirror/merge";
+import { useCodeMirror } from "./CodeMirrorProvider";
+
+// MergeView 类型定义
+interface IMergeView {
+  editor: EditorView;
+  original: EditorView;
+  destroy(): void;
+}
+
+// CodeMirror 6 并没有完全的类型声明，下面是基于实际使用自定义的接口
+interface DirectMergeConfig {
+  a: string;
+  b: string;
+  parent: HTMLElement;
+  highlightChanges?: boolean;
+  gutter?: boolean;
+  collapseUnchanged?: {
+    margin: number;
+  };
+  revertControls?: "a-to-b" | "b-to-a";
+  lineNumbers?: boolean;
+  extensions?: any[];
+  originalExtensions?: any[];
+}
 
 interface CodeCompareEditorProps {
   leftCode: string;
@@ -134,12 +171,19 @@ export default Counter;`
   }
 };
 
-interface DiffBlock {
-  lineNumber: number;
-  value: string;
-  added?: boolean;
-  removed?: boolean;
-}
+// 语言映射
+const languageExtensions: Record<string, any> = {
+  javascript: javascript(),
+  typescript: javascript({typescript: true}),
+  html: html(),
+  css: css(),
+  json: json(),
+  python: python(),
+  java: java(),
+  cpp: cpp(),
+  markdown: markdown(),
+  plaintext: []
+};
 
 export default function CodeCompareEditor({
   leftCode,
@@ -157,410 +201,357 @@ export default function CodeCompareEditor({
   showInlineDiff = true,
 }: CodeCompareEditorProps) {
   const [mounted, setMounted] = useState(false);
-  const [leftEditor, setLeftEditor] = useState<editor.IStandaloneCodeEditor | null>(null);
-  const [rightEditor, setRightEditor] = useState<editor.IStandaloneCodeEditor | null>(null);
-  const [diffBlocks, setDiffBlocks] = useState<{ left: DiffBlock[], right: DiffBlock[] }>({
-    left: [],
-    right: []
-  });
-
-  // 避免水合作用不匹配问题
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const mergeViewRef = useRef<IMergeView | null>(null);
+  const mergeContainerRef = useRef<HTMLDivElement>(null);
+  const lineNumbersConfig = new Compartment();
+  const attemptRef = useRef(0);
+  
+  // 尝试获取CodeMirror上下文，如果不可用，则使用默认实现
+  let cm;
+  try {
+    cm = useCodeMirror();
+  } catch (e) {
+    console.warn("CodeMirrorProvider未找到，使用默认实现:", e);
+    // 使用默认实现，但会警告这可能导致实例问题
+    cm = {
+      createMergeView: (config: any) => new MergeView(config),
+      createEditorState: (config: any) => EditorState.create(config),
+      createExtension: (extensions: Extension[]) => extensions,
+      EditorView: EditorView
+    };
+  }
+  
+  // 初始化 CodeMirror MergeView
+  const initializeMergeView = useCallback(() => {
+    if (!mergeContainerRef.current) {
+      setError("容器DOM元素未找到");
+      return;
+    }
+    
+    // 递增尝试次数
+    attemptRef.current += 1;
+    
+    // 清理先前的实例
+    if (mergeViewRef.current) {
+      try {
+        mergeViewRef.current.destroy();
+      } catch (err) {
+        console.error("销毁旧实例时出错:", err);
+      }
+      mergeViewRef.current = null;
+    }
+    
+    // 清空容器内容
+    mergeContainerRef.current.innerHTML = '';
+    
+    setLoading(true);
+    setError(null);
+    
+    try {
+      console.log("初始化 MergeView, 尝试次数:", attemptRef.current);
+      console.log("容器元素:", mergeContainerRef.current);
+      
+      // 安全获取语言扩展
+      let langExtension;
+      try {
+        langExtension = languageExtensions[language] || languageExtensions.plaintext;
+      } catch (langError) {
+        console.warn("获取语言扩展失败，使用空扩展:", langError);
+        langExtension = [];
+      }
+      
+      const isDarkTheme = document.documentElement.classList.contains('dark');
+      
+      // 使用try-catch单独包装每个扩展创建
+      let historyExt, keyMapExt, historyKeyMapExt, highlightExt, syntaxExt, themeExt;
+      try {
+        historyExt = history();
+      } catch (e) {
+        console.warn("创建history扩展失败:", e);
+        historyExt = [];
+      }
+      
+      try {
+        keyMapExt = defaultKeymap;
+      } catch (e) {
+        console.warn("创建keyMap扩展失败:", e);
+        keyMapExt = [];
+      }
+      
+      try {
+        historyKeyMapExt = historyKeymap;
+      } catch (e) {
+        console.warn("创建historyKeyMap扩展失败:", e);
+        historyKeyMapExt = [];
+      }
+      
+      try {
+        highlightExt = highlightActiveLine();
+      } catch (e) {
+        console.warn("创建highlight扩展失败:", e);
+        highlightExt = [];
+      }
+      
+      try {
+        syntaxExt = syntaxHighlighting(defaultHighlightStyle);
+      } catch (e) {
+        console.warn("创建syntax扩展失败:", e);
+        syntaxExt = [];
+      }
+      
+      try {
+        themeExt = cm.EditorView.theme({
+          "&": {
+            height: typeof height === 'number' ? `${height}px` : height,
+            fontSize: "14px"
+          },
+          ".cm-content": {
+            fontFamily: "monospace"
+          }
+        });
+      } catch (e) {
+        console.warn("创建theme扩展失败:", e);
+        themeExt = [];
+      }
+      
+      // 基础扩展 - 使用过滤方法移除可能的无效扩展
+      let baseExtensions: Extension[] = [
+        historyExt,
+        keyMapExt, 
+        historyKeyMapExt,
+        highlightExt,
+        syntaxExt,
+        langExtension,
+        themeExt
+      ].filter(ext => ext !== null && ext !== undefined);
+      
+      // 添加暗色主题（如果需要）
+      if (isDarkTheme) {
+        try {
+          baseExtensions.push(oneDark);
+        } catch (e) {
+          console.warn("添加暗色主题失败:", e);
+        }
+      }
+      
+      // 行号扩展（可切换）
+      try {
+        const lineNumberExt = showLineNumbers ? lineNumbers() : [];
+        const lineNumberCompartment = lineNumbersConfig.of(lineNumberExt);
+        baseExtensions.push(lineNumberCompartment);
+      } catch (e) {
+        console.warn("创建行号扩展失败:", e);
+      }
+      
+      // 使用Context中的实例创建监听器
+      let leftUpdateListener, rightUpdateListener;
+      try {
+        leftUpdateListener = cm.EditorView.updateListener.of(update => {
+          if (update.docChanged) {
+            onLeftCodeChange(update.state.doc.toString());
+          }
+        });
+      } catch (e) {
+        console.warn("创建左侧更新监听器失败:", e);
+        leftUpdateListener = [];
+      }
+      
+      try {
+        rightUpdateListener = cm.EditorView.updateListener.of(update => {
+          if (update.docChanged) {
+            onRightCodeChange(update.state.doc.toString());
+          }
+        });
+      } catch (e) {
+        console.warn("创建右侧更新监听器失败:", e);
+        rightUpdateListener = [];
+      }
+      
+      console.log("创建 MergeView 参数:", {
+        a: { doc: leftCode.length, extensions: baseExtensions.length },
+        b: { doc: rightCode.length, extensions: baseExtensions.length },
+        parent: mergeContainerRef.current,
+        highlightChanges: showDiffHighlight,
+        gutter: showDiffHighlight,
+        collapseUnchanged: showInlineDiff
+      });
+      
+      // 使用Context创建MergeView实例
+      try {
+        // 创建极简配置，降低失败几率
+        const minimalConfig = {
+          a: {
+            doc: leftCode,
+            extensions: []
+          },
+          b: {
+            doc: rightCode,
+            extensions: []
+          },
+          parent: mergeContainerRef.current
+        };
+        
+        // 尝试使用完整配置
+        const fullConfig = {
+          a: {
+            doc: leftCode,
+            extensions: [...baseExtensions, leftUpdateListener]
+          },
+          b: {
+            doc: rightCode,
+            extensions: [...baseExtensions, rightUpdateListener]
+          },
+          parent: mergeContainerRef.current,
+          highlightChanges: showDiffHighlight,
+          gutter: showDiffHighlight,
+          collapseUnchanged: showInlineDiff ? { margin: 5 } : undefined,
+          revertControls: "a-to-b"
+        };
+        
+        // 首先尝试完整配置
+        let mergeView;
+        try {
+          mergeView = cm.createMergeView(fullConfig);
+        } catch (fullConfigError) {
+          console.warn("使用完整配置创建失败，尝试最小配置:", fullConfigError);
+          // 回退到最小配置
+          mergeView = cm.createMergeView(minimalConfig);
+        }
+        
+        console.log("MergeView 创建成功:", mergeView);
+        
+        mergeViewRef.current = mergeView as unknown as IMergeView;
+        setLoading(false);
+      } catch (mergeViewError) {
+        console.error("创建 MergeView 实例失败，回退到基本文本区域:", mergeViewError);
+        
+        // 回退：使用简单的textarea作为应急方案
+        if (mergeContainerRef.current) {
+          try {
+            const leftTextarea = document.createElement('textarea');
+            leftTextarea.value = leftCode;
+            leftTextarea.style.width = '48%';
+            leftTextarea.style.height = '100%';
+            leftTextarea.style.resize = 'none';
+            leftTextarea.style.margin = '0 1%';
+            leftTextarea.addEventListener('input', (e) => {
+              onLeftCodeChange((e.target as HTMLTextAreaElement).value);
+            });
+            
+            const rightTextarea = document.createElement('textarea');
+            rightTextarea.value = rightCode;
+            rightTextarea.style.width = '48%';
+            rightTextarea.style.height = '100%';
+            rightTextarea.style.resize = 'none';
+            rightTextarea.style.margin = '0 1%';
+            rightTextarea.addEventListener('input', (e) => {
+              onRightCodeChange((e.target as HTMLTextAreaElement).value);
+            });
+            
+            const container = document.createElement('div');
+            container.style.display = 'flex';
+            container.style.width = '100%';
+            container.style.height = '100%';
+            container.appendChild(leftTextarea);
+            container.appendChild(rightTextarea);
+            
+            mergeContainerRef.current.innerHTML = '';
+            mergeContainerRef.current.appendChild(container);
+            
+            setLoading(false);
+            setError(null);
+            return;
+          } catch (fallbackError) {
+            console.error("创建回退文本区域也失败:", fallbackError);
+          }
+        }
+        
+        throw new Error(`创建编辑器失败: ${mergeViewError instanceof Error ? mergeViewError.message : String(mergeViewError)}`);
+      }
+      
+    } catch (err) {
+      console.error("创建 CodeMirror MergeView 时出错:", err);
+      setError(`创建编辑器失败: ${err instanceof Error ? err.message : String(err)}`);
+      setLoading(false);
+    }
+  }, [leftCode, rightCode, language, height, showLineNumbers, showDiffHighlight, showInlineDiff, onLeftCodeChange, onRightCodeChange, cm]);
+  
+  // 避免水合作用不匹配问题，并初始化
   useEffect(() => {
     setMounted(true);
-  }, []);
-
-  // 计算代码差异
-  useEffect(() => {
-    if (!leftCode || !rightCode) return;
     
-    // 使用diff库计算差异
-    const diffResult = diffLib.diffLines(leftCode, rightCode);
+    // 使用一个小延迟确保 DOM 已经完全渲染
+    const timer = setTimeout(() => {
+      initializeMergeView();
+    }, 100);
     
-    const leftDiffBlocks: DiffBlock[] = [];
-    const rightDiffBlocks: DiffBlock[] = [];
-    
-    let leftLineIndex = 0;
-    let rightLineIndex = 0;
-    
-    diffResult.forEach((part) => {
-      if (part.added) {
-        // 只在右侧找到的内容
-        part.value.split('\n').forEach((line, i) => {
-          if (i < part.value.split('\n').length - 1 || line) {
-            rightDiffBlocks.push({
-              lineNumber: rightLineIndex + 1,
-              value: line,
-              added: true
-            });
-            rightLineIndex++;
-          }
-        });
-      } else if (part.removed) {
-        // 只在左侧找到的内容
-        part.value.split('\n').forEach((line, i) => {
-          if (i < part.value.split('\n').length - 1 || line) {
-            leftDiffBlocks.push({
-              lineNumber: leftLineIndex + 1,
-              value: line,
-              removed: true
-            });
-            leftLineIndex++;
-          }
-        });
-      } else {
-        // 两侧共有的内容
-        part.value.split('\n').forEach((line, i) => {
-          if (i < part.value.split('\n').length - 1 || line) {
-            leftLineIndex++;
-            rightLineIndex++;
-          }
-        });
+    return () => {
+      clearTimeout(timer);
+      if (mergeViewRef.current) {
+        try {
+          mergeViewRef.current.destroy();
+        } catch (e) {
+          console.error("组件卸载时清理出错:", e);
+        }
+        mergeViewRef.current = null;
       }
+    };
+  }, [initializeMergeView]);
+  
+  // 监听主题变化
+  useEffect(() => {
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.attributeName === 'class' && 
+            document.documentElement.classList.contains('dark') !== 
+            document.documentElement.classList.contains('light')) {
+          // 主题发生变化，重新初始化编辑器
+          console.log("主题变化，重新初始化编辑器");
+          initializeMergeView();
+        }
+      });
     });
     
-    console.log('差异块数量:', { 左侧: leftDiffBlocks.length, 右侧: rightDiffBlocks.length });
-    setDiffBlocks({ left: leftDiffBlocks, right: rightDiffBlocks });
-  }, [leftCode, rightCode]);
-
-  // 处理左侧编辑器挂载
-  const handleLeftEditorDidMount = (editor: editor.IStandaloneCodeEditor) => {
-    setLeftEditor(editor);
-  };
-
-  // 处理右侧编辑器挂载
-  const handleRightEditorDidMount = (editor: editor.IStandaloneCodeEditor) => {
-    setRightEditor(editor);
-  };
-
-  // 将左侧代码应用到右侧
-  const applyLeftToRight = useCallback((lineNumber: number, value: string) => {
-    if (!rightEditor) return;
+    observer.observe(document.documentElement, { attributes: true });
     
-    const rightModel = rightEditor.getModel();
-    if (!rightModel) return;
+    return () => {
+      observer.disconnect();
+    };
+  }, [initializeMergeView]);
+  
+  // 更新行号显示
+  useEffect(() => {
+    if (!mergeViewRef.current) return;
     
-    const rightLineCount = rightModel.getLineCount();
-    
-    // 查找右侧对应位置
-    if (lineNumber <= rightLineCount) {
-      const range = {
-        startLineNumber: lineNumber,
-        startColumn: 1,
-        endLineNumber: lineNumber,
-        endColumn: rightModel.getLineMaxColumn(lineNumber)
-      };
+    try {
+      const leftView = mergeViewRef.current.original;
+      const rightView = mergeViewRef.current.editor;
       
-      // 应用编辑
-      rightEditor.executeEdits("", [
-        { range, text: value }
-      ]);
-    } else {
-      // 如果超出当前行数，添加必要的空行然后插入
-      const lastLineNumber = rightModel.getLineCount();
-      const lastLineContent = rightModel.getLineContent(lastLineNumber);
+      leftView.dispatch({
+        effects: lineNumbersConfig.reconfigure(showLineNumbers ? lineNumbers() : [])
+      });
       
-      const range = {
-        startLineNumber: lastLineNumber,
-        startColumn: lastLineContent.length + 1,
-        endLineNumber: lastLineNumber,
-        endColumn: lastLineContent.length + 1
-      };
-      
-      // 计算需要插入的内容（包括必要的换行）
-      const linesToAdd = lineNumber - lastLineNumber;
-      let textToInsert = "";
-      for (let i = 0; i < linesToAdd; i++) {
-        textToInsert += "\n";
-      }
-      textToInsert += value;
-      
-      // 应用编辑
-      rightEditor.executeEdits("", [
-        { range, text: textToInsert }
-      ]);
+      rightView.dispatch({
+        effects: lineNumbersConfig.reconfigure(showLineNumbers ? lineNumbers() : [])
+      });
+    } catch (err) {
+      console.error("更新行号显示时出错:", err);
     }
-    
-    // 更新代码
-    const newRightCode = rightEditor.getValue();
-    onRightCodeChange(newRightCode);
-  }, [rightEditor, onRightCodeChange]);
-
-  // 将右侧代码应用到左侧
-  const applyRightToLeft = useCallback((lineNumber: number, value: string) => {
-    if (!leftEditor) return;
-    
-    const leftModel = leftEditor.getModel();
-    if (!leftModel) return;
-    
-    const leftLineCount = leftModel.getLineCount();
-    
-    // 查找左侧对应位置
-    if (lineNumber <= leftLineCount) {
-      const range = {
-        startLineNumber: lineNumber,
-        startColumn: 1,
-        endLineNumber: lineNumber,
-        endColumn: leftModel.getLineMaxColumn(lineNumber)
-      };
+  }, [showLineNumbers]);
+  
+  // 当代码或配置变化时重新初始化
+  useEffect(() => {
+    if (mounted && mergeContainerRef.current) {
+      // 在下一个事件循环执行，确保状态更新已经完成
+      const timer = setTimeout(() => {
+        initializeMergeView();
+      }, 0);
       
-      // 应用编辑
-      leftEditor.executeEdits("", [
-        { range, text: value }
-      ]);
-    } else {
-      // 如果超出当前行数，添加必要的空行然后插入
-      const lastLineNumber = leftModel.getLineCount();
-      const lastLineContent = leftModel.getLineContent(lastLineNumber);
-      
-      const range = {
-        startLineNumber: lastLineNumber,
-        startColumn: lastLineContent.length + 1,
-        endLineNumber: lastLineNumber,
-        endColumn: lastLineContent.length + 1
-      };
-      
-      // 计算需要插入的内容（包括必要的换行）
-      const linesToAdd = lineNumber - lastLineNumber;
-      let textToInsert = "";
-      for (let i = 0; i < linesToAdd; i++) {
-        textToInsert += "\n";
-      }
-      textToInsert += value;
-      
-      // 应用编辑
-      leftEditor.executeEdits("", [
-        { range, text: textToInsert }
-      ]);
+      return () => clearTimeout(timer);
     }
-    
-    // 更新代码
-    const newLeftCode = leftEditor.getValue();
-    onLeftCodeChange(newLeftCode);
-  }, [leftEditor, onLeftCodeChange]);
-
-  // 自定义左侧编辑器装饰和差异控制按钮
-  useEffect(() => {
-    if (!leftEditor || !showDiffHighlight) return;
-    
-    // 行高亮装饰
-    const lineDecorations = diffBlocks.left.map(block => ({
-      range: {
-        startLineNumber: block.lineNumber,
-        startColumn: 1,
-        endLineNumber: block.lineNumber,
-        endColumn: 1
-      },
-      options: {
-        isWholeLine: true,
-        className: 'bg-red-100/40 dark:bg-red-900/20',
-        glyphMarginClassName: 'bg-red-200 dark:bg-red-800',
-        marginClassName: 'border-l-4 border-red-500',
-        linesDecorationsClassName: 'border-l-4 border-red-500',
-      }
-    }));
-    
-    // 行内差异控制按钮装饰
-    const contentDecorations = diffBlocks.left.map(block => ({
-      range: {
-        startLineNumber: block.lineNumber,
-        startColumn: 1,
-        endLineNumber: block.lineNumber,
-        endColumn: 1
-      },
-      options: {
-        afterContentClassName: 'inline-diff-control-left',
-        after: {
-          content: `<span class="inline-arrow-right" title="应用到右侧" data-line="${block.lineNumber}" data-value="${encodeURIComponent(block.value)}">→</span>`,
-          inlineClassName: 'inline-diff-marker'
-        }
-      }
-    }));
-    
-    // 将所有装饰整合起来应用
-    const allDecorations = [...lineDecorations, ...contentDecorations];
-    
-    // 使用deltaDecorations代替createDecorationsCollection
-    const decorationIds = leftEditor.deltaDecorations([], allDecorations);
-    console.log('左侧装饰器IDs:', decorationIds.length);
-    
-    // 添加点击事件监听器
-    const handleLeftEditorClick = (event: MouseEvent) => {
-      console.log('左侧编辑器点击事件', event.target);
-      const target = event.target as HTMLElement;
-      if (target.classList.contains('inline-arrow-right')) {
-        const lineNumber = parseInt(target.getAttribute('data-line') || '0', 10);
-        const value = decodeURIComponent(target.getAttribute('data-value') || '');
-        console.log('应用左侧到右侧', lineNumber, value);
-        if (lineNumber > 0) {
-          applyLeftToRight(lineNumber, value);
-        }
-      }
-    };
-    
-    // 获取编辑器DOM元素并添加事件监听
-    const editorDom = leftEditor.getDomNode();
-    editorDom?.addEventListener('click', handleLeftEditorClick);
-    
-    // 清理函数
-    return () => {
-      editorDom?.removeEventListener('click', handleLeftEditorClick);
-    };
-  }, [leftEditor, diffBlocks.left, showDiffHighlight, applyLeftToRight]);
-
-  // 自定义右侧编辑器装饰和差异控制按钮
-  useEffect(() => {
-    if (!rightEditor || !showDiffHighlight) return;
-    
-    // 行高亮装饰
-    const lineDecorations = diffBlocks.right.map(block => ({
-      range: {
-        startLineNumber: block.lineNumber,
-        startColumn: 1,
-        endLineNumber: block.lineNumber,
-        endColumn: 1
-      },
-      options: {
-        isWholeLine: true,
-        className: 'bg-green-100/40 dark:bg-green-900/20',
-        glyphMarginClassName: 'bg-green-200 dark:bg-green-800',
-        marginClassName: 'border-l-4 border-green-500',
-        linesDecorationsClassName: 'border-l-4 border-green-500',
-      }
-    }));
-    
-    // 行内差异控制按钮装饰
-    const contentDecorations = diffBlocks.right.map(block => ({
-      range: {
-        startLineNumber: block.lineNumber,
-        startColumn: 1,
-        endLineNumber: block.lineNumber,
-        endColumn: 1
-      },
-      options: {
-        beforeContentClassName: 'inline-diff-control-right',
-        before: {
-          content: `<span class="inline-arrow-left" title="应用到左侧" data-line="${block.lineNumber}" data-value="${encodeURIComponent(block.value)}">←</span>`,
-          inlineClassName: 'inline-diff-marker'
-        }
-      }
-    }));
-    
-    // 将所有装饰整合起来应用
-    const allDecorations = [...lineDecorations, ...contentDecorations];
-    // 使用deltaDecorations代替createDecorationsCollection
-    const decorationIds = rightEditor.deltaDecorations([], allDecorations);
-    console.log('右侧装饰器IDs:', decorationIds.length);
-    
-    // 添加点击事件监听器
-    const handleRightEditorClick = (event: MouseEvent) => {
-      console.log('右侧编辑器点击事件', event.target);
-      const target = event.target as HTMLElement;
-      if (target.classList.contains('inline-arrow-left')) {
-        const lineNumber = parseInt(target.getAttribute('data-line') || '0', 10);
-        const value = decodeURIComponent(target.getAttribute('data-value') || '');
-        console.log('应用右侧到左侧', lineNumber, value);
-        if (lineNumber > 0) {
-          applyRightToLeft(lineNumber, value);
-        }
-      }
-    };
-    
-    // 获取编辑器DOM元素并添加事件监听
-    const editorDom = rightEditor.getDomNode();
-    editorDom?.addEventListener('click', handleRightEditorClick);
-    
-    // 清理函数
-    return () => {
-      editorDom?.removeEventListener('click', handleRightEditorClick);
-    };
-  }, [rightEditor, diffBlocks.right, showDiffHighlight, applyRightToLeft]);
-
-  // 添加自定义CSS样式
-  useEffect(() => {
-    // 添加自定义样式
-    const styleElement = document.createElement('style');
-    styleElement.textContent = `
-      .inline-diff-marker {
-        cursor: pointer;
-        user-select: none;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: bold;
-      }
-      
-      .inline-arrow-right {
-        display: inline-flex;
-        width: 24px;
-        height: 24px;
-        background-color: rgba(239, 68, 68, 0.3);
-        color: rgb(185, 28, 28);
-        border-radius: 50%;
-        align-items: center;
-        justify-content: center;
-        margin-left: 8px;
-        font-size: 16px;
-        line-height: 1;
-        cursor: pointer;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-        position: absolute;
-        right: 10px;
-        z-index: 10;
-      }
-      
-      .inline-arrow-left {
-        display: inline-flex;
-        width: 24px;
-        height: 24px;
-        background-color: rgba(34, 197, 94, 0.3);
-        color: rgb(21, 128, 61);
-        border-radius: 50%;
-        align-items: center;
-        justify-content: center;
-        margin-right: 8px;
-        font-size: 16px;
-        line-height: 1;
-        cursor: pointer;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-        position: absolute;
-        left: 10px;
-        z-index: 10;
-      }
-      
-      .dark .inline-arrow-right {
-        background-color: rgba(239, 68, 68, 0.5);
-        color: rgb(252, 165, 165);
-      }
-      
-      .dark .inline-arrow-left {
-        background-color: rgba(34, 197, 94, 0.5);
-        color: rgb(134, 239, 172);
-      }
-      
-      .monaco-editor .view-lines {
-        position: relative;
-      }
-      
-      .monaco-editor .view-line {
-        position: relative;
-      }
-    `;
-    document.head.appendChild(styleElement);
-    
-    // 清理函数
-    return () => {
-      document.head.removeChild(styleElement);
-    };
-  }, []);
-
-  // 添加行内差异高亮
-  useEffect(() => {
-    if (!showInlineDiff || !leftEditor || !rightEditor) return;
-    
-    // 这里可以添加字符级别的差异高亮逻辑
-    // 目前项目已经有行级别的差异高亮，可以根据需要扩展添加更细粒度的差异高亮
-    
-  }, [showInlineDiff, leftEditor, rightEditor, leftCode, rightCode]);
+  }, [leftCode, rightCode, language, showDiffHighlight, showInlineDiff, mounted, initializeMergeView]);
 
   // 加载示例代码的函数
   const loadExampleCode = (exampleType: string) => {
@@ -577,138 +568,134 @@ export default function CodeCompareEditor({
   }
 
   return (
-    <div className="border rounded-md overflow-hidden w-full flex flex-col">
-      <div className="bg-muted p-2 flex justify-between items-center">
-        <h3 className="text-sm font-medium">示例代码</h3>
-        <div className="flex space-x-2">
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => loadExampleCode("javascript")}
-            className="h-7 px-2 cursor-pointer"
-          >
-            <Code className="h-3.5 w-3.5 mr-1" />
-            JavaScript
-          </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => loadExampleCode("typescript")}
-            className="h-7 px-2 cursor-pointer"
-          >
-            <Code className="h-3.5 w-3.5 mr-1" />
-            TypeScript
-          </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => loadExampleCode("react")}
-            className="h-7 px-2 cursor-pointer"
-          >
-            <Code className="h-3.5 w-3.5 mr-1" />
-            React
-          </Button>
+    <div className="flex flex-col w-full h-full relative">
+      <div className="flex items-center space-x-2 absolute top-0 left-0 right-0 z-10 bg-background/50 backdrop-blur-sm p-2 rounded-t-md">
+        <div className="flex space-x-2 justify-between w-full">
+          <div className="flex space-x-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => loadExampleCode("javascript")}
+              className="h-7 px-2 cursor-pointer"
+            >
+              <Code className="h-3.5 w-3.5 mr-1" />
+              JavaScript
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => loadExampleCode("typescript")}
+              className="h-7 px-2 cursor-pointer"
+            >
+              <Code className="h-3.5 w-3.5 mr-1" />
+              TypeScript
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => loadExampleCode("react")}
+              className="h-7 px-2 cursor-pointer"
+            >
+              <Code className="h-3.5 w-3.5 mr-1" />
+              React
+            </Button>
+          </div>
+          
+          <div className="flex space-x-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={onPasteLeft}
+              className="h-7 px-2 cursor-pointer"
+            >
+              <Clipboard className="h-3.5 w-3.5 mr-1" />
+              粘贴左侧
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={onCopyLeft}
+              className="h-7 px-2 cursor-pointer"
+            >
+              <Copy className="h-3.5 w-3.5 mr-1" />
+              复制左侧
+            </Button>
+          </div>
+          
+          <div className="flex space-x-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={onPasteRight}
+              className="h-7 px-2 cursor-pointer"
+            >
+              <Clipboard className="h-3.5 w-3.5 mr-1" />
+              粘贴右侧
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={onCopyRight}
+              className="h-7 px-2 cursor-pointer"
+            >
+              <Copy className="h-3.5 w-3.5 mr-1" />
+              复制右侧
+            </Button>
+          </div>
         </div>
       </div>
-      <Split
-        className="flex h-full"
-        sizes={[50, 50]}
-        minSize={100}
-        expandToMin={false}
-        gutterSize={10}
-        gutterAlign="center"
-        snapOffset={30}
-        dragInterval={1}
-        direction="horizontal"
-        cursor="col-resize"
-      >
-        <div className="h-full overflow-hidden flex flex-col relative">
-          <div className="bg-muted p-2 flex justify-between items-center">
-            <h3 className="text-sm font-medium">原始文本</h3>
-            <div className="flex space-x-2">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={onPasteLeft}
-                className="h-7 px-2 cursor-pointer"
+      
+      <div 
+        ref={mergeContainerRef} 
+        className="w-full mt-12 border border-border rounded-md" 
+        style={{
+          height: typeof height === 'number' ? `${height}px` : height,
+          minHeight: "300px",
+          position: "relative"
+        }}
+      />
+      
+      {/* 加载状态和错误提示 */}
+      {(loading || error || !mergeViewRef.current) && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center mt-12 text-muted-foreground">
+          {loading && (
+            <div className="flex items-center space-x-2">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span>正在加载编辑器...</span>
+            </div>
+          )}
+          
+          {error && (
+            <div className="text-destructive flex flex-col items-center">
+              <p className="mb-2">错误: {error}</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={initializeMergeView}
+                className="mt-2"
               >
-                <Clipboard className="h-3.5 w-3.5 mr-1" />
-                粘贴
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={onCopyLeft}
-                className="h-7 px-2 cursor-pointer"
-              >
-                <Copy className="h-3.5 w-3.5 mr-1" />
-                复制
+                <RefreshCw className="h-4 w-4 mr-1" />
+                重试
               </Button>
             </div>
-          </div>
-          <Editor
-            height={height}
-            language={language}
-            value={leftCode}
-            onChange={(value) => onLeftCodeChange(value || "")}
-            options={{
-              minimap: { enabled: false },
-              scrollBeyondLastLine: false,
-              fontSize: 14,
-              tabSize: 2,
-              lineNumbers: showLineNumbers ? 'on' : 'off',
-              glyphMargin: true,
-              folding: true,
-              renderLineHighlightOnlyWhenFocus: true,
-              automaticLayout: true,
-            }}
-            onMount={handleLeftEditorDidMount}
-          />
-        </div>
-        <div className="h-full overflow-hidden flex flex-col relative">
-          <div className="bg-muted p-2 flex justify-between items-center">
-            <h3 className="text-sm font-medium">目标文本</h3>
-            <div className="flex space-x-2">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={onPasteRight}
-                className="h-7 px-2 cursor-pointer"
+          )}
+          
+          {!loading && !error && !mergeViewRef.current && (
+            <div className="flex flex-col items-center">
+              <p className="mb-2">编辑器加载异常</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={initializeMergeView}
+                className="mt-2"
               >
-                <Clipboard className="h-3.5 w-3.5 mr-1" />
-                粘贴
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={onCopyRight}
-                className="h-7 px-2 cursor-pointer"
-              >
-                <Copy className="h-3.5 w-3.5 mr-1" />
-                复制
+                <RefreshCw className="h-4 w-4 mr-1" />
+                重试
               </Button>
             </div>
-          </div>
-          <Editor
-            height={height}
-            language={language}
-            value={rightCode}
-            onChange={(value) => onRightCodeChange(value || "")}
-            options={{
-              minimap: { enabled: false },
-              scrollBeyondLastLine: false,
-              fontSize: 14,
-              tabSize: 2,
-              lineNumbers: showLineNumbers ? 'on' : 'off',
-              glyphMargin: true,
-              folding: true,
-              renderLineHighlightOnlyWhenFocus: true,
-              automaticLayout: true,
-            }}
-            onMount={handleRightEditorDidMount}
-          />
+          )}
         </div>
-      </Split>
+      )}
     </div>
   );
 } 

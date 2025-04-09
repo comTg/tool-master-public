@@ -479,3 +479,107 @@ hr {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(128, 128, 128, 0.7);
 }
+
+/* CodeMirror 样式覆盖 */
+.cm-editor {
+  height: 100% !important;
+  min-height: 300px;
+}
+
+.cm-merge {
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  overflow: hidden;
+  height: 100%;
+  display: flex !important;
+}
+
+.cm-merge-pane {
+  background-color: hsl(var(--background));
+  width: calc(50% - 8px) !important;
+  position: relative;
+}
+
+.cm-merge-panes {
+  display: flex !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.cm-merge-2pane {
+  display: flex;
+}
+
+.cm-merge-gap {
+  background-color: hsl(var(--muted));
+  border-left: 1px solid hsl(var(--border));
+  border-right: 1px solid hsl(var(--border));
+  width: 16px !important;
+}
+
+.cm-merge-copy {
+  color: hsl(var(--primary));
+}
+
+.cm-merge-a-chunk {
+  background-color: hsla(var(--destructive) / 0.1);
+}
+
+.cm-merge-b-chunk {
+  background-color: hsla(var(--success) / 0.1);
+}
+
+/* 通用保证编辑器区域可见 */
+.cm-editor .cm-scroller {
+  overflow: auto !important;
+}
+
+.cm-editor .cm-content {
+  min-height: 100%;
+}
+
+/* 暗色主题适配 */
+.dark .cm-merge-a-chunk {
+  background-color: hsla(var(--destructive) / 0.2);
+}
+
+.dark .cm-merge-b-chunk {
+  background-color: hsla(var(--success) / 0.2);
+}
+
+.dark .cm-editor {
+  color-scheme: dark;
+}
+
+.dark .cm-content {
+  color: hsl(var(--foreground));
+}
+
+.dark .cm-gutters {
+  background-color: hsl(var(--muted-foreground) / 0.1);
+  border-right: 1px solid hsl(var(--border));
+}
+
+.dark .cm-activeLineGutter {
+  background-color: hsl(var(--muted-foreground) / 0.2);
+}
+
+/* CodeMirror 字体和尺寸调整 */
+.cm-content {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* 增强变化标记的可见度 */
+.cm-merge-a-removed, .cm-merge-b-removed {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.cm-merge-a-inserted, .cm-merge-b-inserted {
+  background-color: hsla(var(--success) / 0.15);
+  text-decoration: underline;
+  text-decoration-color: hsla(var(--success) / 0.5);
+  text-decoration-thickness: 2px;
+}

@@ -5,9 +5,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import CodeCompareEditor from "./CodeCompareEditor";
-import { ArrowLeftRight, Share2 } from "lucide-react";
+import { ArrowLeftRight, Share2, Copy, Clipboard } from "lucide-react";
 import { detectLanguage } from "./utils";
+import { CodeMirrorProvider } from "./CodeMirrorProvider";
+import ModuleLoader from "./ModuleLoader";
 
 interface CodeCompareContainerProps {
   initialLeftCode?: string;
@@ -37,7 +38,8 @@ export default function CodeCompareContainer({
         if (detectedLang) setLanguage(detectedLang);
       }
     } catch (err) {
-      console.error("Failed to read clipboard", err);
+      console.error("无法读取剪贴板", err);
+      alert("无法读取剪贴板。请确保您已授予网站访问剪贴板的权限。");
     }
   };
 
@@ -51,7 +53,8 @@ export default function CodeCompareContainer({
         if (detectedLang) setLanguage(detectedLang);
       }
     } catch (err) {
-      console.error("Failed to read clipboard", err);
+      console.error("无法读取剪贴板", err);
+      alert("无法读取剪贴板。请确保您已授予网站访问剪贴板的权限。");
     }
   };
 
@@ -62,11 +65,21 @@ export default function CodeCompareContainer({
   };
 
   const handleCopyLeft = () => {
-    navigator.clipboard.writeText(leftCode);
+    navigator.clipboard.writeText(leftCode)
+      .then(() => console.log("已复制左侧文本"))
+      .catch(err => {
+        console.error("复制失败", err);
+        alert("无法复制到剪贴板。请确保您已授予网站访问剪贴板的权限。");
+      });
   };
 
   const handleCopyRight = () => {
-    navigator.clipboard.writeText(rightCode);
+    navigator.clipboard.writeText(rightCode)
+      .then(() => console.log("已复制右侧文本"))
+      .catch(err => {
+        console.error("复制失败", err);
+        alert("无法复制到剪贴板。请确保您已授予网站访问剪贴板的权限。");
+      });
   };
 
   const handleShare = () => {
@@ -76,14 +89,27 @@ export default function CodeCompareContainer({
 
   return (
     <div className="flex flex-col space-y-4 w-full">
-      <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <Tabs value={compareMode} onValueChange={(v) => setCompareMode(v as "inline" | "split")}>
-            <TabsList>
-              <TabsTrigger value="split" className="cursor-pointer">双向</TabsTrigger>
-              <TabsTrigger value="inline" className="cursor-pointer">三向</TabsTrigger>
-            </TabsList>
-          </Tabs>
+      <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between bg-muted/30 p-3 rounded-lg">
+        <div className="flex items-center space-x-4">
+          <h3 className="text-lg font-medium">代码对比工具</h3>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={handleSwapCode} 
+            className="cursor-pointer"
+          >
+            <ArrowLeftRight className="h-4 w-4 mr-1" />
+            交换文本
+          </Button>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={handleShare} 
+            className="cursor-pointer"
+          >
+            <Share2 className="h-4 w-4 mr-1" />
+            分享
+          </Button>
         </div>
 
         <div className="flex flex-wrap gap-4">
@@ -104,7 +130,7 @@ export default function CodeCompareContainer({
               onCheckedChange={setShowDiffHighlight}
               className="cursor-pointer"
             />
-            <Label htmlFor="show-diff-highlight" className="cursor-pointer">显示间隔阴影</Label>
+            <Label htmlFor="show-diff-highlight" className="cursor-pointer">显示差异高亮</Label>
           </div>
           
           <div className="flex items-center space-x-2">
@@ -114,46 +140,35 @@ export default function CodeCompareContainer({
               onCheckedChange={setShowInlineDiff}
               className="cursor-pointer"
             />
-            <Label htmlFor="show-inline-diff" className="cursor-pointer">显示差异下划线</Label>
+            <Label htmlFor="show-inline-diff" className="cursor-pointer">折叠相同内容</Label>
           </div>
         </div>
       </div>
 
-      <div className="flex justify-center mb-2">
-        <Button 
-          variant="outline" 
-          size="sm" 
-          onClick={handleSwapCode} 
-          className="cursor-pointer"
-        >
-          <ArrowLeftRight className="h-4 w-4 mr-1" />
-          交换文本
-        </Button>
-        <Button 
-          variant="outline" 
-          size="sm" 
-          onClick={handleShare} 
-          className="ml-2 cursor-pointer"
-        >
-          <Share2 className="h-4 w-4 mr-1" />
-          分享
-        </Button>
+      <div className="flex flex-col gap-1">
+        <p className="text-sm text-muted-foreground">
+          使用说明：左侧为原始文本，右侧为目标文本。系统会自动高亮显示两段文本之间的差异。
+          您可以直接在编辑器中修改文本，或者使用按钮从剪贴板粘贴内容。
+        </p>
       </div>
 
-      <CodeCompareEditor
-        leftCode={leftCode}
-        rightCode={rightCode}
-        onLeftCodeChange={setLeftCode}
-        onRightCodeChange={setRightCode}
-        onPasteLeft={handlePasteLeft}
-        onPasteRight={handlePasteRight}
-        onCopyLeft={handleCopyLeft}
-        onCopyRight={handleCopyRight}
-        language={language}
-        showLineNumbers={showLineNumbers}
-        showDiffHighlight={showDiffHighlight}
-        showInlineDiff={showInlineDiff}
-      />
+      <CodeMirrorProvider>
+        <ModuleLoader
+          leftCode={leftCode}
+          rightCode={rightCode}
+          onLeftCodeChange={setLeftCode}
+          onRightCodeChange={setRightCode}
+          onPasteLeft={handlePasteLeft}
+          onPasteRight={handlePasteRight}
+          onCopyLeft={handleCopyLeft}
+          onCopyRight={handleCopyRight}
+          language={language}
+          showLineNumbers={showLineNumbers}
+          showDiffHighlight={showDiffHighlight}
+          showInlineDiff={showInlineDiff}
+          height="70vh"
+        />
+      </CodeMirrorProvider>
     </div>
   );
 } 
