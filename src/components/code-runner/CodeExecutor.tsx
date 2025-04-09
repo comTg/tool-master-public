@@ -69,11 +69,11 @@ function OutputDisplay({ outputs }: { outputs: ConsoleOutput[] }) {
                     className="bg-gray-800 p-2 rounded mt-1"
                   />
                 ) : (
-                  <span className="whitespace-pre-wrap">{output.content}</span>
+                  <span className="inline-block w-full whitespace-pre-wrap">{output.content}</span>
                 )}
               </>
             ) : (
-              <span className="whitespace-pre-wrap">{output.content}</span>
+              <span className="inline-block w-full whitespace-pre-wrap">{output.content}</span>
             )}
           </div>
         );
