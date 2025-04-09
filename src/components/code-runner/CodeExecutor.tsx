@@ -42,6 +42,46 @@ interface CodeExecutorProps {
   description?: string;
 }
 
+function OutputDisplay({ outputs }: { outputs: ConsoleOutput[] }) {
+  if (outputs.length === 0) {
+    return <div className="text-gray-400">运行代码后，结果将显示在这里...</div>;
+  }
+  
+  return (
+    <div className="space-y-2">
+      {outputs.map((output, index) => {
+        let className = "text-white";
+        
+        // 根据输出类型设置不同颜色
+        if (output.type === "error") className = "text-red-400";
+        else if (output.type === "warn") className = "text-yellow-400";
+        else if (output.type === "info") className = "text-blue-400";
+        else if (output.type === "result") className = "text-green-400";
+        
+        return (
+          <div key={index} className={className}>
+            {output.type === "result" ? (
+              <>
+                <span className="text-gray-400">→ </span>
+                {output.content.startsWith("<") ? (
+                  <div
+                    dangerouslySetInnerHTML={{ __html: output.content }}
+                    className="bg-gray-800 p-2 rounded mt-1"
+                  />
+                ) : (
+                  <span className="whitespace-pre-wrap">{output.content}</span>
+                )}
+              </>
+            ) : (
+              <span className="whitespace-pre-wrap">{output.content}</span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function CodeExecutor({ 
   initialCode = 'console.log("Hello, world!");',
   title = "代码编辑器",
@@ -435,41 +475,7 @@ export default function CodeExecutor({
               </div>
               
               <div className="bg-black text-white p-4 rounded-md h-[300px] overflow-auto font-mono text-sm">
-                {outputs.length === 0 ? (
-                  <div className="text-gray-400">运行代码后，结果将显示在这里...</div>
-                ) : (
-                  <div className="space-y-2">
-                    {outputs.map((output, index) => {
-                      let className = "text-white";
-                      
-                      // 根据输出类型设置不同颜色
-                      if (output.type === "error") className = "text-red-400";
-                      else if (output.type === "warn") className = "text-yellow-400";
-                      else if (output.type === "info") className = "text-blue-400";
-                      else if (output.type === "result") className = "text-green-400";
-                      
-                      return (
-                        <div key={index} className={className}>
-                          {output.type === "result" ? (
-                            <>
-                              <span className="text-gray-400">→ </span>
-                              {output.content.startsWith("<") ? (
-                                <div
-                                  dangerouslySetInnerHTML={{ __html: output.content }}
-                                  className="bg-gray-800 p-2 rounded mt-1"
-                                />
-                              ) : (
-                                <span className="whitespace-pre-wrap">{output.content}</span>
-                              )}
-                            </>
-                          ) : (
-                            <span className="whitespace-pre-wrap">{output.content}</span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                <OutputDisplay outputs={outputs} />
               </div>
             </div>
           </div>
@@ -494,37 +500,7 @@ export default function CodeExecutor({
                 </CardHeader>
                 <CardContent className="overflow-hidden">
                   <div className="bg-black text-white p-4 rounded-md h-[300px] overflow-auto font-mono text-sm">
-                    <div className="space-y-2">
-                      {outputs.map((output, index) => {
-                        let className = "text-white";
-                        
-                        // 根据输出类型设置不同颜色
-                        if (output.type === "error") className = "text-red-400";
-                        else if (output.type === "warn") className = "text-yellow-400";
-                        else if (output.type === "info") className = "text-blue-400";
-                        else if (output.type === "result") className = "text-green-400";
-                        
-                        return (
-                          <div key={index} className={className}>
-                            {output.type === "result" ? (
-                              <>
-                                <span className="text-gray-400">→ </span>
-                                {output.content.startsWith("<") ? (
-                                  <div
-                                    dangerouslySetInnerHTML={{ __html: output.content }}
-                                    className="bg-gray-800 p-2 rounded mt-1"
-                                  />
-                                ) : (
-                                  <span className="whitespace-pre-wrap">{output.content}</span>
-                                )}
-                              </>
-                            ) : (
-                              <span className="whitespace-pre-wrap">{output.content}</span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
+                    <OutputDisplay outputs={outputs} />
                   </div>
                 </CardContent>
               </Card>
