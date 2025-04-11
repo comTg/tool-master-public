@@ -1,4 +1,16 @@
-import { Images, ALargeSmall, FileJson, QrCode, Code, FileCode2, Palette, Brush, ListTodo, Keyboard } from "lucide-react";
+import {
+  Images,
+  ALargeSmall,
+  FileJson,
+  QrCode,
+  Code,
+  FileCode2,
+  Palette,
+  Brush,
+  ListTodo,
+  Keyboard,
+  Spline,
+} from "lucide-react";
 
 export const ToolApp = [
   {
@@ -11,7 +23,7 @@ export const ToolApp = [
         icon: Code,
         href: "/tool/code-runner",
         bgColor: "bg-indigo-50",
-        iconColor: "text-indigo-600"
+        iconColor: "text-indigo-600",
       },
       {
         title: "文本编解码",
@@ -19,7 +31,7 @@ export const ToolApp = [
         icon: ALargeSmall,
         href: "/tool/text-converter",
         bgColor: "bg-purple-50",
-        iconColor: "text-purple-600"
+        iconColor: "text-purple-600",
       },
       {
         title: "JSON格式化",
@@ -27,7 +39,7 @@ export const ToolApp = [
         icon: FileJson,
         href: "/tool/json-formatter",
         bgColor: "bg-amber-50",
-        iconColor: "text-amber-600"
+        iconColor: "text-amber-600",
       },
       {
         title: "文本比较",
@@ -35,9 +47,9 @@ export const ToolApp = [
         icon: FileCode2,
         href: "/tool/text-compare",
         bgColor: "bg-emerald-50",
-        iconColor: "text-emerald-600"
-      }
-    ]
+        iconColor: "text-emerald-600",
+      },
+    ],
   },
   {
     title: "图片处理",
@@ -49,7 +61,7 @@ export const ToolApp = [
         icon: Images,
         href: "/tool/webp-converter",
         bgColor: "bg-rose-50",
-        iconColor: "text-rose-600"
+        iconColor: "text-rose-600",
       },
       {
         title: "二维码工具",
@@ -57,9 +69,9 @@ export const ToolApp = [
         icon: QrCode,
         href: "/tool/qr-code",
         bgColor: "bg-sky-50",
-        iconColor: "text-sky-600"
+        iconColor: "text-sky-600",
       },
-    ]
+    ],
   },
   {
     title: "颜色处理",
@@ -71,9 +83,9 @@ export const ToolApp = [
         icon: Palette,
         href: "/tool/color-converter",
         bgColor: "bg-pink-50",
-        iconColor: "text-pink-600"
-      }
-    ]
+        iconColor: "text-pink-600",
+      },
+    ],
   },
   {
     title: "项目工具",
@@ -85,7 +97,7 @@ export const ToolApp = [
         icon: Brush,
         href: "/tool/whiteboard",
         bgColor: "bg-green-50",
-        iconColor: "text-green-600"
+        iconColor: "text-green-600",
       },
       {
         title: "任务看板",
@@ -93,9 +105,9 @@ export const ToolApp = [
         icon: ListTodo,
         href: "/tool/kanban",
         bgColor: "bg-blue-50",
-        iconColor: "text-blue-600"
-      }
-    ]
+        iconColor: "text-blue-600",
+      },
+    ],
   },
   {
     title: "其他工具",
@@ -107,10 +119,18 @@ export const ToolApp = [
         icon: Keyboard,
         href: "/tool/keyboard-tester",
         bgColor: "bg-red-50",
-        iconColor: "text-red-600"
-      }
-    ]
-  }
-]
+        iconColor: "text-red-600",
+      },
+      {
+        title: "SVG 路径生成",
+        description: "支持通过拖拽生成SVG路径",
+        icon: Spline,
+        href: "/tool/svg-path-generator",
+        bgColor: "bg-orange-50",
+        iconColor: "text-orange-600",
+      },
+    ],
+  },
+];
 
 export default ToolApp;
