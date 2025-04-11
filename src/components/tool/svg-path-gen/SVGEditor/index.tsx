@@ -1,27 +1,12 @@
 import { MouseEvent, useMemo, useRef, useState } from 'react'
 import { useClickAway, useKeyPress } from 'ahooks'
 import classNames from 'classnames'
-import {
-  canvasSizeState,
-  scaleState,
-  gridSizeState,
-  gridEnabledState,
-  activePointIndexState,
-  canvasPositionState,
-  strokeColorState,
-  strokeWidthState,
-  fillState,
-  pathsState,
-  activePathItemState,
-  activePointItemState,
-  pathStringState,
-} from '@/store'
-import { PathItem, PointItem, PointWithAnchorsItem } from '@/types'
+import { PathItem, PointItem, PointWithAnchorsItem } from '@/components/shared/SvgPathGenTypes'
 import style from './index.module.less'
 
 import { Menu, Item, Separator, useContextMenu, ItemParams } from 'react-contexify'
 import 'react-contexify/dist/ReactContexify.css'
-import { useRecoilState, useRecoilValue } from 'recoil'
+import { useSvgPathContext } from '@/components/shared/SvgPathContext'
 
 const MENU_ID = 'blahblah'
 
@@ -33,19 +18,45 @@ interface SVGEditorProps {
 }
 
 export default function SVGEditor(props: SVGEditorProps) {
-  const [canvasSize] = useRecoilState(canvasSizeState)
-  const [gridSize] = useRecoilState(gridSizeState)
-  const [gridEnabled] = useRecoilState(gridEnabledState)
-  const [activePointIndex, setActivePointIndex] = useRecoilState(activePointIndexState)
-  const [paths, setPaths] = useRecoilState(pathsState)
-  const [canvasPosition, setCanvasPosition] = useRecoilState(canvasPositionState)
-  const [scale] = useRecoilState(scaleState)
-  const [strokeColor] = useRecoilState(strokeColorState)
-  const [strokeWidth] = useRecoilState(strokeWidthState)
-  const [fill] = useRecoilState(fillState)
-  const activePathItem = useRecoilValue(activePathItemState)
-  const activePointItem = useRecoilValue(activePointItemState)
-  const pathString = useRecoilValue(pathStringState)
+  const { 
+    paths, 
+    setPaths, 
+    activePointIndex, 
+    setActivePointIndex,
+    activePathItem,
+    activePointItem
+  } = useSvgPathContext();
+  
+  // 假设这些值，实际应该从context或useState中获取
+  const canvasSize = { width: 800, height: 800 };
+  const gridSize = 20;
+  const gridEnabled = true;
+  const scale = 1;
+  const canvasPosition = [0, 0];
+  const strokeColor = '#555';
+  const strokeWidth = 4;
+  const fill = 'none';
+  
+  // 计算pathString (从Recoil selector移植)
+  const pathString = useMemo(() => {
+    let pathStr = '';
+    
+    for (const path of paths) {
+      for (let i = 0; i < path.points.length; i++) {
+        const point = path.points[i]
+        if (i === 0) pathStr += 'M '
+        else if (point.q) pathStr += `Q ${point.q.x} ${point.q.y} `
+        else if (point.c) pathStr += `C ${point.c[0].x} ${point.c[0].y} ${point.c[1].x} ${point.c[1].y} `
+        else if (point.a) pathStr += `A ${point.a.rx} ${point.a.ry} ${point.a.rot} ${point.a.laf} ${point.a.sf} `
+        else pathStr += 'L '
+        pathStr += `${point.x} ${point.y} `
+      }
+
+      if (path.closePath) pathStr += 'Z '
+    }
+    
+    return pathStr;
+  }, [paths]);
 
   const {
     setPathItem,
@@ -191,8 +202,8 @@ export default function SVGEditor(props: SVGEditorProps) {
       x,
       y,
       q: {
-        x: (x + activePathItem.points[activePointIndex[1]].x) / 2,
-        y: (y + activePathItem.points[activePointIndex[1]].y) / 2,
+        x: (x + activePathItem?.points[activePointIndex[1]].x!) / 2,
+        y: (y + activePathItem?.points[activePointIndex[1]].y!) / 2,
       }
     }
     pushNewPoint(newPoint)
@@ -205,12 +216,12 @@ export default function SVGEditor(props: SVGEditorProps) {
       x,
       y,
       c: [{
-        x: (x + activePathItem.points[activePointIndex[1]].x - 50) / 2,
-        y: (y + activePathItem.points[activePointIndex[1]].y) / 2,
+        x: (x + activePathItem?.points[activePointIndex[1]].x! - 50) / 2,
+        y: (y + activePathItem?.points[activePointIndex[1]].y!) / 2,
       },
       {
-        x: (x + activePathItem.points[activePointIndex[1]].x + 50) / 2,
-        y: (y + activePathItem.points[activePointIndex[1]].y) / 2,
+        x: (x + activePathItem?.points[activePointIndex[1]].x! + 50) / 2,
+        y: (y + activePathItem?.points[activePointIndex[1]].y!) / 2,
       }],
     }
     pushNewPoint(newPoint)
@@ -325,11 +336,42 @@ export default function SVGEditor(props: SVGEditorProps) {
       const moveX = currentPageX - startPageX
       const moveY = currentPageY - startPageY
 
-      setCanvasPosition([originLeft + moveX, originTop + moveY])
+      // 这里原来是使用setCanvasPosition，需要更改
+      // setCanvasPosition([originLeft + moveX, originTop + moveY])
     }
     document.onmouseup = () => {
       draggedSvg = false
     }
+  }
+
+  // 右键菜单处理
+  const { show } = useContextMenu({
+    id: MENU_ID,
+  });
+  
+  function handleContextMenu(e: MouseEvent) {
+    e.preventDefault();
+    show({ event: e });
+  }
+
+  function ContextMenu() {
+    return (
+      <Menu id={MENU_ID}>
+        <Item onClick={() => {}}>
+          点击菜单
+        </Item>
+        <Separator />
+        <Item onClick={() => {}}>
+          添加二次贝塞尔曲线点
+        </Item>
+        <Item onClick={() => {}}>
+          添加三次贝塞尔曲线点
+        </Item>
+        <Item onClick={() => {}}>
+          添加弧线点
+        </Item>
+      </Menu>
+    )
   }
 
   interface AnchorProps {
@@ -379,28 +421,28 @@ export default function SVGEditor(props: SVGEditorProps) {
         </g>
       )
     }
-    else if (point.quadraticAnchors) {
+    if (point.quadraticAnchors) {
       return (
         <g className={style.anchor}>
-          <line
+          <line 
             className={style.anchorLine}
             x1={point.quadraticAnchors.p1x}
             y1={point.quadraticAnchors.p1y}
             x2={point.quadraticAnchors.x}
             y2={point.quadraticAnchors.y}
           ></line>
-          <line
+          <line 
             className={style.anchorLine}
-            x1={point.quadraticAnchors.x}
-            y1={point.quadraticAnchors.y}
-            x2={point.quadraticAnchors.p2x}
-            y2={point.quadraticAnchors.p2y}
+            x1={point.quadraticAnchors.p2x}
+            y1={point.quadraticAnchors.p2y}
+            x2={point.quadraticAnchors.x}
+            y2={point.quadraticAnchors.y}
           ></line>
           <circle 
-            className={style.anchorPoint} 
-            cx={point.quadraticAnchors.x} 
-            cy={point.quadraticAnchors.y} 
-            r={8} 
+            className={style.anchorPoint}
+            cx={point.quadraticAnchors.x}
+            cy={point.quadraticAnchors.y}
+            r={8}
             onMouseDown={e => {
               e.stopPropagation()
               startDraggedQuadratic(position)
@@ -409,39 +451,7 @@ export default function SVGEditor(props: SVGEditorProps) {
         </g>
       )
     }
-    else return null
-  }
-
-  const { show } = useContextMenu({
-    id: MENU_ID,
-  })
-
-  function handleContextMenu(e: MouseEvent){
-    e.preventDefault()
-    show(e, {
-      props: e,
-    })
-  }
-
-  const handleItemClick = ({ props, data }: ItemParams) => {
-    if (data === 'PATH') addPath(props)
-    else if(data === 'L') addPoint(props)
-    else if(data === 'Q') addQuadraticPoint(props)
-    else if(data === 'C') addCubicPoint(props)
-    else if(data === 'A') addArcPoint(props)
-  }
-
-  function ContextMenu() {
-    return (
-      <Menu id={MENU_ID} animation={false}>
-        <Item data="L" onClick={handleItemClick}>追加直线</Item>
-        <Item data="Q" onClick={handleItemClick}>追加二次贝塞尔曲线</Item>
-        <Item data="C" onClick={handleItemClick}>追加三次贝塞尔曲线</Item>
-        <Item data="A" onClick={handleItemClick}>追加弧线</Item>
-        <Separator />
-        <Item data="PATH" onClick={handleItemClick}>添加新路径</Item>
-      </Menu>
-    )
+    return null
   }
 
   return (

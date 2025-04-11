@@ -1,18 +1,20 @@
+"use client"
 
-import { useRecoilState, useRecoilValue } from 'recoil'
-import { activePointIndexState, activePointItemState, pathsState } from '@/components/shared/SvgPathGenStore'
 import { PathItem } from '@/components/shared/SvgPathGenTypes'
-import style from './index.css'
+import style from './index.module.less'
 
 import SVGEditor from '@/components/tool/svg-path-gen/SVGEditor'
 import CanvasTools from '@/components/tool/svg-path-gen/CanvasTools'
 import PathTypeSetting from '@/components/tool/svg-path-gen/PathTypeSetting'
+import { SvgPathProvider, useSvgPathContext } from '@/components/shared/SvgPathContext'
 
-
-export default function SvgPathGenerator() {
-  const [paths, setPaths] = useRecoilState(pathsState)
-  const [activePointIndex] = useRecoilState(activePointIndexState)
-  const activePointItem = useRecoilValue(activePointItemState)
+function SvgPathGeneratorContent() {
+  const { 
+    paths, 
+    setPaths, 
+    activePointIndex, 
+    activePointItem 
+  } = useSvgPathContext();
 
   function setPathItem(pathItem: PathItem) {
     setPaths(paths.map((item, index) => activePointIndex[0] === index ? pathItem : item))
@@ -51,18 +53,19 @@ export default function SvgPathGenerator() {
   }
 
   function inputPointPosition(type: 'x' | 'y', value: number) {
+    if (!activePointItem) return;
     if (type === 'x') setPointPosition(value, activePointItem.y)
     else setPointPosition(activePointItem.x, value)
   }
 
   function inputQuadraticPosition(type: 'x' | 'y', value: number) {
-    if (!activePointItem.q) return
+    if (!activePointItem?.q) return
     if(type === 'x') setQuadraticPosition(value, activePointItem.q.y)
     else setQuadraticPosition(activePointItem.q.x, value)
   }
   
   function inputCubicPosition(type: 'x' | 'y', value: number, anchor: 0 | 1) {
-    if (!activePointItem.c) return
+    if (!activePointItem?.c) return
     if(type === 'x') setCubicPosition(value, activePointItem.c[anchor].y, anchor)
     else setCubicPosition(activePointItem.c[anchor].x, value, anchor)
   }
@@ -104,5 +107,13 @@ export default function SvgPathGenerator() {
         inputArcParam={inputArcParam}
       />
     </div>
+  )
+}
+
+export default function SvgPathGenerator() {
+  return (
+    <SvgPathProvider>
+      <SvgPathGeneratorContent />
+    </SvgPathProvider>
   )
 }

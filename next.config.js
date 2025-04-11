@@ -4,6 +4,8 @@
 // 这里使用ESLint禁用注释来处理这个问题
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const MonacoWebpackPlugin = require('monaco-editor-webpack-plugin');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const withLess = require('next-plugin-less');
 
 const nextConfig = {
   output: 'standalone',
@@ -16,6 +18,13 @@ const nextConfig = {
   experimental: {
     optimizeCss: true,
     optimizePackageImports: ['lucide-react'],
+  },
+
+  // Less 配置
+  lessLoaderOptions: {
+    lessOptions: {
+      javascriptEnabled: true,
+    },
   },
 
   webpack: (config, { isServer }) => {
@@ -34,4 +43,4 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig; 
+module.exports = withLess(nextConfig); 

@@ -1,0 +1,16 @@
+@primary-color: #2b579b;
+@app-height: 100%;
+
+.app {
+  width: 100%;
+  height: @app-height;
+  
+  // 使用嵌套语法
+  .container {
+    padding: 15px;
+    
+    &:hover {
+      background-color: lighten(@primary-color, 40%);
+    }
+  }
+} 

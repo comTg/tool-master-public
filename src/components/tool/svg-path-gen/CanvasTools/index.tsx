@@ -1,64 +1,77 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useSetState } from 'ahooks'
 import classNames from 'classnames'
 import { saveAs } from 'file-saver'
 import { CopyToClipboard } from 'react-copy-to-clipboard'
-import { useRecoilState, useSetRecoilState, useRecoilValue } from 'recoil'
-import {
-  canvasSizeState,
-  scaleState,
-  gridSizeState,
-  gridEnabledState,
-  strokeColorState,
-  strokeWidthState,
-  fillState,
-  canvasPositionState,
-  pathStringState,
-  activePathItemState,
-  pathsState,
-  activePointIndexState,
-} from '@/components/shared/SvgPathGenStore'
+import { useSvgPathContext } from '@/components/shared/SvgPathContext'
 import { PathItem } from '@/components/shared/SvgPathGenTypes'
 import style from './index.module.less'
 
 import { ChromePicker } from 'react-color'
-import { InputNumber, Modal, Checkbox, Tooltip, Divider, Popover, message, Slider } from 'antd'
+import { InputNumber } from '@/components/ui/input-number'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Separator } from '@/components/ui/separator'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Slider } from '@/components/ui/slider'
+import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 import {
-  MinusOutlined,
-  PlusOutlined,
-  ExpandOutlined,
-  DownloadOutlined,
-  QuestionCircleOutlined,
-  CopyOutlined,
-  StopOutlined,
-  DeleteOutlined,
-} from '@ant-design/icons'
+  MinusIcon,
+  PlusIcon,
+  Expand,
+  DownloadIcon,
+  HelpCircleIcon,
+  Copy,
+  Ban,
+  Trash,
+} from 'lucide-react'
 
 interface CanvasToolsProps {
   setPathItem: (pathItem: PathItem) => void
 }
 
 export default function CanvasTools(props: CanvasToolsProps) {
-  const [canvasSize, setCanvasSize] = useRecoilState(canvasSizeState)
-  const [gridSize, setGridSize] = useRecoilState(gridSizeState)
-  const [gridEnabled, setGridEnabled] = useRecoilState(gridEnabledState)
-  const [scale, setScale] = useRecoilState(scaleState)
-  const [strokeColor, setStrokeColor] = useRecoilState(strokeColorState)
-  const [strokeWidth, setStrokeWidth] = useRecoilState(strokeWidthState)
-  const [fill, setFill] = useRecoilState(fillState)
-  const setCanvasPosition = useSetRecoilState(canvasPositionState)
-  const setPaths = useSetRecoilState(pathsState)
-  const setActivePointIndex = useSetRecoilState(activePointIndexState)
-  const pathString = useRecoilValue(pathStringState)
-  const activePathItem = useRecoilValue(activePathItemState)
+  const { setPathItem } = props;
+  const { paths, setPaths, setActivePointIndex, activePathItem } = useSvgPathContext();
+  
+  // 计算pathString (从Recoil selector移植)
+  const pathString = useMemo(() => {
+    let pathStr = '';
+    
+    for (const path of paths) {
+      for (let i = 0; i < path.points.length; i++) {
+        const point = path.points[i]
+        if (i === 0) pathStr += 'M '
+        else if (point.q) pathStr += `Q ${point.q.x} ${point.q.y} `
+        else if (point.c) pathStr += `C ${point.c[0].x} ${point.c[0].y} ${point.c[1].x} ${point.c[1].y} `
+        else if (point.a) pathStr += `A ${point.a.rx} ${point.a.ry} ${point.a.rot} ${point.a.laf} ${point.a.sf} `
+        else pathStr += 'L '
+        pathStr += `${point.x} ${point.y} `
+      }
 
-  const { setPathItem } = props
-
+      if (path.closePath) pathStr += 'Z '
+    }
+    
+    return pathStr;
+  }, [paths]);
+  
+  // 使用本地状态替代Recoil状态
+  const [canvasSize, setCanvasSize] = useState({ width: 800, height: 800 });
+  const [gridSize, setGridSize] = useState(20);
+  const [gridEnabled, setGridEnabled] = useState(true);
+  const [scale, setScale] = useState(1);
+  const [strokeColor, setStrokeColor] = useState('#555');
+  const [strokeWidth, setStrokeWidth] = useState(4);
+  const [fill, setFill] = useState('none');
+  const [canvasPosition, setCanvasPosition] = useState([0, 0]);
+  
   const [configs, setConfigs] = useSetState({
-    width: 0,
-    height: 0,
-    gridSize: 0,
-    gridEnabled: false,
+    width: canvasSize.width,
+    height: canvasSize.height,
+    gridSize,
+    gridEnabled,
   })
 
   useEffect(() => {
@@ -85,25 +98,7 @@ export default function CanvasTools(props: CanvasToolsProps) {
   function resetPosition() {
     setCanvasPosition([0, 0])
   }
-
-  function exportSVGFile() {
-    const svg = `
-      <svg 
-        viewBox="0 0 ${canvasSize.width} ${canvasSize.height}" 
-        width="${canvasSize.width}" 
-        height="${canvasSize.height}" 
-        version="1.1" 
-        xmlns="http://www.w3.org/2000/svg" 
-        xmlns:xlink="http://www.w3.org/1999/xlink"
-      >
-        <path d="${pathString}" stroke="${strokeColor}" stroke-width="${strokeWidth}" fill="${fill}"></path>
-      </svg>
-    `
-
-    const blob = new Blob([svg], { type: '' })
-    saveAs(blob, 'svg.svg')
-  }
-
+  
   function clearPath() {
     setActivePointIndex([0, 0])
     setPaths([{
@@ -114,195 +109,79 @@ export default function CanvasTools(props: CanvasToolsProps) {
       closePath: false,
     }])
   }
-
-  const FillPopover = () => (
-    <div>
-      <Checkbox
-        checked={fill !== 'none'}
-        onChange={e => {
-          if (e.target.checked) setFill(strokeColor)
-          else setFill('none')
-        }}
-      >打开路径填充</Checkbox>
-      <Divider />
-      <ChromePicker 
-        className={style.colorPicker} 
-        color={fill === 'none' ? '#fff' : fill}
-        onChangeComplete={color => setFill(color.hex)}
-      />
-    </div>
-  )
+  
   const StrokePopover = () => (
     <div>
-      <Checkbox
-        checked={activePathItem.closePath}
-        onChange={e => {
-          setPathItem({ ...activePathItem, closePath: e.target.checked })
-        }}
-      >自动闭合路径</Checkbox>
-      <Divider />
-      <Slider min={1} max={12} value={strokeWidth} onChange={value => setStrokeWidth(value)} />
-      <Divider />
+      <div className="flex items-center space-x-2 mb-4">
+        <Checkbox
+          id="close-path-checkbox"
+          checked={activePathItem?.closePath || false}
+          onCheckedChange={(checked) => {
+            if (activePathItem) {
+              setPathItem({ ...activePathItem, closePath: !!checked })
+            }
+          }}
+        />
+        <label htmlFor="close-path-checkbox" className="text-sm font-medium">
+          自动闭合路径
+        </label>
+      </div>
+      <Separator className="my-2" />
+      <Slider
+        min={1}
+        max={12}
+        value={[strokeWidth]}
+        onValueChange={(value) => setStrokeWidth(value[0])}
+        className="my-4"
+      />
+      <Separator className="my-2" />
       <ChromePicker 
         className={style.colorPicker} 
         color={strokeColor}
-        onChangeComplete={color => setStrokeColor(color.hex)}
+        onChangeComplete={(color: { hex: string }) => setStrokeColor(color.hex)}
       />
     </div>
   )
-
+  
   return (
-    <>
-      <div className={style.canvasTools}>
-        <Tooltip title="设置画布">
-          <div className={style.canvasSize} onClick={() => setCanvasSizeSettingVisible(true)}>
-            {canvasSize.width}
-            <span style={{ margin: '0 6px' }}>×</span>
-            {canvasSize.height}
-          </div>
-        </Tooltip>
-
-        <Tooltip title="缩小画布">
-          <MinusOutlined className={classNames([style.icon, style.size])} onClick={reduceScale} />
-        </Tooltip>
-        {Math.round(scale * 100) + '%'}
-        <Tooltip title="放大画布">
-          <PlusOutlined className={classNames([style.icon, style.size])} onClick={increaseScale} />
-        </Tooltip>
-
-        <Tooltip title="还原画布">
-          <ExpandOutlined 
-            className={style.icon} 
-            onClick={() => {
-              setScale(1)
-              resetPosition()
-            }}
-          />
-        </Tooltip>
-
-        <Divider type="vertical" />
-
-        <Popover content={StrokePopover} trigger="click">
-          <div className={classNames([style.icon, style.color])}>
-            路径：<div className={style.block} style={{ backgroundColor: strokeColor }}></div>
-          </div>
-        </Popover>
-
-        <Popover content={FillPopover} trigger="click">
-          <div className={classNames([style.icon, style.color])}>
-            填充：
-            <div className={style.block} style={{ backgroundColor: (fill === 'none' ? 'transparent' : fill), fontSize: '16px' }}>
-              { fill === 'none' ? <StopOutlined /> : null }
-            </div>
-          </div>
-        </Popover>
-
-        <Divider type="vertical" />
+    <div className={style.canvasTools}>
+      <div className="p-4">
+        <div className="flex justify-between mb-4">
+          <Button onClick={resetPosition}>重置位置</Button>
+          <Button onClick={clearPath}>清除路径</Button>
+        </div>
         
-        <Tooltip title="清空路径">
-          <DeleteOutlined className={style.icon} style={{ fontSize: '16px' }} onClick={clearPath} />
-        </Tooltip>
-        
-        <Tooltip title="下载SVG文件">
-          <DownloadOutlined className={style.icon} style={{ fontSize: '16px' }} onClick={exportSVGFile} />
-        </Tooltip>
-        
-        <CopyToClipboard text={pathString} onCopy={() => message.success('已复制到剪贴板')}>
-          <Tooltip title="复制SVG路径">
-            <CopyOutlined className={style.icon} style={{ fontSize: '16px' }} />
-          </Tooltip>
-        </CopyToClipboard>
-        
-        <Tooltip title="帮助">
-          <QuestionCircleOutlined className={style.icon} style={{ fontSize: '16px' }} onClick={() => setHelpVisible(true)} />
-        </Tooltip>
-      </div>
-
-      <Modal 
-        title="画布设置"
-        okText="确认"
-        cancelText="取消"
-        centered
-        visible={canvasSizeSettingVisible} 
-        width={540}
-        onOk={() => {
-          setCanvasSize({
-            width: configs.width,
-            height: configs.height,
-          })
-          setGridSize(configs.gridSize)
-          setGridEnabled(configs.gridEnabled)
-          setCanvasSizeSettingVisible(false)
-        }} 
-        onCancel={() => {
-          setConfigs({
-            width: canvasSize.width,
-            height: canvasSize.height,
-            gridSize,
-            gridEnabled,
-          })
-          setCanvasSizeSettingVisible(false)
-        }}
-      >
-        <div className={style.canvasSizeSetting}>
-          <div className={style.item}>
-            宽：
-            <InputNumber 
-              className={style.inputNumber} 
-              min={200} 
-              max={2000} 
-              step={100} 
-              value={configs.width} 
-              onChange={value => setConfigs({ width: value as number })} 
-            />
-          </div>
-          <div className={style.item}>
-            高：
-            <InputNumber 
-              className={style.inputNumber} 
-              min={200} 
-              max={2000} 
-              step={100} 
-              value={configs.height} 
-              onChange={value => setConfigs({ height: value as number })} 
-            />
-          </div>
-          <div className={style.item}>
-            网格：
-            <InputNumber 
-              className={style.inputNumber} 
-              min={10} 
-              max={100} 
-              step={10} 
-              value={configs.gridSize} 
-              onChange={value => setConfigs({ gridSize: value as number })} 
-            />
-            <Checkbox
-              checked={configs.gridEnabled}
-              onChange={e => setConfigs({ gridEnabled: e.target.checked })} 
-              style={{ marginLeft: '10px' }}
-            >吸附</Checkbox>
+        <div className="mb-4">
+          {/* <div className="font-medium mb-2">Path String:</div> */}
+          {/* <div className="p-2 bg-gray-100 rounded overflow-auto max-h-24"> */}
+            {/* <code className="text-xs">{pathString}</code> */}
+          {/* </div> */}
+          <div className="flex justify-end mt-2">
+            <CopyToClipboard text={pathString} onCopy={() => toast.success('已复制到剪贴板')}>
+              <Button size="sm" variant="outline">
+                <Copy className="h-4 w-4 mr-1" />
+                复制
+              </Button>
+            </CopyToClipboard>
           </div>
         </div>
-      </Modal>
-
-      <Modal 
-        title="基本操作"
-        footer={null}
-        centered
-        visible={helpVisible} 
-        width={760}
-        onCancel={() => setHelpVisible(false)}
-      >
-        <p>网格上打开右键菜单：追加点或追加新路径；</p>
-        <p>在网格中双击：在当前路径上追加一个点（直线连接）；</p>
-        <p>在网格中双击（按住 Ctrl键）：追加新路径；</p>
-        <p>按下空格键拖拽网格：移动编辑区域；</p>
-        <p>点击路径中的点：选中该点/路径；</p>
-        <p>拖拽路径中的点：移动该点；</p>
-        <p>Delete / Backspace：删除选中的点（除路径起始点外）；</p>
-        <p>右上角切换路径类型：更改选中的点与上一个点的连接方式，展开可查看和修改具体数据（除路径起始点外）；</p>
-      </Modal>
-    </>
+        
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <Button size="sm" onClick={reduceScale}><MinusIcon className="h-4 w-4" /></Button>
+            <span className="mx-2">{Math.round(scale * 100)}%</span>
+            <Button size="sm" onClick={increaseScale}><PlusIcon className="h-4 w-4" /></Button>
+          </div>
+          <div className="flex items-center">
+            <Checkbox 
+              checked={gridEnabled}
+              onCheckedChange={(checked) => setGridEnabled(!!checked)}
+              id="grid-checkbox"
+            />
+            <label htmlFor="grid-checkbox" className="ml-2 text-sm">网格</label>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }

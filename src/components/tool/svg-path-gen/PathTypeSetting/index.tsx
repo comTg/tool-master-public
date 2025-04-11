@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
-import { useRecoilState, useRecoilValue } from 'recoil'
-import { activePointIndexState, activePathItemState, activePointItemState } from '@/components/shared/SvgPathGenStore'
+import { useSvgPathContext } from '@/components/shared/SvgPathContext'
 import { PathItem, PointItem } from '@/components/shared/SvgPathGenTypes'
 import style from './index.module.less'
 
-import { Radio, InputNumber, Divider, Checkbox } from 'antd'
-import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { InputNumber } from '@/components/ui/input-number'
+import { Separator } from '@/components/ui/separator'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Label } from '@/components/ui/label'
 
 interface PathTypeSettingProps {
   setPathItem: (pathItem: PathItem) => void
@@ -16,9 +19,7 @@ interface PathTypeSettingProps {
 }
 
 export default function PathTypeSetting(props: PathTypeSettingProps) {
-  const [activePointIndex] = useRecoilState(activePointIndexState)
-  const activePathItem = useRecoilValue(activePathItemState)
-  const activePointItem = useRecoilValue(activePointItemState)
+  const { activePointIndex, activePathItem, activePointItem } = useSvgPathContext();
 
   const {
     setPathItem,
@@ -31,6 +32,7 @@ export default function PathTypeSetting(props: PathTypeSettingProps) {
   const [open, setOpen] = useState(false)
 
   const activePathType = useMemo(() => {
+    if (!activePointItem) return 'l';
     if (activePointItem.q) return 'q'
     if (activePointItem.c) return 'c'
     if (activePointItem.a) return 'a'
@@ -38,9 +40,10 @@ export default function PathTypeSetting(props: PathTypeSettingProps) {
   }, [activePointItem])
 
   function setPathType(type: string) {
-    const index = activePointIndex[1]
-    if (index === 0) return
+    if (!activePathItem || activePointIndex[1] === 0) return;
 
+    const index = activePointIndex[1]
+    
     const newPoints: PointItem[] = JSON.parse(JSON.stringify(activePathItem.points))
     if (type === 'l') {
       newPoints[index] = {
@@ -88,19 +91,43 @@ export default function PathTypeSetting(props: PathTypeSettingProps) {
     setPathItem({ ...activePathItem, points: newPoints })
   }
 
+  // 渲染空白或显示内容
+  if (!activePointItem) {
+    return <div className={style.pathTypeSetting}>未选中点</div>;
+  }
+
   return (
     <div className={style.pathTypeSetting}>
       <div className={style.radio}>
-        <Radio.Group value={activePathType} disabled={activePointIndex[1] === 0} onChange={ e => setPathType(e.target.value) }>
-          <Radio value="l">直线</Radio>
-          <Radio value="q">二次贝塞尔曲线</Radio>
-          <Radio value="c">三次贝塞尔曲线</Radio>
-          <Radio value="a" style={{ marginRight: 0 }}>弧线</Radio>
-        </Radio.Group>
+        <RadioGroup 
+          value={activePathType} 
+          disabled={activePointIndex[1] === 0}
+          onValueChange={setPathType}
+          className="flex items-center"
+        >
+          <div className="flex items-center mr-2">
+            <RadioGroupItem value="l" id="l" />
+            <Label htmlFor="l" className="ml-1">直线</Label>
+          </div>
+          <div className="flex items-center mr-2">
+            <RadioGroupItem value="q" id="q" />
+            <Label htmlFor="q" className="ml-1">二次贝塞尔曲线</Label>
+          </div>
+          <div className="flex items-center mr-2">
+            <RadioGroupItem value="c" id="c" />
+            <Label htmlFor="c" className="ml-1">三次贝塞尔曲线</Label>
+          </div>
+          <div className="flex items-center">
+            <RadioGroupItem value="a" id="a" />
+            <Label htmlFor="a" className="ml-1">弧线</Label>
+          </div>
+        </RadioGroup>
 
-        <Divider type="vertical" />
+        <Separator orientation="vertical" className="h-4 mx-2" />
 
-        <div className={style.toggle} onClick={() => setOpen(!open)}>{ open ? <CaretDownOutlined /> : <CaretRightOutlined /> }</div>
+        <div className={style.toggle} onClick={() => setOpen(!open)}>
+          { open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" /> }
+        </div>
       </div>
 
       {
@@ -215,16 +242,24 @@ export default function PathTypeSetting(props: PathTypeSettingProps) {
                     />
                   </div>
                   <div className={style.configItem}>
-                    <Checkbox
-                      checked={activePointItem.a.laf === 1}
-                      onChange={e => inputArcParam('laf', e.target.checked ? 1 : 0)} 
-                    >laf</Checkbox>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="laf-checkbox"
+                        checked={activePointItem.a.laf === 1}
+                        onCheckedChange={(checked) => inputArcParam('laf', checked ? 1 : 0)}
+                      />
+                      <Label htmlFor="laf-checkbox">laf</Label>
+                    </div>
                   </div>
                   <div className={style.configItem}>
-                    <Checkbox
-                      checked={activePointItem.a.sf === 1}
-                      onChange={e => inputArcParam('sf', e.target.checked ? 1 : 0)} 
-                    >sf</Checkbox>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="sf-checkbox"
+                        checked={activePointItem.a.sf === 1}
+                        onCheckedChange={(checked) => inputArcParam('sf', checked ? 1 : 0)}
+                      />
+                      <Label htmlFor="sf-checkbox">sf</Label>
+                    </div>
                   </div>
                 </div>
               ) : null
