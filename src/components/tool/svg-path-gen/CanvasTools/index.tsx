@@ -34,7 +34,28 @@ interface CanvasToolsProps {
 
 export default function CanvasTools(props: CanvasToolsProps) {
   const { setPathItem } = props;
-  const { paths, setPaths, setActivePointIndex, activePathItem } = useSvgPathContext();
+  const { 
+    paths, 
+    setPaths, 
+    setActivePointIndex, 
+    activePathItem,
+    canvasSize,
+    setCanvasSize,
+    gridSize,
+    setGridSize,
+    gridEnabled,
+    setGridEnabled,
+    scale,
+    setScale,
+    canvasPosition,
+    setCanvasPosition,
+    strokeColor,
+    setStrokeColor,
+    strokeWidth,
+    setStrokeWidth,
+    fill,
+    setFill
+  } = useSvgPathContext();
   
   // 计算pathString (从Recoil selector移植)
   const pathString = useMemo(() => {
@@ -57,16 +78,11 @@ export default function CanvasTools(props: CanvasToolsProps) {
     return pathStr;
   }, [paths]);
   
-  // 使用本地状态替代Recoil状态
-  const [canvasSize, setCanvasSize] = useState({ width: 800, height: 800 });
-  const [gridSize, setGridSize] = useState(20);
-  const [gridEnabled, setGridEnabled] = useState(true);
-  const [scale, setScale] = useState(1);
-  const [strokeColor, setStrokeColor] = useState('#555');
-  const [strokeWidth, setStrokeWidth] = useState(4);
-  const [fill, setFill] = useState('none');
-  const [canvasPosition, setCanvasPosition] = useState([0, 0]);
+  // 设置对话框状态
+  const [canvasSizeSettingVisible, setCanvasSizeSettingVisible] = useState(false)
+  const [helpVisible, setHelpVisible] = useState(false)
   
+  // 设置表单临时状态
   const [configs, setConfigs] = useSetState({
     width: canvasSize.width,
     height: canvasSize.height,
@@ -74,6 +90,7 @@ export default function CanvasTools(props: CanvasToolsProps) {
     gridEnabled,
   })
 
+  // 更新配置同步
   useEffect(() => {
     setConfigs({
       width: canvasSize.width,
@@ -83,22 +100,23 @@ export default function CanvasTools(props: CanvasToolsProps) {
     })
   }, [canvasSize, gridSize, gridEnabled, setConfigs])
 
-  const [canvasSizeSettingVisible, setCanvasSizeSettingVisible] = useState(false)
-  const [helpVisible, setHelpVisible] = useState(false)
-
+  // 缩放功能
   function increaseScale() {
     const newScale = scale + 0.1 > 2 ? 2 : scale + 0.1
     setScale(newScale)
   }
+  
   function reduceScale() {
     const newScale = scale - 0.1 < 0.5 ? 0.5 : scale - 0.1
     setScale(newScale)
   }
 
+  // 重置位置
   function resetPosition() {
     setCanvasPosition([0, 0])
   }
   
+  // 清除路径
   function clearPath() {
     setActivePointIndex([0, 0])
     setPaths([{
@@ -110,6 +128,21 @@ export default function CanvasTools(props: CanvasToolsProps) {
     }])
   }
   
+  // 导出SVG
+  function exportSVG() {
+    const svg = `<svg 
+      viewBox="0 0 ${canvasSize.width} ${canvasSize.height}" 
+      width="${canvasSize.width}" 
+      height="${canvasSize.height}" 
+      xmlns="http://www.w3.org/2000/svg">
+      <path d="${pathString}" stroke="${strokeColor}" stroke-width="${strokeWidth}" fill="${fill}" />
+    </svg>`;
+    
+    const blob = new Blob([svg], { type: 'image/svg+xml' });
+    saveAs(blob, 'path.svg');
+  }
+  
+  // 渲染路径设置控制
   const StrokePopover = () => (
     <div>
       <div className="flex items-center space-x-2 mb-4">
@@ -143,45 +176,197 @@ export default function CanvasTools(props: CanvasToolsProps) {
     </div>
   )
   
+  // 填充设置控制
+  const FillPopover = () => (
+    <div>
+      <div className="flex items-center space-x-2 mb-4">
+        <Checkbox
+          id="fill-checkbox"
+          checked={fill !== 'none'}
+          onCheckedChange={(checked) => {
+            setFill(checked ? strokeColor : 'none')
+          }}
+        />
+        <label htmlFor="fill-checkbox" className="text-sm font-medium">
+          开启填充
+        </label>
+      </div>
+      <Separator className="my-2" />
+      <ChromePicker 
+        className={style.colorPicker} 
+        color={fill === 'none' ? '#fff' : fill}
+        onChangeComplete={(color: { hex: string }) => {
+          if (fill !== 'none') setFill(color.hex)
+        }}
+        disableAlpha={true}
+      />
+    </div>
+  )
+  
   return (
     <div className={style.canvasTools}>
-      <div className="p-4">
-        <div className="flex justify-between mb-4">
-          <Button onClick={resetPosition}>重置位置</Button>
-          <Button onClick={clearPath}>清除路径</Button>
-        </div>
-        
-        <div className="mb-4">
-          {/* <div className="font-medium mb-2">Path String:</div> */}
-          {/* <div className="p-2 bg-gray-100 rounded overflow-auto max-h-24"> */}
-            {/* <code className="text-xs">{pathString}</code> */}
-          {/* </div> */}
-          <div className="flex justify-end mt-2">
-            <CopyToClipboard text={pathString} onCopy={() => toast.success('已复制到剪贴板')}>
-              <Button size="sm" variant="outline">
-                <Copy className="h-4 w-4 mr-1" />
-                复制
-              </Button>
-            </CopyToClipboard>
-          </div>
-        </div>
-        
-        <div className="flex items-center justify-between mb-4">
-          <div>
+      <TooltipProvider>
+        <div className="flex items-center justify-between p-4">
+          <div className="flex items-center space-x-2">
             <Button size="sm" onClick={reduceScale}><MinusIcon className="h-4 w-4" /></Button>
-            <span className="mx-2">{Math.round(scale * 100)}%</span>
+            <span>{Math.round(scale * 100)}%</span>
             <Button size="sm" onClick={increaseScale}><PlusIcon className="h-4 w-4" /></Button>
+            
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" variant="outline" onClick={resetPosition}>
+                  <Expand className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>重置位置</TooltipContent>
+            </Tooltip>
+            
+            <Separator orientation="vertical" className="h-6 mx-2" />
+            
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  onClick={() => setCanvasSizeSettingVisible(true)}
+                >
+                  {canvasSize.width} × {canvasSize.height}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>画布尺寸</TooltipContent>
+            </Tooltip>
+            
+            <div className="flex items-center space-x-1">
+              <Checkbox 
+                id="grid-enabled"
+                checked={gridEnabled}
+                onCheckedChange={(checked) => setGridEnabled(!!checked)}
+              />
+              <label htmlFor="grid-enabled" className="text-sm">网格</label>
+            </div>
           </div>
-          <div className="flex items-center">
-            <Checkbox 
-              checked={gridEnabled}
-              onCheckedChange={(checked) => setGridEnabled(!!checked)}
-              id="grid-checkbox"
-            />
-            <label htmlFor="grid-checkbox" className="ml-2 text-sm">网格</label>
+          
+          <div className="flex items-center space-x-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button size="sm" variant="outline">
+                  路径样式
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent>
+                <StrokePopover />
+              </PopoverContent>
+            </Popover>
+            
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button size="sm" variant="outline">
+                  填充样式
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent>
+                <FillPopover />
+              </PopoverContent>
+            </Popover>
+            
+            <Separator orientation="vertical" className="h-6 mx-2" />
+            
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" variant="outline" onClick={clearPath}>
+                  <Trash className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>清除路径</TooltipContent>
+            </Tooltip>
+            
+            <CopyToClipboard text={pathString} onCopy={() => toast.success('已复制到剪贴板')}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button size="sm" variant="outline">
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>复制SVG路径</TooltipContent>
+              </Tooltip>
+            </CopyToClipboard>
+            
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" variant="outline" onClick={exportSVG}>
+                  <DownloadIcon className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>导出SVG</TooltipContent>
+            </Tooltip>
           </div>
         </div>
-      </div>
+      </TooltipProvider>
+      
+      <Dialog open={canvasSizeSettingVisible} onOpenChange={setCanvasSizeSettingVisible}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>画布设置</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2">
+                <label htmlFor="canvas-width" className="text-sm">宽度:</label>
+                <InputNumber
+                  id="canvas-width"
+                  min={100}
+                  max={2000}
+                  value={configs.width}
+                  onChange={value => setConfigs({ width: value as number })}
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <label htmlFor="canvas-height" className="text-sm">高度:</label>
+                <InputNumber
+                  id="canvas-height"
+                  min={100}
+                  max={2000}
+                  value={configs.height}
+                  onChange={value => setConfigs({ height: value as number })}
+                />
+              </div>
+            </div>
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2">
+                <label htmlFor="grid-size" className="text-sm">网格大小:</label>
+                <InputNumber
+                  id="grid-size"
+                  min={5}
+                  max={100}
+                  value={configs.gridSize}
+                  onChange={value => setConfigs({ gridSize: value as number })}
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="grid-enabled-setting"
+                  checked={configs.gridEnabled}
+                  onCheckedChange={(checked) => setConfigs({ gridEnabled: !!checked })}
+                />
+                <label htmlFor="grid-enabled-setting" className="text-sm">启用网格</label>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCanvasSizeSettingVisible(false)}>
+              取消
+            </Button>
+            <Button onClick={() => {
+              setCanvasSize({ width: configs.width, height: configs.height });
+              setGridSize(configs.gridSize);
+              setGridEnabled(configs.gridEnabled);
+              setCanvasSizeSettingVisible(false);
+            }}>
+              应用
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

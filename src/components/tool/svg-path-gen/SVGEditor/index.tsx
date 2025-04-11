@@ -24,18 +24,17 @@ export default function SVGEditor(props: SVGEditorProps) {
     activePointIndex, 
     setActivePointIndex,
     activePathItem,
-    activePointItem
+    activePointItem,
+    canvasSize,
+    gridSize,
+    gridEnabled,
+    scale,
+    canvasPosition,
+    setCanvasPosition,
+    strokeColor,
+    strokeWidth,
+    fill
   } = useSvgPathContext();
-  
-  // 假设这些值，实际应该从context或useState中获取
-  const canvasSize = { width: 800, height: 800 };
-  const gridSize = 20;
-  const gridEnabled = true;
-  const scale = 1;
-  const canvasPosition = [0, 0];
-  const strokeColor = '#555';
-  const strokeWidth = 4;
-  const fill = 'none';
   
   // 计算pathString (从Recoil selector移植)
   const pathString = useMemo(() => {
@@ -126,8 +125,8 @@ export default function SVGEditor(props: SVGEditorProps) {
           return {
             ...point,
             quadraticAnchors: {
-              p1x: last.x,
-              p1y: last.y,
+              p1x: last?.x || 0,
+              p1y: last?.y || 0,
               p2x: point.x,
               p2y: point.y,
               x: point.q.x,
@@ -139,8 +138,8 @@ export default function SVGEditor(props: SVGEditorProps) {
           return {
             ...point,
             cubicAnchors: {
-              p1x: last.x,
-              p1y: last.y,
+              p1x: last?.x || 0,
+              p1y: last?.y || 0,
               p2x: point.x,
               p2y: point.y,
               x1: point.c[0].x,
@@ -171,6 +170,8 @@ export default function SVGEditor(props: SVGEditorProps) {
   }
 
   function pushNewPoint(newPoint: PointItem) {
+    if (!activePointItem) return;
+    
     const isRepeat = activePointItem.x === newPoint.x && activePointItem.y === newPoint.y
 
     const path = paths[activePointIndex[0]]
@@ -196,32 +197,38 @@ export default function SVGEditor(props: SVGEditorProps) {
   }
 
   function addQuadraticPoint(e: MouseEvent) {
+    if (!activePathItem) return;
+    
     const { x, y } = getMousePosition(e)
+    const currentPoint = activePathItem.points[activePointIndex[1]];
 
     const newPoint = {
       x,
       y,
       q: {
-        x: (x + activePathItem?.points[activePointIndex[1]].x!) / 2,
-        y: (y + activePathItem?.points[activePointIndex[1]].y!) / 2,
+        x: (x + currentPoint.x) / 2,
+        y: (y + currentPoint.y) / 2,
       }
     }
     pushNewPoint(newPoint)
   }
 
   function addCubicPoint(e: MouseEvent) {
+    if (!activePathItem) return;
+    
     const { x, y } = getMousePosition(e)
+    const currentPoint = activePathItem.points[activePointIndex[1]];
 
     const newPoint = {
       x,
       y,
       c: [{
-        x: (x + activePathItem?.points[activePointIndex[1]].x! - 50) / 2,
-        y: (y + activePathItem?.points[activePointIndex[1]].y!) / 2,
+        x: (x + currentPoint.x - 50) / 2,
+        y: (y + currentPoint.y) / 2,
       },
       {
-        x: (x + activePathItem?.points[activePointIndex[1]].x! + 50) / 2,
-        y: (y + activePathItem?.points[activePointIndex[1]].y!) / 2,
+        x: (x + currentPoint.x + 50) / 2,
+        y: (y + currentPoint.y) / 2,
       }],
     }
     pushNewPoint(newPoint)
@@ -336,8 +343,7 @@ export default function SVGEditor(props: SVGEditorProps) {
       const moveX = currentPageX - startPageX
       const moveY = currentPageY - startPageY
 
-      // 这里原来是使用setCanvasPosition，需要更改
-      // setCanvasPosition([originLeft + moveX, originTop + moveY])
+      setCanvasPosition([originLeft + moveX, originTop + moveY])
     }
     document.onmouseup = () => {
       draggedSvg = false
@@ -357,18 +363,21 @@ export default function SVGEditor(props: SVGEditorProps) {
   function ContextMenu() {
     return (
       <Menu id={MENU_ID}>
-        <Item onClick={() => {}}>
-          点击菜单
+        <Item onClick={(params) => addPoint(params.event as unknown as MouseEvent)}>
+          添加直线点
         </Item>
-        <Separator />
-        <Item onClick={() => {}}>
+        <Item onClick={(params) => addQuadraticPoint(params.event as unknown as MouseEvent)}>
           添加二次贝塞尔曲线点
         </Item>
-        <Item onClick={() => {}}>
+        <Item onClick={(params) => addCubicPoint(params.event as unknown as MouseEvent)}>
           添加三次贝塞尔曲线点
         </Item>
-        <Item onClick={() => {}}>
+        <Item onClick={(params) => addArcPoint(params.event as unknown as MouseEvent)}>
           添加弧线点
+        </Item>
+        <Separator />
+        <Item onClick={(params) => addPath(params.event as unknown as MouseEvent)}>
+          添加新路径
         </Item>
       </Menu>
     )
@@ -481,13 +490,15 @@ export default function SVGEditor(props: SVGEditorProps) {
             }}
             style={{ transform: `scale(${scale}) translate(${svgOffset.x}px, ${svgOffset.y}px)` }}
           >
-            <g className={style.grid}>
-              {
-                gridLines.map((line, index: number) => (
-                  <line key={index} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2}></line>
-                ))
-              }
-            </g>
+            {gridEnabled && (
+              <g className={style.grid}>
+                {
+                  gridLines.map((line, index: number) => (
+                    <line key={index} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2}></line>
+                  ))
+                }
+              </g>
+            )}
 
             <path 
               className={style.path} 
