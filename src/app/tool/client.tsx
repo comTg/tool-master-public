@@ -172,7 +172,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
             <SidebarTrigger className="cursor-pointer text-2xl" />
             {isToolHome && <House className="cursor-pointer" onClick={goToToolHome} />}
           </div>
-          <div className="flex-1">{children}</div>
+          <div className="flex-1 relative overflow-y-auto">{children}</div>
         </main>
       </SidebarProvider>
     </div>

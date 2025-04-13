@@ -10,6 +10,7 @@ import {
   ListTodo,
   Keyboard,
   Spline,
+  User,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -128,6 +129,14 @@ export const ToolApp = [
         href: "/tool/svg-path-generator",
         bgColor: "bg-orange-50",
         iconColor: "text-orange-600",
+      },
+      {
+        title: "丑丑头像生成",
+        description: "支持生成丑丑头像",
+        icon: User,
+        href: "/tool/ugly-avatar-generator",
+        bgColor: "bg-purple-50",
+        iconColor: "text-purple-600",
       },
     ],
   },
