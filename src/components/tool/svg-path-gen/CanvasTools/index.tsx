@@ -26,6 +26,7 @@ import {
   Copy,
   Ban,
   Trash,
+  Code,
 } from 'lucide-react'
 
 interface CanvasToolsProps {
@@ -81,6 +82,7 @@ export default function CanvasTools(props: CanvasToolsProps) {
   // 设置对话框状态
   const [canvasSizeSettingVisible, setCanvasSizeSettingVisible] = useState(false)
   const [helpVisible, setHelpVisible] = useState(false)
+  const [pathDialogVisible, setPathDialogVisible] = useState(false)
   
   // 设置表单临时状态
   const [configs, setConfigs] = useSetState({
@@ -140,6 +142,24 @@ export default function CanvasTools(props: CanvasToolsProps) {
     
     const blob = new Blob([svg], { type: 'image/svg+xml' });
     saveAs(blob, 'path.svg');
+  }
+  
+  // 复制SVG路径
+  function copyPathToClipboard() {
+    try {
+      // 使用原生clipboard API
+      navigator.clipboard.writeText(pathString)
+        .then(() => toast.success('已复制到剪贴板'))
+        .catch(err => {
+          console.error('无法复制: ', err);
+          // 如果复制失败，显示对话框
+          setPathDialogVisible(true);
+        });
+    } catch (err) {
+      console.error('复制API不可用: ', err);
+      // 显示包含路径的对话框，让用户手动复制
+      setPathDialogVisible(true);
+    }
   }
   
   // 渲染路径设置控制
@@ -280,16 +300,23 @@ export default function CanvasTools(props: CanvasToolsProps) {
               <TooltipContent>清除路径</TooltipContent>
             </Tooltip>
             
-            <CopyToClipboard text={pathString} onCopy={() => toast.success('已复制到剪贴板')}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button size="sm" variant="outline">
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>复制SVG路径</TooltipContent>
-              </Tooltip>
-            </CopyToClipboard>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" variant="outline" onClick={copyPathToClipboard}>
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>复制SVG路径</TooltipContent>
+            </Tooltip>
+            
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" variant="outline" onClick={() => setPathDialogVisible(true)}>
+                  <Code className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>查看SVG路径代码</TooltipContent>
+            </Tooltip>
             
             <Tooltip>
               <TooltipTrigger asChild>
@@ -367,6 +394,41 @@ export default function CanvasTools(props: CanvasToolsProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      
+      <Dialog open={pathDialogVisible} onOpenChange={setPathDialogVisible}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>SVG路径</DialogTitle>
+          </DialogHeader>
+          <div className="p-4 bg-gray-100 rounded-md overflow-auto max-h-[200px]">
+            <pre className="text-xs whitespace-pre-wrap break-all">{pathString}</pre>
+          </div>
+          <DialogFooter>
+            <CopyToClipboard text={pathString} onCopy={() => {
+              toast.success('已复制到剪贴板'); 
+              setPathDialogVisible(false);
+            }}>
+              <Button>复制</Button>
+            </CopyToClipboard>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={helpVisible} onOpenChange={setHelpVisible}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>帮助</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <p>双击画布：添加点</p>
+            <p>Ctrl + 双击：添加新路径</p>
+            <p>空格 + 拖拽：移动视图</p>
+            <p>删除键：删除当前选中的点</p>
+            <p>右键菜单：添加各种类型的点</p>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
     </div>
   )
 }
