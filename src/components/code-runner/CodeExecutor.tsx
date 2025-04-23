@@ -8,6 +8,7 @@ import { FullScreen, useFullScreenHandle } from "react-full-screen";
 import CodeEditor from "./CodeEditor";
 import { cn } from "@/lib/utils";
 import { getWorkerScript } from "./worker-script";
+import { renderHtml } from "./render-html";
 // 默认的JavaScript代码示例
 const DEFAULT_CODE = `// 在这里编写JavaScript代码
 function greet(name) {
@@ -93,8 +94,33 @@ export default function CodeExecutor({
   const [showResults, setShowResults] = useState<boolean>(false);
   const fullScreenHandle = useFullScreenHandle();
   const containerRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+
+  const _onMessage = (e: MessageEvent) => {
+    if (e?.data?.type === 'ready') {
+      console.log('iframe ready')
+    } else if (e?.data?.typ === 'console') {
+      setIsExecuting(false);
+      console.log('iframe message:', e.data)
+      const newLogs = e.data?.args?.map((item: any) => {
+        let content = item;
+        if (typeof item === 'object') {
+          try {
+            content = JSON.stringify(item, null, 2);
+          } catch (error) {
+            content = String(item);
+          }
+        }
+        return {
+          type: e.data.prop || 'log',
+          content: content
+        }
+      })
+      setOutputs(prev => [...prev, ...newLogs])
+    }
+  }
 
   // 从localStorage加载代码
   useEffect(() => {
@@ -107,6 +133,10 @@ export default function CodeExecutor({
       } catch (error) {
         console.error('从localStorage加载代码失败:', error);
       }
+    }
+    window.addEventListener('message', _onMessage);
+    return () => {
+      window.removeEventListener('message', _onMessage);
     }
   }, []);
 
@@ -127,11 +157,9 @@ export default function CodeExecutor({
     saveCodeToStorage(newCode);
   };
 
-  // 执行代码
-  const executeCode = () => {
+  const executeByWorker = () => {
     setIsExecuting(true);
     setOutputs([]);
-
     // 创建一个新的输出数组
     const newOutputs: ConsoleOutput[] = [];
 
@@ -189,6 +217,30 @@ export default function CodeExecutor({
         setShowResults(true);
       }
     }
+  }
+
+  const executeByIframe = () => {
+    if (iframeRef.current) {
+      setIsExecuting(true);
+      setOutputs([]);
+      iframeRef.current.src = 'about:blank';
+      setTimeout(() => {
+        const iframeDoc = iframeRef.current?.contentDocument || iframeRef.current?.contentWindow?.document;
+        if (iframeDoc) {
+          iframeDoc.open();
+          iframeDoc.write(renderHtml(code));
+          iframeDoc.close();
+        }
+        setShowResults(true);
+      }, 100)
+    }
+  }
+
+
+  // 执行代码
+  const executeCode = () => {
+    // executeByWorker();
+    executeByIframe();
   };
 
   // 清空代码
@@ -508,6 +560,7 @@ export default function CodeExecutor({
           )}
         </div>
       </FullScreen>
+      <iframe ref={iframeRef} className="hidden" sandbox="allow-scripts allow-same-origin allow-forms" />
     </div>
   );
 } 

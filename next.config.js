@@ -21,11 +21,11 @@ const nextConfig = {
   },
 
   // Less 配置
-  lessLoaderOptions: {
-    lessOptions: {
-      javascriptEnabled: true,
-    },
-  },
+  // lessLoaderOptions: {
+  //   lessOptions: {
+  //     javascriptEnabled: true,
+  //   },
+  // },
 
   webpack: (config, { isServer }) => {
     // 仅在客户端打包时添加插件

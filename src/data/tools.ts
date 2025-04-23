@@ -11,6 +11,7 @@ import {
   Keyboard,
   Spline,
   User,
+  MapPinned,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -137,6 +138,14 @@ export const ToolApp = [
         href: "/tool/ugly-avatar-generator",
         bgColor: "bg-purple-50",
         iconColor: "text-purple-600",
+      },
+      {
+        title: "地图展示",
+        description: "支持地图展示",
+        icon: MapPinned,
+        href: "/tool/map",
+        bgColor: "bg-blue-50",
+        iconColor: "text-blue-600",
       },
     ],
   },

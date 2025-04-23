@@ -10,6 +10,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@antv/l7": "^2.22.5",
     "@codemirror/commands": "^6.8.1",
     "@codemirror/lang-cpp": "^6.0.2",
     "@codemirror/lang-css": "^6.3.1",
@@ -46,6 +47,7 @@
     "@tldraw/tldraw": "^3.11.1",
     "@types/react-color": "^3.0.13",
     "ahooks": "^3.8.4",
+    "antd": "^5.24.8",
     "class-variance-authority": "^0.7.1",
     "classnames": "^2.5.1",
     "clsx": "^2.1.1",
