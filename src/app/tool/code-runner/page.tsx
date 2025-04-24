@@ -19,10 +19,10 @@ export default function CodeRunnerPage() {
   return (
     <div className="mx-auto p-6 py-6 space-y-6 mb-16 w-full max-w-full overflow-hidden">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold">JavaScript 代码运行器</h1>
-        <p className="text-muted-foreground">
+        <span className="text-3xl font-bold">JavaScript 代码运行器</span>
+        <span className="text-muted-foreground">
           在浏览器中编写和运行 JavaScript 代码，实时查看执行结果，自动保存你的代码
-        </p>
+        </span>
         <Separator />
       </div>
       
