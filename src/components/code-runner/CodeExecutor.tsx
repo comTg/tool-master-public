@@ -349,7 +349,7 @@ export default function CodeExecutor({
   };
 
   // 计算编辑器高度
-  const editorHeight = fullScreenHandle.active ? "100%" : "650px";
+  const editorHeight = fullScreenHandle.active ? "550px" : "450px";
 
   // 复制代码
   const handleCopyCode = () => {
@@ -359,9 +359,9 @@ export default function CodeExecutor({
   };
 
   return (
-    <div className="w-full relative" ref={containerRef}>
-      <FullScreen handle={fullScreenHandle}>
-        <div className={`${fullScreenHandle.active ? 'h-screen w-screen bg-background p-4 flex flex-col' : 'w-full max-w-full overflow-hidden'}`}>
+    <div className="w-full h-full relative" ref={containerRef}>
+      <FullScreen handle={fullScreenHandle} className="h-full">
+        <div className={`${fullScreenHandle.active ? 'h-screen w-screen bg-background p-4 flex flex-col' : 'w-full max-w-full h-full overflow-hidden'}`}>
           <div className={`flex ${fullScreenHandle.active ? 'justify-end mb-2' : 'hidden'}`}>
             <Button 
               onClick={fullScreenHandle.exit}
@@ -375,9 +375,9 @@ export default function CodeExecutor({
           </div>
           
           {/* 代码编辑区域 */}
-          <div className={`w-full max-w-full ${fullScreenHandle.active ? 'flex-1 flex flex-col' : ''}`}>
-            <Card className={`${fullScreenHandle.active ? 'h-full flex flex-col' : 'w-full max-w-full'}`}>
-              <CardHeader className={cn("flex justify-between flex-row items-center p-4 pb-0", 
+          <div className={`w-full max-w-full h-full ${fullScreenHandle.active ? 'flex-1 flex flex-col' : ''}`}>
+            <Card className={`${fullScreenHandle.active ? 'h-full flex flex-col' : 'w-full h-full max-w-full flex-1'} pb-0 gap-4`}>
+              <CardHeader className={cn("flex justify-between flex-row items-center p-4 pb-0 pt-0", 
                 isFullscreen && "flex-shrink-0")}>
                 <div className="flex gap-2 items-center">
                   <CardTitle className="text-lg">{title || "代码编辑器"}</CardTitle>
@@ -441,14 +441,17 @@ export default function CodeExecutor({
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className={`pb-0 ${fullScreenHandle.active ? 'flex-1 h-full' : ''} overflow-hidden`}>
-                <div className={`${fullScreenHandle.active ? 'h-full' : ''}`}>
+              <CardContent className={`pb-0 pt-0 ${fullScreenHandle.active ? 'flex-1 h-full' : 'h-full'} overflow-hidden`}>
+                <div className={`${fullScreenHandle.active ? 'h-full' : 'h-full'} flex flex-col gap-2`}>
                   <CodeEditor
                     value={code}
                     onChange={handleCodeChange}
                     language="javascript"
                     height={editorHeight}
                   />
+                  <div className="bg-[#1e1e1e] text-white p-4 mb-4 rounded-md h-[200px] overflow-auto font-mono text-sm flex-1 flex-shrink-0">
+                    <OutputDisplay outputs={outputs} />
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -507,7 +510,7 @@ export default function CodeExecutor({
           )}
           
           {/* 抽屉式结果区域 */}
-          <div 
+          {/* <div 
             className={`fixed inset-x-0 bottom-0 w-full bg-background border-t border-border shadow-lg transition-transform duration-300 ease-in-out z-40 ${
               showResults && outputs.length > 0 ? 'translate-y-0' : 'translate-y-full'
             } ${fullScreenHandle.active ? 'hidden' : ''}`}
@@ -530,10 +533,10 @@ export default function CodeExecutor({
                 <OutputDisplay outputs={outputs} />
               </div>
             </div>
-          </div>
+          </div> */}
           
           {/* 全屏模式下的结果区域 */}
-          {fullScreenHandle.active && showResults && outputs.length > 0 && (
+          {/* {fullScreenHandle.active && showResults && outputs.length > 0 && (
             <div className="mt-4 w-full overflow-hidden">
               <Card className="max-w-full">
                 <CardHeader className="py-3">
@@ -557,7 +560,7 @@ export default function CodeExecutor({
                 </CardContent>
               </Card>
             </div>
-          )}
+          )} */}
         </div>
       </FullScreen>
       <iframe ref={iframeRef} className="hidden" sandbox="allow-scripts allow-same-origin allow-forms" />

@@ -147,7 +147,7 @@ export default function CodeEditor({
   }
 
   return (
-    <div className="border rounded-md overflow-hidden w-full max-w-full h-full flex flex-col">
+    <div className={`border rounded-md overflow-hidden w-full max-w-full flex flex-col min-h-[${height}]`}>
       <div className="bg-muted/30 border-b px-3 py-1.5 flex items-center text-sm">
         <div className="flex items-center gap-2">
           <Switch
@@ -164,7 +164,7 @@ export default function CodeEditor({
           className="ml-4 font-mono text-xs flex-1 h-5 flex items-center"
         />
       </div>
-      <div className="flex-1">
+      <div className="">
         <MonacoEditor
           key={editorKey}
           height={height}
