@@ -73,6 +73,14 @@ export const ToolApp = [
         bgColor: "bg-sky-50",
         iconColor: "text-sky-600",
       },
+      {
+        title: "SVG与PNG转换",
+        description: "支持SVG与PNG转换",
+        icon: Images,
+        href: "/tool/svg-png-converter",
+        bgColor: "bg-indigo-50",
+        iconColor: "text-indigo-600",
+      }
     ],
   },
   {
