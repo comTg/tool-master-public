@@ -80,7 +80,18 @@ export const ToolApp = [
         href: "/tool/svg-png-converter",
         bgColor: "bg-indigo-50",
         iconColor: "text-indigo-600",
-      }
+      },
+      {
+        title: "图片压缩",
+        description: "支持图片压缩",
+        icon: Images,
+        isIframe: true,
+        width: '400px',
+        height: '600px',
+        href: "/image-compress/index.html",
+        bgColor: "bg-green-50",
+        iconColor: "text-green-600",
+      },
     ],
   },
   {
