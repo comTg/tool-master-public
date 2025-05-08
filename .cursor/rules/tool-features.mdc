@@ -1,0 +1,108 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# 工具特性和实现指南
+
+本项目包含多种工具功能，包括代码运行器、代码对比、二维码生成和扫描等。这些工具功能有特定的实现规范和最佳实践。
+
+## 代码运行器
+
+代码运行器工具允许用户在浏览器中执行代码。
+
+- [src/components/code-runner](mdc:src/components/code-runner)：包含代码运行器相关组件
+- 使用 Web Workers 执行代码以避免阻塞主线程
+- 支持多种编程语言，使用相应的解释器或编译器
+- 实现安全沙箱以防止恶意代码
+
+## 代码对比
+
+代码对比工具允许用户比较不同版本的代码。
+
+- [src/components/code-compare](mdc:src/components/code-compare)：包含代码对比相关组件
+- 使用 CodeMirror 的 merge 功能实现代码对比
+- 支持行级和字符级对比
+- 提供直观的差异可视化
+
+## QR 码工具
+
+项目包含二维码生成和扫描功能。
+
+- [src/components/qr-generator.tsx](mdc:src/components/qr-generator.tsx)：二维码生成组件
+- [src/components/qr-scanner.tsx](mdc:src/components/qr-scanner.tsx)：二维码扫描组件
+- 使用 qrcode.react 库生成二维码
+- 使用 jsqr 库进行二维码扫描
+- 确保生成的二维码清晰可扫描
+
+## 编辑器集成
+
+项目集成了多种编辑器功能。
+
+- 使用 CodeMirror 和 Monaco Editor 实现代码编辑
+- 支持语法高亮和代码格式化
+- 实现自动补全和错误提示
+- 支持多种编程语言和主题
+
+## 工具组件开发原则
+
+开发工具组件时，应遵循以下原则：
+
+1. **功能模块化**：每个工具功能应该是独立的模块
+2. **界面一致性**：工具界面应遵循统一的设计语言
+3. **渐进增强**：基本功能应该在所有环境中可用，高级功能可以渐进增强
+4. **性能优化**：使用异步操作和 Web Workers 处理大量计算
+5. **错误处理**：实现健壮的错误处理和用户反馈机制
+
+```tsx
+// 工具组件示例结构
+'use client'
+
+import { useState, useCallback } from 'react'
+import { ErrorBoundary } from '@/components/shared/error-boundary'
+import { ToolHeader } from '@/components/shared/tool-header'
+import { ToolFooter } from '@/components/shared/tool-footer'
+
+export function ToolComponent() {
+  const [result, setResult] = useState<Result | null>(null)
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [error, setError] = useState<Error | null>(null)
+  
+  const handleProcess = useCallback(async (input: Input) => {
+    setIsProcessing(true)
+    setError(null)
+    
+    try {
+      const result = await processData(input)
+      setResult(result)
+    } catch (err) {
+      setError(err as Error)
+    } finally {
+      setIsProcessing(false)
+    }
+  }, [])
+  
+  return (
+    <div className="tool-container">
+      <ToolHeader title="工具名称" />
+      
+      <ErrorBoundary fallback={<ErrorDisplay />}>
+        <div className="tool-content">
+          {/* 工具内容 */}
+        </div>
+      </ErrorBoundary>
+      
+      <ToolFooter />
+    </div>
+  )
+}
+```
+
+## 工具特性测试
+
+为确保工具功能的稳定性和可靠性，应进行以下测试：
+
+1. **单元测试**：测试各个组件和功能
+2. **集成测试**：测试组件之间的交互
+3. **浏览器兼容性测试**：测试在不同浏览器中的表现
+4. **性能测试**：测试在大量数据下的性能表现

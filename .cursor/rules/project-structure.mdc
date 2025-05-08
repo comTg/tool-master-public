@@ -1,0 +1,36 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# 项目结构指南
+
+本项目是一个基于 Next.js App Router 的现代 Web 应用，使用 TypeScript 编写，并集成了 Tailwind CSS 和 Shadcn UI 组件库。
+
+## 主要目录结构
+
+项目采用以下目录结构：
+
+- [src/app](mdc:src/app)：包含所有页面路由和布局
+- [src/components](mdc:src/components)：包含所有可重用组件
+- [src/lib](mdc:src/lib)：包含工具函数和配置 
+- [src/hooks](mdc:src/hooks)：包含自定义 React Hooks
+- [src/actions](mdc:src/actions)：包含服务器操作
+- [src/types](mdc:src/types)：包含全局 TypeScript 类型定义
+- [src/data](mdc:src/data)：包含静态数据和常量
+
+## 主要入口文件
+
+- [package.json](mdc:package.json)：项目依赖和脚本
+- [next.config.js](mdc:next.config.js)：Next.js 配置
+- [tailwind.config.ts](mdc:tailwind.config.ts)：Tailwind CSS 配置
+- [src/app/layout.tsx](mdc:src/app/layout.tsx)：根布局组件
+
+## 应用特点
+
+- 使用 Next.js App Router 进行路由
+- 使用 React Server Components 优先的架构
+- 使用 Tailwind CSS 实现响应式设计
+- 使用 Shadcn UI 组件库和设计系统 
+- 使用 Framer Motion 实现动画
+- 使用 zustand 和 recoil 进行状态管理

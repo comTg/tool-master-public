@@ -1,0 +1,94 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# 编码规范指南
+
+本项目遵循严格的编码规范，以保持代码的一致性和可维护性。
+
+## TypeScript 使用规范
+
+- 项目全部使用 TypeScript 编写
+- 优先使用接口（interface）而非类型别名（type），除非需要联合类型或交叉类型
+- 避免使用枚举（enum），使用映射对象（const objects）代替
+- 为函数和组件提供明确的类型签名
+- 使用 TypeScript 的严格模式
+
+```tsx
+// 推荐的类型定义方式
+interface UserProps {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+// 推荐的组件声明方式
+export function UserCard({ id, name, isActive }: UserProps) {
+  return (
+    <div className={isActive ? "active" : ""}>
+      {name} (ID: {id})
+    </div>
+  );
+}
+```
+
+## 组件编写规范
+
+- 使用函数式组件，避免使用类组件
+- 优先使用命名导出（named exports）
+- 组件文件名使用短横线命名法（kebab-case）
+- 组件名使用大驼峰命名法（PascalCase）
+- 组件属性使用小驼峰命名法（camelCase）
+- 遵循 React Hooks 的使用规则
+
+```tsx
+// src/components/user-profile.tsx
+export function UserProfile({ userId, showDetails }: UserProfileProps) {
+  const { data, isLoading } = useUserData(userId);
+  
+  if (isLoading) return <LoadingSpinner />;
+  
+  return (
+    <div className="user-profile">
+      {/* 组件内容 */}
+    </div>
+  );
+}
+```
+
+## 样式编写规范
+
+- 使用 Tailwind CSS 类名进行样式设计
+- 采用移动优先（mobile-first）的响应式设计方法
+- 使用 Tailwind 的组合类而非自定义 CSS
+- 对于复杂组件，使用 `cn()` 函数组合条件类名
+
+```tsx
+import { cn } from "@/lib/utils";
+
+export function Button({ variant, size, className, ...props }: ButtonProps) {
+  return (
+    <button
+      className={cn(
+        "rounded-md font-medium focus:outline-none",
+        variant === "primary" && "bg-blue-500 text-white hover:bg-blue-600",
+        variant === "secondary" && "bg-gray-200 text-gray-800 hover:bg-gray-300",
+        size === "sm" && "px-2 py-1 text-sm",
+        size === "md" && "px-4 py-2",
+        size === "lg" && "px-6 py-3 text-lg",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+```
+
+## 代码格式规范
+
+- 使用 2 空格缩进
+- 使用分号结束语句
+- 使用单引号表示字符串
+- 避免不必要的注释，代码应该自描述
+- 函数长度保持在屏幕可见范围内，避免过长函数

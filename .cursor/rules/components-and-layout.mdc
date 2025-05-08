@@ -1,0 +1,77 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# 组件和布局规范
+
+本项目遵循模块化和组件化的设计理念，以提高代码的可重用性和可维护性。
+
+## 组件目录结构
+
+组件目录结构按照功能和类型进行组织：
+
+- [src/components/ui](mdc:src/components/ui)：通用 UI 组件，如按钮、卡片、模态框等
+- [src/components/shared](mdc:src/components/shared)：跨页面共享的组件
+- [src/components/tool](mdc:src/components/tool)：工具相关的特定组件
+- [src/components/code-runner](mdc:src/components/code-runner)：代码运行相关组件
+- [src/components/code-compare](mdc:src/components/code-compare)：代码对比相关组件
+- [src/components/home](mdc:src/components/home)：首页特定组件
+
+## 组件分类
+
+组件按照职责可分为以下几类：
+
+1. **页面组件**：作为路由的直接渲染组件，位于 `src/app` 目录中
+2. **布局组件**：控制多个页面的共享布局，如 `layout.tsx`
+3. **UI 组件**：可复用的基础 UI 元素，如按钮、输入框等
+4. **功能组件**：实现特定功能的组合组件，如表单、列表等
+5. **容器组件**：管理数据和状态的组件，通常使用 hooks 获取数据
+
+## 组件设计原则
+
+- **单一职责原则**：每个组件只做一件事
+- **可组合性**：小组件可以组合成更大的组件
+- **隔离变化**：将变化的部分与稳定的部分分离
+- **有状态与无状态分离**：将状态管理与渲染分离
+
+## 客户端与服务器组件
+
+遵循 Next.js App Router 的最佳实践，正确区分服务器组件和客户端组件：
+
+1. **默认使用服务器组件**，除非需要：
+   - 使用 useState, useEffect 等客户端钩子
+   - 使用浏览器 API
+   - 使用需要客户端交互的组件
+
+2. **客户端组件**应在文件顶部添加 `'use client'` 指令
+
+```tsx
+// 客户端组件示例
+'use client'
+
+import { useState } from 'react'
+
+export function Counter() {
+  const [count, setCount] = useState(0)
+  
+  return (
+    <div>
+      <p>Count: {count}</p>
+      <button onClick={() => setCount(count + 1)}>增加</button>
+    </div>
+  )
+}
+```
+
+## 样式结构
+
+- 使用 Tailwind CSS 类进行样式设计
+- 对于复杂组件，可以创建特定的模块化 CSS 文件
+- 避免内联样式，除非是动态计算的值
+
+## 布局结构
+
+- 使用 Next.js App Router 的嵌套布局功能
+- 创建共享布局以提供一致的用户体验
+- 使用 Loading UI 和 Error UI 提供良好的用户体验
