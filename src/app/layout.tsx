@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Document from "@/components/Document";
 import { Providers } from "@/app/providers";
 import NextTopLoader from "nextjs-toploader";
@@ -6,7 +6,36 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Tools Master",
-  description: "Tools Master",
+  description: "功能强大的工具集合应用",
+  applicationName: "Tools Master",
+  manifest: "/manifest.json",
+  keywords: ["next.js", "tools", "pwa", "工具集合"],
+  authors: [
+    {
+      name: "Tools Master Team",
+    },
+  ],
+  icons: [
+    { rel: "apple-touch-icon", url: "/icons/icon-192x192.png" },
+    { rel: "icon", url: "/icons/icon-192x192.png" },
+  ],
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Tools Master",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  minimumScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+  themeColor: "#000000",
 };
 
 export default function RootLayout({

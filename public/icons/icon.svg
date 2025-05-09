@@ -1,0 +1,41 @@
+<svg
+  width="192"
+  height="192"
+  viewBox="0 0 100 100"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  aria-label="Magic Resume Logo"
+>
+  <defs>
+    <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#000000" />
+      <stop offset="100%" stopColor="#171717" />
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="2" result="coloredBlur" />
+      <feMerge>
+        <feMergeNode in="coloredBlur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect
+    x="5"
+    y="5"
+    width="90"
+    height="90"
+    rx="24"
+    fill="url(#gradient)"
+    filter="url(#glow)"
+  />
+
+  <path
+    d="M30 30 L70 30 L50 30 L50 70"
+    stroke="white"
+    strokeWidth="8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    fill="none"
+  />
+</svg>

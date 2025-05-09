@@ -9,7 +9,7 @@ import { Download, Upload } from 'lucide-react';
 interface PngToSvgConverterTabProps {
   pngInput: string;
   handlePngFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  pngPreviewRef: React.RefObject<HTMLImageElement>;
+  pngPreviewRef: React.RefObject<HTMLImageElement | null>;
   convertPngToSvg: () => void;
   svgOutput: string;
   downloadFile: (dataUrl: string, extension: string) => void;
