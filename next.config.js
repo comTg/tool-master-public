@@ -6,6 +6,13 @@
 const MonacoWebpackPlugin = require('monaco-editor-webpack-plugin');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const withLess = require('next-plugin-less');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const withPWA = require('@ducanh2912/next-pwa').default({
+  dest: 'public',
+  register: true,
+  skipWaiting: true,
+  disable: process.env.NODE_ENV === 'development',
+});
 
 const nextConfig = {
   output: 'standalone',
@@ -41,6 +48,42 @@ const nextConfig = {
 
     return config;
   },
+
+  // 添加安全头部配置
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+        ],
+      },
+      {
+        source: '/sw.js',
+        headers: [
+          {
+            key: 'Content-Type',
+            value: 'application/javascript; charset=utf-8',
+          },
+          {
+            key: 'Cache-Control',
+            value: 'no-cache, no-store, must-revalidate',
+          },
+        ],
+      },
+    ];
+  },
 };
 
-module.exports = withLess(nextConfig); 
+module.exports = withPWA(withLess(nextConfig)); 
