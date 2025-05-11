@@ -131,21 +131,35 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
     const img = new Image();
     img.onload = () => {
       if (canvasRef.current && svgRef.current) {
+        const width = img.naturalWidth, height = img.naturalHeight; // 获取图片的原始宽高
         // 设置SVG的viewBox以匹配图片尺寸
-        svgRef.current.setAttribute('viewBox', `0 0 ${img.naturalWidth} ${img.naturalHeight}`);
+        svgRef.current.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        canvasRef.current.style.opacity = '';
         
         // 设置画布尺寸
         const canvas = canvasRef.current;
         canvas.width = img.naturalWidth;
         canvas.height = img.naturalHeight;
+        // 根据图片的宽高比调整画布容器的样式，以保持宽高比并居中显示
+        if (height > width) { // 如果图片高度大于宽度 (竖图)
+          canvas.style.width = '50%';
+          // canvas.style.marginBottom = (height / width * 50) + '%';
+        } else { // 如果图片宽度大于或等于高度 (横图或方图)
+          canvas.style.width = '';
+          // canvas.style.marginBottom = (height / width * 100) + '%';
+        }
         
         // 在画布上绘制图片
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         }
+        convertToSvg()
       }
     };
+    if (canvasRef.current) {
+      canvasRef.current.style.display = 'block';
+    }
     img.src = source;
   };
 
@@ -163,6 +177,18 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
       reader.readAsDataURL(file);
     }
   };
+
+  const handleReset = () => {
+    setImagePreviewSrc('');
+    setConvertedSvg('');
+    setProgress(0);
+    setIsProcessing(false);
+    if (svgRef.current) {
+      while (svgRef.current.firstChild) {
+        svgRef.current.removeChild(svgRef.current.firstChild);
+      }
+    }
+  }
 
   const convertToSvg = () => {
     if (!isWasmInitialized) {
@@ -214,6 +240,16 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
         // 更新进度
         const currentProgress = converter.progress();
         setProgress(currentProgress);
+        if (canvasRef.current) {
+          if (currentProgress >= 50) {
+            canvasRef.current.style.display = 'none';
+          } else {
+            canvasRef.current.style.opacity = (50 - currentProgress) / 25 + '';
+          }
+        }
+        if (svgRef.current && svgRef.current.style.display === 'none') {
+          svgRef.current.style.display = 'block';
+        }
         
         if (!done) {
           // 如果还没完成，安排下一次执行
@@ -268,8 +304,9 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
             imagePreviewSrc ? "bg-gray-100" : "bg-[#001947]" // 深蓝色背景
           )}
         >
-          {imagePreviewSrc ? (
-            <>
+            <div className={cn(
+              imagePreviewSrc ? 'flex flex-col items-center justify-center' : 'hidden'
+            )}>
               {isProcessing && (
                 <div className="absolute top-4 left-4 right-4">
                   <div className="w-full bg-gray-200 rounded-full h-2.5">
@@ -280,17 +317,16 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
                   </div>
                 </div>
               )}
-              <img 
+              {/* <img 
                 src={imagePreviewSrc} 
                 alt="Preview" 
                 className="max-w-full max-h-full object-contain"
                 style={{ display: isProcessing || convertedSvg ? 'none' : 'block' }}
-              />
+              /> */}
               <canvas 
                 ref={canvasRef} 
                 id="image-canvas" 
                 className="max-w-full max-h-full object-contain"
-                style={{ display: isProcessing && !convertedSvg ? 'block' : 'none' }}
               />
               <svg 
                 ref={svgRef} 
@@ -298,26 +334,29 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
                 className="w-full h-auto"
                 style={{ display: convertedSvg ? 'block' : 'none' }}
               />
-            </>
-          ) : (
-            <div className="text-center">
-              <p className="text-yellow-400 text-lg mb-2">拖拽图像到这里, Cmd-V粘贴 或</p>
-              <button
-                onClick={handleLabelClick}
-                className="text-blue-400 hover:text-blue-300 underline"
-              >
-                选择文件
-              </button>
-              <Input
-                id="image-upload"
-                type="file"
-                accept="image/*"
-                onChange={handleFileChange}
-                className="hidden"
-                ref={fileInputRef}
-              />
             </div>
-          )}
+            {
+              !imagePreviewSrc && (
+                <div className="text-center">
+                  <p className="text-yellow-400 text-lg mb-2">拖拽图像到这里, Cmd-V粘贴 或</p>
+                  <button
+                    onClick={handleLabelClick}
+                    className="text-blue-400 hover:text-blue-300 underline"
+                  >
+                    选择文件
+                  </button>
+                  <Input
+                    id="image-upload"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileChange}
+                    className="hidden"
+                    ref={fileInputRef}
+                  />
+                </div>
+              )
+            }
+
         </div>
 
         {/* 示例图片 */}
@@ -347,10 +386,7 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
               <Button 
                 variant="outline"
                 className="cursor-pointer"
-                onClick={() => {
-                  setImagePreviewSrc('');
-                  setConvertedSvg('');
-                }}
+                onClick={handleReset}
               >
                 重新上传
               </Button>

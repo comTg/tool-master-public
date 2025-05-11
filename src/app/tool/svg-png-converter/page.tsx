@@ -210,11 +210,6 @@ const SvgPngConverterPage = () => {
         </TabsContent>
         <TabsContent value="png-to-svg">
           <PngToSvgConverterTab
-            pngInput={pngInput}
-            handlePngFileChange={handlePngFileChange}
-            pngPreviewRef={pngPreviewRef}
-            convertPngToSvg={convertPngToSvg}
-            svgOutput={svgOutput}
             downloadFile={downloadFile}
           />
         </TabsContent>
