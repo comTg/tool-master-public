@@ -583,3 +583,7 @@ hr {
   text-decoration-color: hsla(var(--success) / 0.5);
   text-decoration-thickness: 2px;
 }
+
+#output-svg > path:hover {
+  stroke: #ff0;
+}
