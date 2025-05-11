@@ -215,6 +215,9 @@ importers:
       tw-animate-css:
         specifier: ^1.2.5
         version: 1.2.5
+      vtracer:
+        specifier: file:./vtrace/pkg
+        version: vtracer-webapp@file:vtrace/pkg
       web-push:
         specifier: ^3.6.7
         version: 3.6.7
@@ -5198,6 +5201,9 @@ packages:
 
   vt-pbf@3.1.3:
     resolution: {integrity: sha512-2LzDFzt0mZKZ9IpVF2r69G9bXaP2Q2sArJCmcCgvfTdCCZzSyz4aCLoQyUilu37Ll56tCblIZrXFIjNUpGIlmA==}
+
+  vtracer-webapp@file:vtrace/pkg:
+    resolution: {directory: vtrace/pkg, type: directory}
 
   w3c-keyname@2.2.8:
     resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
@@ -11001,6 +11007,8 @@ snapshots:
       '@mapbox/point-geometry': 0.1.0
       '@mapbox/vector-tile': 1.3.1
       pbf: 3.3.0
+
+  vtracer-webapp@file:vtrace/pkg: {}
 
   w3c-keyname@2.2.8: {}
 

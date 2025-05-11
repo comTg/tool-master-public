@@ -35,9 +35,28 @@ const nextConfig = {
   // },
 
   webpack: (config, { isServer }) => {
+    config.experiments = {
+      ...(config.experiments || {}), // 确保 existing experiments 被保留
+      asyncWebAssembly: true,
+      syncWebAssembly: true, // 保留，尽管 webpack 5+ 主要使用 async
+      layers: true,
+      topLevelAwait: true,   // 添加 topLevelAwait
+    };
+
+    // 将 .wasm 添加到解析扩展名中 (如果尚未存在)
+    if (!config.resolve.extensions.includes('.wasm')) {
+      config.resolve.extensions.push('.wasm');
+    }
+
+    // 将 WASM 加载器规则添加到规则列表的开头，以确保其优先执行
+    config.module.rules.unshift({
+      test: /\.wasm$/i, // 使用不区分大小写的匹配
+      type: 'webassembly/async',
+      // 暂时移除 include 以进行更广泛的匹配
+    });
+
     // 仅在客户端打包时添加插件
     if (!isServer) {
-      // 添加monaco-editor的webpack插件
       config.plugins.push(
         new MonacoWebpackPlugin({
           languages: ['javascript', 'typescript', 'html', 'css', 'json'],
@@ -75,6 +94,10 @@ const nextConfig = {
           {
             key: 'Content-Type',
             value: 'application/javascript; charset=utf-8',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN',
           },
           {
             key: 'Cache-Control',

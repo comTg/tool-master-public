@@ -7,6 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Download, Upload } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+// import { BinaryImageConverter, ColorImageConverter } from '../../../../vtrace/pkg/vtracer_webapp';
+import { BinaryImageConverter, ColorImageConverter } from 'vtracer';
 
 interface SvgToPngConverterTabProps {
   svgInputValue: string;
@@ -31,6 +33,8 @@ const SvgToPngConverterTab: React.FC<SvgToPngConverterTabProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = React.useState(false);
+
+  console.log('xxxxxxxxxx->:', BinaryImageConverter);
 
   const handleLabelClick = () => {
     fileInputRef.current?.click();
