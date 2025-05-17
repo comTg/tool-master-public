@@ -587,3 +587,31 @@ hr {
 #output-svg > path:hover {
   stroke: #ff0;
 }
+
+
+/* 自定义光标样式 */
+.page-cursor {
+  --cursor-size: 20px;
+  position: fixed;
+  z-index: 9999;
+  top: calc(-1 * var(--cursor-size) / 2);
+  left: calc(-1 * var(--cursor-size) / 2);
+  width: var(--cursor-size);
+  height: var(--cursor-size);
+  border-radius: 50%;
+  backdrop-filter: invert(100%);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.page-cursor.pointer {
+  --cursor-size: 40px;
+}
+
+.page-cursor.pointer.pressed {
+  --cursor-size: 20px;
+}
+
+.page-cursor.pressed {
+  --cursor-size: 10px;
+}
