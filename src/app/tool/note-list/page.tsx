@@ -22,12 +22,12 @@ export default function NoteListPage() {
   }, []);
 
   return (
-    <div className="flex h-screen">
+    <div className="flex h-screen overflow-hidden">
       <div className="w-1/4 border-r border-gray-200 bg-slate-50 flex flex-col">
         <NoteListSidebar onSelectNote={handleSelectNote} currentNoteId={selectedNote?.id} />
       </div>
 
-      <div className="w-3/4 p-4 flex flex-col">
+      <div className="w-3/4 p-4 flex flex-col max-h-full">
         {selectedNote ? (
           // <TiptapEditor key={selectedNote.id} note={selectedNote} onContentChange={handleEditorContentChange} />
           <NoteEditor key={selectedNote.id} note={selectedNote} onContentChange={handleEditorContentChange} />

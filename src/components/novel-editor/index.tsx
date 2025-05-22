@@ -67,15 +67,17 @@ export function NovelEditor({ content, onContentChange }: TiptapEditorProps) {
     const json = editor.getJSON();
     const wordsCount = editor.storage.characterCount.words();
     onContentChange?.(json, wordsCount);
-    window.localStorage.setItem("html-content", highlightCodeblocks(editor.getHTML()));
-    window.localStorage.setItem("novel-content", JSON.stringify(json));
-    window.localStorage.setItem("markdown", editor.storage.markdown.getMarkdown());
+    // window.localStorage.setItem("html-content", highlightCodeblocks(editor.getHTML()));
+    // window.localStorage.setItem("novel-content", JSON.stringify(json));
+    // window.localStorage.setItem("markdown", editor.storage.markdown.getMarkdown());
   }, 1000);
 
   useEffect(() => {
     if (content) setInitialContent(JSON.parse(content));
     else setInitialContent(defaultEditorContent);
   }, [])
+
+  if (!initialContent) return null;
 
   return (
     <EditorRoot>
@@ -94,7 +96,7 @@ export function NovelEditor({ content, onContentChange }: TiptapEditorProps) {
               "prose prose-lg dark:prose-invert prose-headings:font-title font-default focus:outline-none max-w-full",
           },
         }}
-        onUpdate={({ editor }) => {
+        onUpdate={({ editor }: { editor: EditorInstance }) => {
           debouncedUpdates(editor);
         }}
         slotAfter={<ImageResizer />}
