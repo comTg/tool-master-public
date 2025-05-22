@@ -12,6 +12,7 @@ import {
   Spline,
   User,
   MapPinned,
+  FileText,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -51,6 +52,14 @@ export const ToolApp = [
         bgColor: "bg-emerald-50",
         iconColor: "text-emerald-600",
       },
+      {
+        title: "笔记列表",
+        description: "支持记录笔记，展示笔记列表",
+        icon: FileText,
+        href: "/tool/note-list",
+        bgColor: "bg-green-50",
+        iconColor: "text-green-600",
+      }
     ],
   },
   {

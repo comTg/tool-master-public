@@ -4,7 +4,6 @@ import { ThemeProvider } from "next-themes";
 import { Toaster } from "sonner";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { useEffect, useState } from "react";
-import { PageCursor } from "@/components/page-cursor";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
@@ -25,7 +24,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <Toaster />
       {children}
       {mounted && 2 < 1 && <InstallPrompt />}
-      <PageCursor />
     </ThemeProvider>
   );
 }
