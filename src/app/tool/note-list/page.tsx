@@ -22,7 +22,7 @@ export default function NoteListPage() {
   }, []);
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex max-h-full overflow-hidden">
       <div className="w-1/4 border-r border-gray-200 bg-slate-50 flex flex-col">
         <NoteListSidebar onSelectNote={handleSelectNote} currentNoteId={selectedNote?.id} />
       </div>
