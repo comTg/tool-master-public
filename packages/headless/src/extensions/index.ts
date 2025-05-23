@@ -24,6 +24,9 @@ import GlobalDragHandle from "tiptap-extension-global-drag-handle";
 
 const PlaceholderExtension = Placeholder.configure({
   placeholder: ({ node }) => {
+    if (node.content?.size > 0) {
+      return '';
+    }
     if (node.type.name === "heading") {
       return `Heading ${node.attrs.level}`;
     }

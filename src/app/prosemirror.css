@@ -79,8 +79,8 @@ ul[data-type="taskList"] li > label input[type="checkbox"] {
   width: 1.2em;
   height: 1.2em;
   position: relative;
-  top: 3px;
-  border: 2px solid hsl(var(--border));
+  top: 5px;
+  border: 2px solid hsl(var(--checkbox-border));
   margin-right: 0.3rem;
   display: grid;
   place-content: center;
