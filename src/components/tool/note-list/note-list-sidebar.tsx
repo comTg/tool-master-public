@@ -1,19 +1,26 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Note, getAllNotes, addNote, deleteNote } from '@/lib/db';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { saveAs } from 'file-saver';
-import { Download } from 'lucide-react';
+import { Download, PanelLeftClose, PanelRightOpen } from 'lucide-react';
 
 interface NoteListSidebarProps {
   onSelectNote: (note: Note) => void;
   currentNoteId?: number;
+  isCollapsed: boolean;
+  onToggleCollapse: () => void;
 }
 
-export function NoteListSidebar({ onSelectNote, currentNoteId }: NoteListSidebarProps) {
+export function NoteListSidebar({
+  onSelectNote,
+  currentNoteId,
+  isCollapsed,
+  onToggleCollapse,
+}: NoteListSidebarProps) {
   const notes = useLiveQuery(getAllNotes, [], [] as Note[]);
   const [newNoteTitle, setNewNoteTitle] = useState('');
 
@@ -24,8 +31,8 @@ export function NoteListSidebar({ onSelectNote, currentNoteId }: NoteListSidebar
     }
     const newId = await addNote(newNoteTitle, JSON.stringify({ type: 'doc', content: [] }));
     if (newId) {
-      const allNotes = await getAllNotes(); // Re-fetch all notes to ensure the list is up-to-date
-      const addedNote = allNotes.find(note => note.id === newId);
+      const allNotes = await getAllNotes();
+      const addedNote = allNotes.find((note) => note.id === newId);
       if (addedNote) {
         onSelectNote(addedNote);
       }
@@ -37,8 +44,6 @@ export function NoteListSidebar({ onSelectNote, currentNoteId }: NoteListSidebar
     event.stopPropagation();
     if (confirm('确定要删除这个笔记吗？')) {
       await deleteNote(id);
-      // Consider what to do if the current note is deleted (e.g., select another, clear editor)
-      // This might require a callback to the parent or more complex state management here.
     }
   }, []);
 
@@ -48,7 +53,7 @@ export function NoteListSidebar({ onSelectNote, currentNoteId }: NoteListSidebar
       return;
     }
     try {
-      const dataStr = JSON.stringify(notes, null, 2); // Pretty print JSON
+      const dataStr = JSON.stringify(notes, null, 2);
       const blob = new Blob([dataStr], { type: 'application/json' });
       saveAs(blob, 'notes_export.json');
     } catch (error) {
@@ -57,9 +62,25 @@ export function NoteListSidebar({ onSelectNote, currentNoteId }: NoteListSidebar
     }
   }, [notes]);
 
+  if (isCollapsed) {
+    return (
+      <div className="p-2 flex justify-center items-start">
+        <Button variant="ghost" size="icon" onClick={onToggleCollapse} title="展开侧边栏">
+          <PanelRightOpen className="h-5 w-5" />
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full">
       <div className="p-4 border-b">
+        <div className="flex justify-between items-center mb-2">
+          <h2 className="text-lg font-semibold">笔记列表</h2>
+          <Button variant="ghost" size="icon" onClick={onToggleCollapse} title="折叠侧边栏">
+            <PanelLeftClose className="h-5 w-5" />
+          </Button>
+        </div>
         <Input
           type="text"
           placeholder="新笔记标题..."
@@ -67,7 +88,9 @@ export function NoteListSidebar({ onSelectNote, currentNoteId }: NoteListSidebar
           onChange={(e) => setNewNoteTitle(e.target.value)}
           className="mb-2"
         />
-        <Button onClick={handleAddNote} className="w-full mb-2">创建新笔记</Button>
+        <Button onClick={handleAddNote} className="w-full mb-2">
+          创建新笔记
+        </Button>
         <Button onClick={handleExportNotes} variant="outline" className="w-full">
           <Download className="mr-2 h-4 w-4" />
           导出所有笔记
@@ -85,7 +108,9 @@ export function NoteListSidebar({ onSelectNote, currentNoteId }: NoteListSidebar
                 onClick={() => onSelectNote(note)}
               >
                 <div className="flex justify-between items-center">
-                  <span className="font-medium truncate w-3/4" title={note.title}>{note.title}</span>
+                  <span className="font-medium truncate w-3/4" title={note.title}>
+                    {note.title}
+                  </span>
                   <Button
                     variant="ghost"
                     size="sm"

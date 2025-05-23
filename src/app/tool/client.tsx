@@ -32,6 +32,7 @@ interface MenuItem {
   items?: { title: string; href: string }[];
 }
 
+
 const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
   const sidebarItems: MenuItem[] = [
     {
@@ -68,6 +69,11 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
     "icon"
   );
 
+  useEffect(() => {
+    const initOpenStatus = localStorage.getItem("sidebar-open") === "true";
+    setOpen(initOpenStatus);
+  }, []);
+
   const handleItemClick = (item: MenuItem) => {
     console.log('handle item click', item);
     router.push(item.url || item.href || "/");
@@ -89,13 +95,18 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
     return item.url === pathname || item.href === pathname;
   };
 
+  const handleSidebarOpenChange = (open: boolean) => {
+    setOpen(open);
+    window.localStorage.setItem("sidebar-open", open.toString());
+  }
+
   useEffect(() => {
     setCollapsible("icon");
   }, [pathname])
 
   return (
     <div className="flex h-screen bg-background">
-      <SidebarProvider open={open} onOpenChange={setOpen}>
+      <SidebarProvider open={open} onOpenChange={handleSidebarOpenChange}>
         <Sidebar collapsible={collapsible}>
           <SidebarHeader>
           <div className="w-full justify-center flex">

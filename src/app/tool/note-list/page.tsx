@@ -2,15 +2,19 @@
 
 import React, { useState, useCallback } from 'react';
 import { NoteListSidebar } from '@/components/tool/note-list/note-list-sidebar';
-import { TiptapEditor } from '@/components/tool/note-list/tiptap-editor';
 import { NoteEditor } from '@/components/tool/note-list/note-editor';
 import { Note } from '@/lib/db';
 
 export default function NoteListPage() {
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   const handleSelectNote = useCallback((note: Note) => {
     setSelectedNote(note);
+  }, []);
+
+  const handleToggleSidebar = useCallback(() => {
+    setIsSidebarCollapsed(prev => !prev);
   }, []);
 
   // Callback for when editor content changes, potentially to update UI or state if needed
@@ -22,14 +26,22 @@ export default function NoteListPage() {
   }, []);
 
   return (
-    <div className="flex max-h-full overflow-hidden">
-      <div className="w-1/4 border-r border-gray-200 bg-slate-50 flex flex-col">
-        <NoteListSidebar onSelectNote={handleSelectNote} currentNoteId={selectedNote?.id} />
+    <div className="flex max-h-full overflow-hidden h-screen">
+      <div
+        className={`border-r border-gray-200 bg-slate-50 flex flex-col transition-all duration-300 ease-in-out ${
+          isSidebarCollapsed ? 'w-16' : 'w-1/4'
+        }`}
+      >
+        <NoteListSidebar
+          onSelectNote={handleSelectNote}
+          currentNoteId={selectedNote?.id}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={handleToggleSidebar}
+        />
       </div>
 
-      <div className="w-3/4 p-4 flex flex-col max-h-full">
+      <div className={`p-4 flex flex-col max-h-full transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'w-[calc(100%-4rem)]' : 'w-3/4' }`}>
         {selectedNote ? (
-          // <TiptapEditor key={selectedNote.id} note={selectedNote} onContentChange={handleEditorContentChange} />
           <NoteEditor key={selectedNote.id} note={selectedNote} onContentChange={handleEditorContentChange} />
         ) : (
           <div className="flex-grow flex items-center justify-center text-gray-500">
