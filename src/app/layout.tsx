@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { SpeedInsights } from "@vercel/speed-insights/next"
 import Document from "@/components/Document";
 import { Providers } from "@/app/providers";
 import NextTopLoader from "nextjs-toploader";
@@ -57,6 +58,7 @@ export default function RootLayout({
         shadow="0 0 10px #2299DD,0 0 5px #2299DD"
       />
       <Providers>{children}</Providers>
+      <SpeedInsights />
     </Document>
   )
 }
