@@ -84,7 +84,7 @@ export function NovelEditor({ content, onContentChange }: TiptapEditorProps) {
       <EditorContent
         initialContent={initialContent}
         extensions={extensions}
-        className="relative min-h-[500px] w-full max-w-screen-lg border-muted bg-background sm:mb-[calc(20vh)] sm:rounded-lg"
+        className="relative min-h-[500px] h-full w-full overflow-y-auto border-muted bg-background sm:mb-[calc(20vh)] sm:rounded-lg"
         editorProps={{
           handleDOMEvents: {
             keydown: (_view, event) => handleCommandNavigation(event),
