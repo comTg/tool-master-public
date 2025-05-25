@@ -19,6 +19,7 @@ import {
   TiptapUnderline,
   Twitter,
   UpdatedImage,
+  DocumentTitle,
   UploadImagesPlugin,
   Youtube,
 } from "novel";
@@ -159,6 +160,12 @@ const markdownExtension = MarkdownExtension.configure({
   transformCopiedText: false,
 });
 
+const documentTitle = DocumentTitle.configure({
+  HTMLAttributes: {
+    class: cx("text-2xl font-bold"),
+  },
+});
+
 export const defaultExtensions = [
   starterKit,
   placeholder,
@@ -176,6 +183,7 @@ export const defaultExtensions = [
   characterCount,
   TiptapUnderline,
   markdownExtension,
+  documentTitle,
   HighlightExtension,
   TextStyle,
   Color,
