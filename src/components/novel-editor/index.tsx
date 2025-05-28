@@ -13,6 +13,7 @@ import {
   handleCommandNavigation,
   handleImageDrop,
   handleImagePaste,
+  DocumentTitle,
 } from "novel";
 import { defaultExtensions } from "./extensions";
 import { useEffect, useState } from "react";
@@ -52,6 +53,28 @@ export function NovelEditor({ content, onContentChange }: TiptapEditorProps) {
   const [openLink, setOpenLink] = useState(false);
   const [openAI, setOpenAI] = useState(false);
 
+  const handleCreate = ({ editor }: { editor: EditorInstance }) => {
+    console.log('yyyyy:', initialContent)
+    const firstNode = editor.state.doc.firstChild;
+    console.log('xxxxxxxx:', firstNode, firstNode?.type.name, DocumentTitle.name)
+    if (!firstNode || firstNode.type.name !== DocumentTitle.name) {
+      // editor.commands.setContent(`<h1></h1><p></p>`, true); // 强制设置初始内容
+      // editor.commands.setNode(DocumentTitle.name); // 将第一个节点设置为标题类型
+      // editor.commands.setTextSelection(0); // 将光标移到标题
+    }
+  }
+
+  const handleUpdate = ({ editor }: { editor: EditorInstance }) => {
+    // 也可以在这里检查和强制第一个节点是标题
+    const firstNode = editor.state.doc.firstChild;
+    console.log('handle update:', firstNode, firstNode?.type.name, DocumentTitle.name)
+    if (firstNode && firstNode.type.name !== DocumentTitle.name) {
+        // 这种强制修改可能比较粗暴，需要小心处理用户体验
+        // 考虑是否允许用户短暂修改再自动纠正，或者直接阻止修改
+    }
+    debouncedUpdates(editor);
+  }
+
   //Apply Codeblock Highlighting on the HTML from editor.getHTML()
   const highlightCodeblocks = (content: string) => {
     const doc = new DOMParser().parseFromString(content, "text/html");
@@ -84,7 +107,9 @@ export function NovelEditor({ content, onContentChange }: TiptapEditorProps) {
       <EditorContent
         initialContent={initialContent}
         extensions={extensions}
-        className="relative min-h-[500px] w-full max-w-screen-lg border-muted bg-background sm:mb-[calc(20vh)] sm:rounded-lg"
+        className="relative min-h-[500px] h-full w-full overflow-y-auto border-muted bg-background sm:mb-[calc(20vh)] sm:rounded-lg"
+        onCreate={handleCreate}
+        onUpdate={handleUpdate}
         editorProps={{
           handleDOMEvents: {
             keydown: (_view, event) => handleCommandNavigation(event),
@@ -95,9 +120,6 @@ export function NovelEditor({ content, onContentChange }: TiptapEditorProps) {
             class:
               "prose prose-lg dark:prose-invert prose-headings:font-title font-default focus:outline-none max-w-full",
           },
-        }}
-        onUpdate={({ editor }: { editor: EditorInstance }) => {
-          debouncedUpdates(editor);
         }}
         slotAfter={<ImageResizer />}
       >

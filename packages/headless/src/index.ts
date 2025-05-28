@@ -36,6 +36,7 @@ export {
   CustomKeymap,
   TiptapLink,
   UpdatedImage,
+  DocumentTitle,
   Youtube,
   Twitter,
   Mathematics,
