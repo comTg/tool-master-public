@@ -13,7 +13,7 @@ const SvgPngConverterPage = () => {
   const [svgInput, setSvgInput] = useState<string>('');
   const [rawSvgText, setRawSvgText] = useState<string>('');
   const [pngInput, setPngInput] = useState<string>('');
-  const [pngOutput, setPngOutput] = useState<string>('');
+  const [pngOutputs, setPngOutputs] = useState<Array<{ size: number; dataUrl: string }>>([]);
   const [svgOutput, setSvgOutput] = useState<string>('');
   const [fileName, setFileName] = useState<string>('converted');
   const [imageDimensions, setImageDimensions] = useState<{ width: number, height: number }>({ width: 300, height: 150});
@@ -147,23 +147,37 @@ const SvgPngConverterPage = () => {
     }
   };
 
-  const convertSvgToPng = () => {
+  const convertSvgToPng = (resolutions: number[]) => {
     if (!svgInput || !svgInput.startsWith('data:image/svg+xml')) {
       alert("Invalid SVG input. Please upload an SVG file or paste valid SVG code that can be previewed.");
       return;
     }
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    const img = new Image();
 
-    img.onload = () => {
-      canvas.width = imageDimensions.width || img.width;
-      canvas.height = imageDimensions.height || img.height;
-      ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const pngDataUrl = canvas.toDataURL('image/png');
-      setPngOutput(pngDataUrl);
-    };
-    img.src = svgInput; // svgInput is already a data URL from handleSvgFileChange
+    const outputs: Array<{ size: number; dataUrl: string }> = [];
+    let processedCount = 0;
+
+    resolutions.forEach((resolution) => {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+
+      img.onload = () => {
+        canvas.width = resolution;
+        canvas.height = resolution;
+        ctx?.drawImage(img, 0, 0, resolution, resolution);
+        const pngDataUrl = canvas.toDataURL('image/png');
+        
+        outputs.push({ size: resolution, dataUrl: pngDataUrl });
+        processedCount++;
+        
+        // 当所有分辨率都处理完成时，更新状态
+        if (processedCount === resolutions.length) {
+          outputs.sort((a, b) => a.size - b.size);
+          setPngOutputs(outputs);
+        }
+      };
+      img.src = svgInput;
+    });
   };
 
   const convertPngToSvg = () => {
@@ -176,10 +190,11 @@ const SvgPngConverterPage = () => {
     setSvgOutput(url);
   };
 
-  const downloadFile = (dataUrl: string, extension: string) => {
+  const downloadFile = (dataUrl: string, extension: string, customFileName?: string) => {
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = `${fileName}.${extension}`;
+    const finalFileName = customFileName || fileName;
+    link.download = `${finalFileName}.${extension}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -204,7 +219,7 @@ const SvgPngConverterPage = () => {
             handleSvgTextChange={handleSvgTextChange}
             svgPreviewRef={svgPreviewRef}
             convertSvgToPng={convertSvgToPng}
-            pngOutput={pngOutput}
+            pngOutputs={pngOutputs}
             downloadFile={downloadFile}
           />
         </TabsContent>
