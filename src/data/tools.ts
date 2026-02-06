@@ -13,6 +13,7 @@ import {
   User,
   MapPinned,
   FileText,
+  Clock,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -166,6 +167,14 @@ export const ToolApp = [
         href: "/tool/ugly-avatar-generator",
         bgColor: "bg-purple-50",
         iconColor: "text-purple-600",
+      },
+      {
+        title: "时间戳转换",
+        description: "支持时间戳与日期相互转换",
+        icon: Clock,
+        href: "/tool/timestamp-converter",
+        bgColor: "bg-cyan-50",
+        iconColor: "text-cyan-600",
       },
       {
         title: "地图展示",
