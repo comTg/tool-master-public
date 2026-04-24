@@ -102,6 +102,14 @@ export const ToolApp = [
         iconColor: "text-green-600",
       },
       {
+        title: "图片调整压缩",
+        description: "支持分辨率调整、目标大小压缩和圆角处理",
+        icon: Images,
+        href: "/tool/image-adjuster",
+        bgColor: "bg-emerald-50",
+        iconColor: "text-emerald-600",
+      },
+      {
         title: "Glitch Art",
         description: "生成故障艺术风格图片",
         icon: Images,
