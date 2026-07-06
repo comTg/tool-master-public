@@ -234,19 +234,19 @@ export default function GlitchArtTool() {
           <Card className="lg:col-span-4 p-6 order-2 lg:order-1 h-full lg:h-[calc(100vh-200px)] lg:overflow-y-auto">
              <div className="space-y-6">
                  {!originalImage && (
-                     <div className="p-8 border-2 border-dashed border-gray-200 rounded-xl text-center">
-                         <p className="text-gray-500 mb-4">请先上传图片以启用控制选项</p>
+                     <div className="p-8 border-2 border-dashed border-border rounded-xl text-center">
+                         <p className="text-muted-foreground mb-4">请先上传图片以启用控制选项</p>
                      </div>
                  )}
                  
                  {/* Global Intensity */}
-                  <div className={`space-y-3 p-4 rounded-lg bg-gray-50 border border-gray-200 ${!originalImage ? 'opacity-50 pointer-events-none' : ''}`}>
+                  <div className={`space-y-3 p-4 rounded-lg bg-muted border border-border ${!originalImage ? 'opacity-50 pointer-events-none' : ''}`}>
                      <div className="flex items-center justify-between">
                          <div className="flex items-center gap-2">
                              <Zap className="w-4 h-4 text-orange-500" />
                              <Label className="font-bold">全局强度</Label>
                          </div>
-                         <span className="text-xs font-mono w-10 text-right text-gray-500">{globalIntensity}%</span>
+                         <span className="text-xs font-mono w-10 text-right text-muted-foreground">{globalIntensity}%</span>
                      </div>
                      <Slider 
                          value={[globalIntensity]} 
@@ -263,7 +263,7 @@ export default function GlitchArtTool() {
                  {glitchEffects.map((effect) => {
                      const state = effects.find(e => e.id === effect.id) || { intensity: 0, enabled: false };
                      return (
-                         <div key={effect.id} className={`space-y-3 p-4 rounded-lg border transition-colors ${state.enabled ? 'bg-purple-50 border-purple-200' : 'bg-white border-gray-100'}`}>
+                         <div key={effect.id} className={`space-y-3 p-4 rounded-lg border transition-colors ${state.enabled ? 'bg-purple-50 dark:bg-purple-950/30 border-purple-200 dark:border-purple-900' : 'bg-card border-border'}`}>
                              <div className="flex items-center justify-between">
                                  <div className="flex items-center gap-2">
                                      <Switch 
@@ -271,9 +271,9 @@ export default function GlitchArtTool() {
                                         onCheckedChange={(c) => toggleEffect(effect.id, c)}
                                         disabled={!originalImage}
                                      />
-                                     <Label className={`font-medium ${!originalImage ? 'text-gray-400' : ''}`}>{effect.name}</Label>
+                                     <Label className={`font-medium ${!originalImage ? 'text-muted-foreground' : ''}`}>{effect.name}</Label>
                                  </div>
-                                 <span className="text-xs font-mono w-8 text-right text-gray-500">{state.intensity}</span>
+                                 <span className="text-xs font-mono w-8 text-right text-muted-foreground">{state.intensity}</span>
                              </div>
                              
                              <Slider 
@@ -292,14 +292,14 @@ export default function GlitchArtTool() {
 
           {/* Preview - Right Side */}
           <div className="lg:col-span-8 order-1 lg:order-2 sticky top-6">
-            <Card className="p-1 min-h-[400px] flex items-center justify-center bg-gray-50/50 overflow-hidden relative group">
+            <Card className="p-1 min-h-[400px] flex items-center justify-center bg-muted/50 overflow-hidden relative group">
                 {!originalImage ? (
                     <div className="text-center p-12">
-                         <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <ImageIcon className="w-10 h-10 text-gray-400" />
+                         <div className="w-20 h-20 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
+                            <ImageIcon className="w-10 h-10 text-muted-foreground" />
                          </div>
-                         <h3 className="text-lg font-medium text-gray-900 mb-2">选择一张图片开始</h3>
-                         <p className="text-gray-500 mb-6 max-w-sm mx-auto">
+                         <h3 className="text-lg font-medium text-foreground mb-2">选择一张图片开始</h3>
+                         <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
                             支持 JPG, PNG 等常见格式。图片处理完全在本地浏览器进行，不会上传到服务器。
                          </p>
                          <div className="relative">
@@ -340,7 +340,7 @@ export default function GlitchArtTool() {
                    </div>
                 )}
             </Card>
-             <div className="mt-4 text-xs text-gray-400 text-center flex justify-between px-2">
+             <div className="mt-4 text-xs text-muted-foreground text-center flex justify-between px-2">
                 <span>提示: 处理高清大图时可能会有轻微延迟</span>
                 {originalImage && <span>{originalImage.width} x {originalImage.height} px</span>}
             </div>

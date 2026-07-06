@@ -27,10 +27,25 @@ export default function KeyboardTesterPage() {
       return;
     }
 
+    // 仅对会引起页面滚动/焦点跳动的键阻止默认行为,避免影响正常输入,也不再全局禁用滚动
+    const SCROLL_KEYS = [
+      "Space",
+      "ArrowUp",
+      "ArrowDown",
+      "ArrowLeft",
+      "ArrowRight",
+      "PageUp",
+      "PageDown",
+      "Home",
+      "End",
+      "Tab",
+    ];
+
     // 处理按键按下事件
     const handleKeyDown = (e: KeyboardEvent) => {
-      // 防止事件冒泡和默认行为
-      e.preventDefault();
+      if (SCROLL_KEYS.includes(e.code)) {
+        e.preventDefault();
+      }
       e.stopPropagation();
 
       // 更新按键状态
@@ -74,25 +89,14 @@ export default function KeyboardTesterPage() {
       setKeyEvents((prev) => [...prev, newEvent]);
     };
 
-    // 防止页面滚动的处理函数
-    const preventScroll = (e: Event) => {
-      e.preventDefault();
-    };
-
     // 添加事件监听器
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
-    
-    // 防止滚动，确保视口稳定
-    document.addEventListener("wheel", preventScroll, { passive: false });
-    document.addEventListener("touchmove", preventScroll, { passive: false });
 
     // 清理函数
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
-      document.removeEventListener("wheel", preventScroll);
-      document.removeEventListener("touchmove", preventScroll);
     };
   }, []);
 

@@ -26,7 +26,6 @@ export function NoteEditor ({ note, onContentChange }: TiptapEditorProps) {
         onContentChange();
       }
       setSaveStatus("Saved");
-      console.log('Note updated automatically');
     }
   }
 

@@ -3,16 +3,9 @@
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "sonner";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [mounted, setMounted] = useState(false);
-
-  // 确保只在客户端渲染PWA相关组件
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") {
       return;
@@ -63,14 +56,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider
       attribute="class"
-      defaultTheme="light"
+      defaultTheme="system"
       enableSystem
       disableTransitionOnChange
       storageKey="tool-master-theme"
     >
       <Toaster />
       {children}
-      {mounted && 2 < 1 && <InstallPrompt />}
+      <InstallPrompt />
     </ThemeProvider>
   );
 }

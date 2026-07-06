@@ -307,13 +307,13 @@ export default function ImageAdjusterPage() {
     <div className="mx-auto p-6 py-8 px-4">
       <div className="mb-6 max-w-3xl">
         <h1 className="text-3xl font-bold mb-2">图片调整与压缩</h1>
-        <p className="text-gray-500 leading-7">
+        <p className="text-muted-foreground leading-7">
           纯前端在浏览器内完成图片处理，不上传到服务端。分辨率调整、目标大小压缩、圆角处理都可以单独使用，也可以组合使用。
         </p>
       </div>
 
       {error && (
-        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+        <div className="mb-6 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-600 dark:text-red-400">
           {error}
         </div>
       )}
@@ -329,18 +329,18 @@ export default function ImageAdjusterPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             {!uploadedImage ? (
-              <label className="flex min-h-[360px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 px-6 text-center transition hover:border-gray-400 hover:bg-gray-100">
+              <label className="flex min-h-[360px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted px-6 text-center transition hover:border-foreground/30 hover:bg-muted">
                 <input type="file" accept="image/*" className="hidden" onChange={handleUpload} />
-                <ImagePlus className="mb-4 h-10 w-10 text-gray-500" />
+                <ImagePlus className="mb-4 h-10 w-10 text-muted-foreground" />
                 <div className="text-lg font-medium">点击上传图片</div>
-                <p className="mt-2 text-sm text-gray-500">支持常见浏览器可直接打开的图片格式</p>
+                <p className="mt-2 text-sm text-muted-foreground">支持常见浏览器可直接打开的图片格式</p>
               </label>
             ) : (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <div className="text-sm font-medium text-gray-700">原图预览</div>
-                    <div className="overflow-hidden rounded-xl border bg-gray-50">
+                    <div className="text-sm font-medium text-foreground">原图预览</div>
+                    <div className="overflow-hidden rounded-xl border bg-muted">
                       <img
                         src={uploadedImage.previewUrl}
                         alt="原图预览"
@@ -351,8 +351,8 @@ export default function ImageAdjusterPage() {
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-3">
-                      <div className="text-sm font-medium text-gray-700">实时效果预览</div>
-                      {previewing && <div className="text-xs text-gray-500">预览更新中...</div>}
+                      <div className="text-sm font-medium text-foreground">实时效果预览</div>
+                      {previewing && <div className="text-xs text-muted-foreground">预览更新中...</div>}
                     </div>
                     <div
                       className="overflow-hidden rounded-xl border"
@@ -371,30 +371,30 @@ export default function ImageAdjusterPage() {
                           className="max-h-[420px] w-full object-contain"
                         />
                       ) : (
-                        <div className="flex min-h-[280px] items-center justify-center px-6 text-center text-sm text-gray-500">
+                        <div className="flex min-h-[280px] items-center justify-center px-6 text-center text-sm text-muted-foreground">
                           {resizeEnabled && !options.resize.width && !options.resize.height
                             ? "请输入宽度或高度后显示效果预览"
                             : "上传图片后会在这里实时显示当前设置的实际效果"}
                         </div>
                       )}
                     </div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-muted-foreground">
                       圆角预览为实际裁切效果，不是简单的界面样式圆角。
                     </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
-                  <div className="rounded-lg border bg-white p-3">
-                    <div className="text-gray-500 mb-1">文件名</div>
+                  <div className="rounded-lg border bg-card p-3">
+                    <div className="text-muted-foreground mb-1">文件名</div>
                     <div className="font-medium break-all">{uploadedImage.file.name}</div>
                   </div>
-                  <div className="rounded-lg border bg-white p-3">
-                    <div className="text-gray-500 mb-1">原始大小</div>
+                  <div className="rounded-lg border bg-card p-3">
+                    <div className="text-muted-foreground mb-1">原始大小</div>
                     <div className="font-medium">{formatFileSize(uploadedImage.file.size)}</div>
                   </div>
-                  <div className="rounded-lg border bg-white p-3">
-                    <div className="text-gray-500 mb-1">原始分辨率</div>
+                  <div className="rounded-lg border bg-card p-3">
+                    <div className="text-muted-foreground mb-1">原始分辨率</div>
                     <div className="font-medium">
                       {uploadedImage.width && uploadedImage.height
                         ? `${uploadedImage.width} × ${uploadedImage.height}`
@@ -420,7 +420,7 @@ export default function ImageAdjusterPage() {
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <div className="font-medium">调整分辨率</div>
-                  <p className="text-sm text-gray-500">支持只填宽或只填高，两者都填时可按比例适配。</p>
+                  <p className="text-sm text-muted-foreground">支持只填宽或只填高，两者都填时可按比例适配。</p>
                 </div>
                 <Switch checked={resizeEnabled} onCheckedChange={setResizeEnabled} />
               </div>
@@ -449,10 +449,10 @@ export default function ImageAdjusterPage() {
                       onChange={(event) => setTargetHeight(event.target.value)}
                     />
                   </div>
-                  <div className="md:col-span-2 flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
+                  <div className="md:col-span-2 flex items-center justify-between rounded-lg bg-muted px-3 py-2">
                     <div>
                       <div className="text-sm font-medium">保持比例</div>
-                      <div className="text-xs text-gray-500">开启后同时填写宽高会按比例缩放到目标框内</div>
+                      <div className="text-xs text-muted-foreground">开启后同时填写宽高会按比例缩放到目标框内</div>
                     </div>
                     <Switch checked={keepAspectRatio} onCheckedChange={setKeepAspectRatio} />
                   </div>
@@ -464,7 +464,7 @@ export default function ImageAdjusterPage() {
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <div className="font-medium">压缩到指定大小内</div>
-                  <p className="text-sm text-gray-500">未固定分辨率时，会在必要时自动进一步缩小图片以尽量命中目标大小。</p>
+                  <p className="text-sm text-muted-foreground">未固定分辨率时，会在必要时自动进一步缩小图片以尽量命中目标大小。</p>
                 </div>
                 <Switch checked={limitSizeEnabled} onCheckedChange={setLimitSizeEnabled} />
               </div>
@@ -502,7 +502,7 @@ export default function ImageAdjusterPage() {
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <div className="font-medium">输出格式</div>
-                  <p className="text-sm text-gray-500">可指定输出为 JPG、PNG 或 WebP；选自动时会根据设置和图片特征自行决定。</p>
+                  <p className="text-sm text-muted-foreground">可指定输出为 JPG、PNG 或 WebP；选自动时会根据设置和图片特征自行决定。</p>
                 </div>
               </div>
 
@@ -526,7 +526,7 @@ export default function ImageAdjusterPage() {
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <div className="font-medium">圆角处理</div>
-                  <p className="text-sm text-gray-500">圆角会直接渲染到输出图像中，方便做头像、卡片封面等素材。</p>
+                  <p className="text-sm text-muted-foreground">圆角会直接渲染到输出图像中，方便做头像、卡片封面等素材。</p>
                 </div>
                 <Switch checked={roundedCornersEnabled} onCheckedChange={setRoundedCornersEnabled} />
               </div>
@@ -556,7 +556,7 @@ export default function ImageAdjusterPage() {
               )}
             </div>
 
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+            <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
               开启“自动”格式时，工具会优先选择最接近目标大小且尽量清晰的结果；如果你希望固定输出格式，可以直接在上面指定。
             </div>
 
@@ -585,7 +585,7 @@ export default function ImageAdjusterPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                <div className="overflow-hidden rounded-xl border bg-gray-50">
+                <div className="overflow-hidden rounded-xl border bg-muted">
                   <img
                     src={result.previewUrl}
                     alt="处理后的图片预览"
@@ -595,20 +595,20 @@ export default function ImageAdjusterPage() {
 
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                    <div className="rounded-lg border bg-white p-3">
-                      <div className="text-gray-500 mb-1">输出大小</div>
+                    <div className="rounded-lg border bg-card p-3">
+                      <div className="text-muted-foreground mb-1">输出大小</div>
                       <div className="font-medium">{formatFileSize(result.blob.size)}</div>
                     </div>
-                    <div className="rounded-lg border bg-white p-3">
-                      <div className="text-gray-500 mb-1">输出分辨率</div>
+                    <div className="rounded-lg border bg-card p-3">
+                      <div className="text-muted-foreground mb-1">输出分辨率</div>
                       <div className="font-medium">{result.width} × {result.height}</div>
                     </div>
-                    <div className="rounded-lg border bg-white p-3">
-                      <div className="text-gray-500 mb-1">输出格式</div>
+                    <div className="rounded-lg border bg-card p-3">
+                      <div className="text-muted-foreground mb-1">输出格式</div>
                       <div className="font-medium uppercase">{getMimeExtension(result.mimeType)}</div>
                     </div>
-                    <div className="rounded-lg border bg-white p-3">
-                      <div className="text-gray-500 mb-1">压缩变化</div>
+                    <div className="rounded-lg border bg-card p-3">
+                      <div className="text-muted-foreground mb-1">压缩变化</div>
                       <div className="font-medium">
                         {uploadedImage.file.size >= result.blob.size
                           ? `减少 ${formatFileSize(uploadedImage.file.size - result.blob.size)}`
@@ -621,8 +621,8 @@ export default function ImageAdjusterPage() {
                     <div
                       className={`rounded-lg px-4 py-3 text-sm ${
                         result.targetMet
-                          ? "border border-green-200 bg-green-50 text-green-700"
-                          : "border border-amber-200 bg-amber-50 text-amber-700"
+                          ? "border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-400"
+                          : "border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400"
                       }`}
                     >
                       {result.targetMet
@@ -632,7 +632,7 @@ export default function ImageAdjusterPage() {
                   )}
 
                   {result.autoDownscaled && (
-                    <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
+                    <div className="rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 px-4 py-3 text-sm text-blue-700 dark:text-blue-400">
                       为了尽量命中目标大小，工具自动进一步缩小了输出分辨率。
                     </div>
                   )}

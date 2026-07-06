@@ -64,14 +64,8 @@ function OutputDisplay({ outputs }: { outputs: ConsoleOutput[] }) {
             {output.type === "result" ? (
               <>
                 <span className="text-gray-400">→ </span>
-                {output.content.startsWith("<") ? (
-                  <div
-                    dangerouslySetInnerHTML={{ __html: output.content }}
-                    className="bg-gray-800 p-2 rounded mt-1"
-                  />
-                ) : (
-                  <span className="inline-block w-full whitespace-pre-wrap">{output.content}</span>
-                )}
+                {/* 输出一律按文本渲染(React 默认转义),不再用 dangerouslySetInnerHTML 执行 HTML(FUNC-04) */}
+                <span className="inline-block w-full whitespace-pre-wrap">{output.content}</span>
               </>
             ) : (
               <span className="inline-block w-full whitespace-pre-wrap">{output.content}</span>
@@ -100,22 +94,24 @@ export default function CodeExecutor({
 
   const _onMessage = (e: MessageEvent) => {
     if (e?.data?.type === 'ready') {
-      console.log('iframe ready')
-    } else if (e?.data?.typ === 'console') {
+      // iframe 已就绪
+    } else if (e?.data?.type === 'console') {
       setIsExecuting(false);
-      console.log('iframe message:', e.data)
-      const newLogs = e.data?.args?.map((item: any) => {
-        let content = item;
-        if (typeof item === 'object') {
+      const args: unknown[] = e.data?.args ?? [];
+      const newLogs: ConsoleOutput[] = args.map((item: unknown) => {
+        let content: string;
+        if (typeof item === 'object' && item !== null) {
           try {
             content = JSON.stringify(item, null, 2);
-          } catch (error) {
+          } catch {
             content = String(item);
           }
+        } else {
+          content = String(item);
         }
         return {
-          type: e.data.prop || 'log',
-          content: content
+          type: (e.data.prop || 'log') as ConsoleOutput["type"],
+          content
         }
       })
       setOutputs(prev => [...prev, ...newLogs])
@@ -204,12 +200,6 @@ export default function CodeExecutor({
         content: error instanceof Error ? error.message : String(error)
       });
 
-      // 恢复原始控制台方法
-      console.log = console.log;
-      console.info = console.info;
-      console.warn = console.warn;
-      console.error = console.error;
-      
       setOutputs(newOutputs);
       setIsExecuting(false);
       
@@ -220,20 +210,18 @@ export default function CodeExecutor({
   }
 
   const executeByIframe = () => {
-    if (iframeRef.current) {
-      setIsExecuting(true);
-      setOutputs([]);
-      iframeRef.current.src = 'about:blank';
-      setTimeout(() => {
-        const iframeDoc = iframeRef.current?.contentDocument || iframeRef.current?.contentWindow?.document;
-        if (iframeDoc) {
-          iframeDoc.open();
-          iframeDoc.write(renderHtml(code));
-          iframeDoc.close();
-        }
-        setShowResults(true);
-      }, 100)
-    }
+    if (!iframeRef.current) return;
+    setIsExecuting(true);
+    setOutputs([]);
+    // 用 srcdoc 注入而非 contentDocument.write:后者需要 same-origin,与去掉 allow-same-origin 的沙箱冲突。
+    // 先清空再置入,确保即使代码未变也会重新加载执行(FUNC-04)。
+    iframeRef.current.srcdoc = "";
+    setTimeout(() => {
+      if (iframeRef.current) {
+        iframeRef.current.srcdoc = renderHtml(code);
+      }
+      setShowResults(true);
+    }, 50);
   }
 
 
@@ -563,7 +551,8 @@ export default function CodeExecutor({
           )} */}
         </div>
       </FullScreen>
-      <iframe ref={iframeRef} className="hidden" sandbox="allow-scripts allow-same-origin allow-forms" />
+      {/* 去掉 allow-same-origin:与 allow-scripts 同开等于无沙箱,粘贴代码可读本站存储(FUNC-04) */}
+      <iframe ref={iframeRef} className="hidden" sandbox="allow-scripts allow-forms" />
     </div>
   );
 } 

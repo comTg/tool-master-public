@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { Upload } from "lucide-react";
+import { toast } from "sonner";
 
 interface UploadAreaProps {
   onImageUpload: (file: File, imageUrl: string) => void;
@@ -26,7 +27,7 @@ export function UploadArea({ onImageUpload }: UploadAreaProps) {
       if (file.type === "image/webp") {
         processFile(file);
       } else {
-        alert("请上传webp格式的图片");
+        toast.error("请上传 WebP 格式的图片");
       }
     }
   }, [onImageUpload]);
@@ -37,7 +38,7 @@ export function UploadArea({ onImageUpload }: UploadAreaProps) {
       if (file.type === "image/webp") {
         processFile(file);
       } else {
-        alert("请上传webp格式的图片");
+        toast.error("请上传 WebP 格式的图片");
       }
     }
   }, [onImageUpload]);
@@ -50,16 +51,16 @@ export function UploadArea({ onImageUpload }: UploadAreaProps) {
   return (
     <div 
       className={`h-full flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-lg ${
-        isDragging ? "border-blue-500 bg-blue-50" : "border-gray-300"
+        isDragging ? "border-blue-500 bg-blue-50 dark:bg-blue-950/30" : "border-border"
       }`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer">
-        <Upload className="w-12 h-12 text-gray-400 mb-4" />
+        <Upload className="w-12 h-12 text-muted-foreground mb-4" />
         <p className="text-lg font-medium">将WebP图片拖放到此处</p>
-        <p className="text-sm text-gray-500 mt-2">或点击上传</p>
+        <p className="text-sm text-muted-foreground mt-2">或点击上传</p>
         <input 
           type="file" 
           accept="image/webp" 

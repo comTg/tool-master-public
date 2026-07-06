@@ -36,8 +36,6 @@ const defaultEditorContent = {
   content: []
 }
 
-const hljs = require("highlight.js");
-
 const extensions = [...defaultExtensions, slashCommand];
 
 interface TiptapEditorProps {
@@ -54,9 +52,7 @@ export function NovelEditor({ content, onContentChange }: TiptapEditorProps) {
   const [openAI, setOpenAI] = useState(false);
 
   const handleCreate = ({ editor }: { editor: EditorInstance }) => {
-    console.log('yyyyy:', initialContent)
     const firstNode = editor.state.doc.firstChild;
-    console.log('xxxxxxxx:', firstNode, firstNode?.type.name, DocumentTitle.name)
     if (!firstNode || firstNode.type.name !== DocumentTitle.name) {
       // editor.commands.setContent(`<h1></h1><p></p>`, true); // 强制设置初始内容
       // editor.commands.setNode(DocumentTitle.name); // 将第一个节点设置为标题类型
@@ -67,7 +63,6 @@ export function NovelEditor({ content, onContentChange }: TiptapEditorProps) {
   const handleUpdate = ({ editor }: { editor: EditorInstance }) => {
     // 也可以在这里检查和强制第一个节点是标题
     const firstNode = editor.state.doc.firstChild;
-    console.log('handle update:', firstNode, firstNode?.type.name, DocumentTitle.name)
     if (firstNode && firstNode.type.name !== DocumentTitle.name) {
         // 这种强制修改可能比较粗暴，需要小心处理用户体验
         // 考虑是否允许用户短暂修改再自动纠正，或者直接阻止修改
@@ -75,22 +70,10 @@ export function NovelEditor({ content, onContentChange }: TiptapEditorProps) {
     debouncedUpdates(editor);
   }
 
-  //Apply Codeblock Highlighting on the HTML from editor.getHTML()
-  const highlightCodeblocks = (content: string) => {
-    const doc = new DOMParser().parseFromString(content, "text/html");
-    doc.querySelectorAll("pre code").forEach((el) => {
-      // @ts-ignore
-      // https://highlightjs.readthedocs.io/en/latest/api.html?highlight=highlightElement#highlightelement
-      hljs.highlightElement(el);
-    });
-    return new XMLSerializer().serializeToString(doc);
-  };
-
   const debouncedUpdates = useDebouncedCallback(async (editor: EditorInstance) => {
     const json = editor.getJSON();
     const wordsCount = editor.storage.characterCount.words();
     onContentChange?.(json, wordsCount);
-    // window.localStorage.setItem("html-content", highlightCodeblocks(editor.getHTML()));
     // window.localStorage.setItem("novel-content", JSON.stringify(json));
     // window.localStorage.setItem("markdown", editor.storage.markdown.getMarkdown());
   }, 1000);

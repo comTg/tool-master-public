@@ -25,7 +25,21 @@ import {
 } from "novel";
 
 import { cx } from "class-variance-authority";
-import { common, createLowlight } from "lowlight";
+import { createLowlight } from "lowlight";
+// 按需注册代码块高亮语言,避免 lowlight `common` 打包 37 种语法(PERF-05)
+import javascript from "highlight.js/lib/languages/javascript";
+import typescript from "highlight.js/lib/languages/typescript";
+import python from "highlight.js/lib/languages/python";
+import xml from "highlight.js/lib/languages/xml";
+import css from "highlight.js/lib/languages/css";
+import json from "highlight.js/lib/languages/json";
+import bash from "highlight.js/lib/languages/bash";
+import markdown from "highlight.js/lib/languages/markdown";
+import java from "highlight.js/lib/languages/java";
+import cpp from "highlight.js/lib/languages/cpp";
+import go from "highlight.js/lib/languages/go";
+import rust from "highlight.js/lib/languages/rust";
+import sql from "highlight.js/lib/languages/sql";
 
 //TODO I am using cx here to get tailwind autocomplete working, idk if someone else can write a regex to just capture the class key in objects
 const aiHighlight = AIHighlight;
@@ -119,9 +133,22 @@ const starterKit = StarterKit.configure({
 });
 
 const codeBlockLowlight = CodeBlockLowlight.configure({
-  // configure lowlight: common /  all / use highlightJS in case there is a need to specify certain language grammars only
-  // common: covers 37 language grammars which should be good enough in most cases
-  lowlight: createLowlight(common),
+  // 仅注册实际需要的语言(xml 覆盖 html),显著减小 note-list 包体积
+  lowlight: createLowlight({
+    javascript,
+    typescript,
+    python,
+    xml,
+    css,
+    json,
+    bash,
+    markdown,
+    java,
+    cpp,
+    go,
+    rust,
+    sql,
+  }),
 });
 
 const youtube = Youtube.configure({

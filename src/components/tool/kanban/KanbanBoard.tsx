@@ -11,6 +11,7 @@ import { arrayMove } from "@dnd-kit/sortable"
 import { restrictToWindowEdges } from "@dnd-kit/modifiers"
 import { Download, MoveHorizontal, Plus, Upload, Check } from "lucide-react"
 import { Card } from "@/components/ui/card"
+import { toast } from "sonner"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -147,7 +148,7 @@ export function KanbanBoard() {
       URL.revokeObjectURL(url)
     } catch (error) {
       console.error("Failed to export data:", error)
-      alert("导出数据失败")
+      toast.error("导出数据失败")
     }
   }
   
@@ -178,7 +179,7 @@ export function KanbanBoard() {
       setIsSuccessAlertOpen(true)
     } catch (error) {
       console.error("Failed to import data:", error)
-      alert("导入数据失败，请确保文件格式正确")
+      toast.error("导入数据失败，请确保文件格式正确")
     } finally {
       setImportFile(null)
     }

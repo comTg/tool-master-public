@@ -6,6 +6,7 @@ import { ConversionButtons, ConversionFormat } from "@/components/tool/webp-conv
 import { ResultPreview } from "@/components/tool/webp-converter/ResultPreview";
 import { ImageConverter } from "@/lib/image-converter";
 import { replaceFileExtension } from "@/lib/utils";
+import { toast } from "sonner";
 
 export default function WebpConverter() {
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -16,6 +17,9 @@ export default function WebpConverter() {
   const [conversionError, setConversionError] = useState<string | null>(null);
 
   const handleImageUpload = (file: File, imageUrl: string) => {
+    // 释放上一次的预览/结果 object URL,避免多次上传内存持续增长(PERF-07)
+    if (uploadedImageUrl) URL.revokeObjectURL(uploadedImageUrl);
+    if (resultImage) URL.revokeObjectURL(resultImage);
     setUploadedFile(file);
     setUploadedImageUrl(imageUrl);
     setResultImage(null);
@@ -33,7 +37,11 @@ export default function WebpConverter() {
       
       // 执行转换
       const convertedImageUrl = await ImageConverter.convertWebpTo(uploadedFile, format);
-      setResultImage(convertedImageUrl);
+      // 释放上一次的结果 URL(若为 blob URL),再存新结果
+      setResultImage((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return convertedImageUrl;
+      });
     } catch (error) {
       console.error("转换失败:", error);
       setConversionError((error as Error).message || "转换失败，请重试");
@@ -47,10 +55,10 @@ export default function WebpConverter() {
 
     try {
       await ImageConverter.copyImageToClipboard(resultImage);
-      alert("已复制到剪贴板");
+      toast.success("已复制到剪贴板");
     } catch (error) {
       console.error("复制失败:", error);
-      alert("复制失败，请重试");
+      toast.error("复制失败，请重试");
     }
   };
 
@@ -65,11 +73,11 @@ export default function WebpConverter() {
     <div className="mx-auto p-6">
       <div className="mb-6">
         <h1 className="text-2xl font-bold mb-2">WebP 转换工具</h1>
-        <p className="text-gray-500">将 WebP 图像转换为 GIF、PNG 或 JPG 格式</p>
+        <p className="text-muted-foreground">将 WebP 图像转换为 GIF、PNG 或 JPG 格式</p>
       </div>
 
       {conversionError && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-md">
+        <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 rounded-md">
           {conversionError}
         </div>
       )}
@@ -78,11 +86,11 @@ export default function WebpConverter() {
         {/* 左侧上传区域 */}
         <div className="h-full">
           {uploadedImageUrl ? (
-            <div className="h-full flex flex-col border border-gray-200 rounded-lg overflow-hidden">
-              <div className="p-3 border-b bg-gray-50">
+            <div className="h-full flex flex-col border border-border rounded-lg overflow-hidden">
+              <div className="p-3 border-b bg-muted">
                 <p className="font-medium">原始 WebP 图像</p>
               </div>
-              <div className="flex-grow overflow-auto p-4 flex items-center justify-center bg-gray-100">
+              <div className="flex-grow overflow-auto p-4 flex items-center justify-center bg-muted">
                 <img
                   src={uploadedImageUrl}
                   alt="上传的WebP图像"
@@ -107,6 +115,8 @@ export default function WebpConverter() {
           {uploadedFile && (
             <button
               onClick={() => {
+                if (uploadedImageUrl) URL.revokeObjectURL(uploadedImageUrl);
+                if (resultImage) URL.revokeObjectURL(resultImage);
                 setUploadedFile(null);
                 setUploadedImageUrl(null);
                 setResultImage(null);

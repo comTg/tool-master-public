@@ -250,9 +250,6 @@ export default function CodeCompareEditor({
     setError(null);
     
     try {
-      console.log("初始化 MergeView, 尝试次数:", attemptRef.current);
-      console.log("容器元素:", mergeContainerRef.current);
-      
       // 安全获取语言扩展
       let langExtension;
       try {
@@ -369,15 +366,6 @@ export default function CodeCompareEditor({
         rightUpdateListener = [];
       }
       
-      console.log("创建 MergeView 参数:", {
-        a: { doc: leftCode.length, extensions: baseExtensions.length },
-        b: { doc: rightCode.length, extensions: baseExtensions.length },
-        parent: mergeContainerRef.current,
-        highlightChanges: showDiffHighlight,
-        gutter: showDiffHighlight,
-        collapseUnchanged: showInlineDiff
-      });
-      
       // 使用Context创建MergeView实例
       try {
         // 创建极简配置，降低失败几率
@@ -419,8 +407,6 @@ export default function CodeCompareEditor({
           // 回退到最小配置
           mergeView = cm.createMergeView(minimalConfig);
         }
-        
-        console.log("MergeView 创建成功:", mergeView);
         
         mergeViewRef.current = mergeView as unknown as IMergeView;
         setLoading(false);
@@ -508,7 +494,6 @@ export default function CodeCompareEditor({
             document.documentElement.classList.contains('dark') !== 
             document.documentElement.classList.contains('light')) {
           // 主题发生变化，重新初始化编辑器
-          console.log("主题变化，重新初始化编辑器");
           initializeMergeView();
         }
       });

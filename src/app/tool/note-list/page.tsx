@@ -28,7 +28,7 @@ export default function NoteListPage() {
   return (
     <div className="flex max-h-full overflow-hidden h-screen">
       <div
-        className={`border-r border-gray-200 bg-slate-50 flex flex-col transition-all duration-300 ease-in-out ${
+        className={`border-r border-border bg-muted/40 flex flex-col transition-all duration-300 ease-in-out ${
           isSidebarCollapsed ? 'w-16' : 'w-1/4'
         }`}
       >
@@ -44,7 +44,7 @@ export default function NoteListPage() {
         {selectedNote ? (
           <NoteEditor key={selectedNote.id} note={selectedNote} onContentChange={handleEditorContentChange} />
         ) : (
-          <div className="flex-grow flex items-center justify-center text-gray-500">
+          <div className="flex-grow flex items-center justify-center text-muted-foreground">
             <p className="text-xl">请从左侧选择一篇笔记进行编辑，或创建一篇新笔记。</p>
           </div>
         )}

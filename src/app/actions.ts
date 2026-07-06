@@ -20,7 +20,6 @@ export async function subscribeUser(sub: PushSubscription) {
   subscription = sub;
   // 在生产环境中，应该保存到数据库
   // 例如: await db.subscriptions.create({ data: sub })
-  console.log('用户已订阅推送通知');
   return { success: true };
 }
 
@@ -31,7 +30,6 @@ export async function unsubscribeUser() {
   subscription = null;
   // 在生产环境中，应该从数据库中删除
   // 例如: await db.subscriptions.delete({ where: { ... } })
-  console.log('用户已取消订阅推送通知');
   return { success: true };
 }
 

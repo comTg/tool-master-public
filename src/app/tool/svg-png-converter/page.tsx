@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Download, Upload } from 'lucide-react';
+import { toast } from 'sonner';
 
 const SvgPngConverterPage = () => {
   const [svgInput, setSvgInput] = useState<string>('');
@@ -86,7 +87,7 @@ const SvgPngConverterPage = () => {
 
     if (file) {
       if (file.type !== "image/svg+xml") {
-        alert("Please upload a valid SVG file.");
+        toast.error("请上传有效的 SVG 文件");
         setRawSvgText('');
         setSvgInput('');
         return;
@@ -149,7 +150,7 @@ const SvgPngConverterPage = () => {
 
   const convertSvgToPng = (resolutions: number[]) => {
     if (!svgInput || !svgInput.startsWith('data:image/svg+xml')) {
-      alert("Invalid SVG input. Please upload an SVG file or paste valid SVG code that can be previewed.");
+      toast.error("SVG 输入无效，请上传 SVG 文件或粘贴可预览的有效 SVG 代码");
       return;
     }
 

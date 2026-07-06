@@ -14,6 +14,7 @@ import {
   Youtube,
 } from "lucide-react";
 import { Command, createSuggestionItems, renderItems } from "novel";
+import { toast } from "sonner";
 import { uploadFn } from "./image-upload";
 
 export const suggestionItems = createSuggestionItems([
@@ -148,7 +149,7 @@ export const suggestionItems = createSuggestionItems([
           .run();
       } else {
         if (videoLink !== null) {
-          alert("Please enter a correct Youtube Video Link");
+          toast.error("请输入正确的 YouTube 视频链接");
         }
       }
     },
@@ -173,7 +174,7 @@ export const suggestionItems = createSuggestionItems([
           .run();
       } else {
         if (tweetLink !== null) {
-          alert("Please enter a correct Twitter Link");
+          toast.error("请输入正确的 Twitter 链接");
         }
       }
     },

@@ -1,6 +1,8 @@
-"use client";
+// Server Component:卡片视觉在服务端渲染(图标在此渲染，不跨 client 边界)。
+// hover 动效改用 Tailwind(group-hover),移除 framer-motion(PERF-02)。
+// iframe 类工具的交互(弹窗)委托给 client 岛 IframeLauncher,仅传可序列化的 props + 已渲染的 children。
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { IframeLauncher } from "./IframeLauncher";
 
 interface AppItemProps {
   title: string;
@@ -12,7 +14,6 @@ interface AppItemProps {
   isIframe?: boolean;
   width?: string | number;
   height?: string | number;
-  onIframeOpen?: (href: string, width?: string | number, height?: string | number) => void;
 }
 
 const AppItem = ({
@@ -25,42 +26,30 @@ const AppItem = ({
   isIframe,
   width,
   height,
-  onIframeOpen,
 }: AppItemProps) => {
   const content = (
-    <div className="flex items-center p-4 rounded-lg shadow-md border border-gray-100 hover:shadow-lg transition-all duration-300 hover:border-gray-200 h-full cursor-pointer">
+    <div className="group flex items-center p-4 rounded-lg shadow-md border border-border bg-card hover:shadow-lg transition-all duration-300 hover:border-foreground/20 h-full cursor-pointer">
       <div className={`flex items-center justify-center w-12 h-12 rounded-full ${bgColor} mr-4 flex-shrink-0 relative overflow-hidden`}>
-        <motion.div
-          whileHover={{
-            scale: 1.2,
-            rotate: 10
-          }}
-          transition={{ duration: 0.3 }}
-          className="flex items-center justify-center w-full h-full"
-        >
+        <div className="flex items-center justify-center w-full h-full transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">
           <Icon className={`w-6 h-6 ${iconColor}`} />
-        </motion.div>
+        </div>
       </div>
       <div>
         <h3 className="text-lg font-medium mb-1">{title}</h3>
-        <p className="text-sm text-gray-500 line-clamp-1">{description}</p>
+        <p className="text-sm text-muted-foreground line-clamp-1">{description}</p>
       </div>
     </div>
   );
 
-  if (isIframe && onIframeOpen) {
+  if (isIframe) {
     return (
-      <div onClick={() => onIframeOpen(href, width, height)}>
+      <IframeLauncher href={href} width={width} height={height} title={title}>
         {content}
-      </div>
+      </IframeLauncher>
     );
   }
 
-  return (
-    <Link href={href}>
-      {content}
-    </Link>
-  );
+  return <Link href={href}>{content}</Link>;
 };
 
 export default AppItem;

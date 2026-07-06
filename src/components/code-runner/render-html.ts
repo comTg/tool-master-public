@@ -12,14 +12,14 @@ export function renderHtml ( code: string) {
               return (...args) => {
                 try {
                   window.parent.postMessage(
-                    { typ: "console", prop, args },
+                    { type: "console", prop, args },
                     "*"
                   );
                 } catch {
                   try {
                     window.parent.postMessage(
                       {
-                        typ: "console",
+                        type: "console",
                         prop,
                         args: args.map((x) => {
                           try {
@@ -35,7 +35,7 @@ export function renderHtml ( code: string) {
                   } catch {
                     window.parent.postMessage(
                       {
-                        typ: "console",
+                        type: "console",
                         prop: "warn",
                         args: [
                           "[Playground] Unsupported console message (see browser console)",
@@ -65,7 +65,7 @@ export function renderHtml ( code: string) {
       </script>
       <script>
         try {
-          window.parent.postMessage({ typ: "ready" }, "*");
+          window.parent.postMessage({ type: "ready" }, "*");
         } catch (e) {
           console.error("[Playground] Failed to post ready message", e);
         }

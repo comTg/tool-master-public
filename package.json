@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "^1.1.0",
-    "@antv/l7": "^2.22.5",
     "@codemirror/commands": "^6.8.1",
     "@codemirror/lang-cpp": "^6.0.2",
     "@codemirror/lang-css": "^6.3.1",
@@ -89,7 +88,6 @@
     "react-full-screen": "^1.1.1",
     "react-markdown": "^9.0.1",
     "react-syntax-highlighter": "^15.6.1",
-    "recoil": "^0.7.7",
     "sharp": "^0.33.5",
     "sonner": "^2.0.3",
     "tailwind-merge": "^3.1.0",

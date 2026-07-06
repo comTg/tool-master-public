@@ -37,7 +37,6 @@ export default function CodeEditor({
   vimModeEnabled = false
 }: CodeEditorProps) {
   const [mounted, setMounted] = useState(false);
-  const [editorKey, setEditorKey] = useState(Date.now());
   // 初始状态使用props值，后续会从localStorage读取
   const [isVimMode, setIsVimMode] = useState(vimModeEnabled);
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
@@ -45,22 +44,11 @@ export default function CodeEditor({
   const vimInstanceRef = useRef<{dispose: () => void} | null>(null);
 
   useEffect(() => {
-    
+
     setMounted(true);
   }, []);
 
-  // 监听全局尺寸变化，强制重新渲染编辑器
-  useEffect(() => {
-    const handleResize = () => {
-      setEditorKey(Date.now()); // 强制重新渲染编辑器
-    };
-
-    window.addEventListener('resize', handleResize);
-    
-    return () => {
-      window.removeEventListener('resize', handleResize);
-    };
-  }, []);
+  // 编辑器已启用 automaticLayout，容器尺寸变化时会自适应，无需在 window resize 时销毁重建。
 
   // 使用useCallback包装vim模式切换函数，避免无限重新渲染
   const toggleVimMode = useCallback(() => {
@@ -166,7 +154,6 @@ export default function CodeEditor({
       </div>
       <div className="">
         <MonacoEditor
-          key={editorKey}
           height={height}
           language={language}
           value={value}

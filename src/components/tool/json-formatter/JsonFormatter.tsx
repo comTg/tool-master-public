@@ -1,10 +1,14 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { tomorrow } from "react-syntax-highlighter/dist/esm/styles/prism";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+// 用 PrismAsyncLight 按需异步加载高亮核心,仅注册 json 语法,避免顶层引入全量 refractor(PERF-06)
+import { PrismAsyncLight as SyntaxHighlighter } from "react-syntax-highlighter";
+import jsonLang from "react-syntax-highlighter/dist/esm/languages/prism/json";
+import vscDarkPlus from "react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus";
+
+SyntaxHighlighter.registerLanguage("json", jsonLang);
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { FullScreen, useFullScreenHandle } from "react-full-screen";
 import {
   Download,
@@ -95,7 +99,7 @@ export default function JsonFormatter({ inputText, setInputText }: JsonFormatter
 
   const handleSave = () => {
     localStorage.setItem("savedJson", formattedJson);
-    alert("JSON已保存!");
+    toast.success("JSON 已保存!");
   };
 
   const handleClear = () => {
@@ -261,7 +265,7 @@ export default function JsonFormatter({ inputText, setInputText }: JsonFormatter
                     viewMode === "syntax" ? (
                       <SyntaxHighlighter
                         language="json"
-                        style={viewMode === "syntax" ? vscDarkPlus : tomorrow}
+                        style={vscDarkPlus}
                         showLineNumbers={showLineNumbers}
                         wrapLines={true}
                         wrapLongLines={true}

@@ -21,50 +21,11 @@ interface WebPInfo {
   [key: string]: unknown;
 }
 
-// 验证gif.worker.js是否加载成功的辅助函数
-function checkWorkerAvailability(workerScriptPath: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', workerScriptPath, true);
-    xhr.onload = () => {
-      if (xhr.status === 200) {
-        resolve(workerScriptPath);
-      } else {
-        reject(new Error(`Worker script not found at ${workerScriptPath}`));
-      }
-    };
-    xhr.onerror = () => {
-      reject(new Error(`Failed to load worker script from ${workerScriptPath}`));
-    };
-    xhr.send();
-  });
-}
+// gif.worker.js 固定发布在 public 根目录,直接使用即可,无需串行探测多个候选路径(PERF-08)
+const GIF_WORKER_PATH = '/gif.worker.js';
 
-// 获取可用的worker路径
 async function getWorkerPath(): Promise<string> {
-  // 尝试不同的可能路径
-  const possiblePaths = [
-    '/gif.worker.js',              // 根路径
-    './gif.worker.js',             // 相对当前页面
-    '/assets/gif.worker.js',       // assets目录
-    '/static/gif.worker.js',       // static目录
-    '/js/gif.worker.js',           // js目录
-    '/scripts/gif.worker.js'       // scripts目录
-  ];
-  
-  // 尝试每个路径
-  for (const path of possiblePaths) {
-    try {
-      return await checkWorkerAvailability(path);
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
-      console.warn(`Worker not found at ${path}: ${errorMessage}`);
-    }
-  }
-  
-  // 如果所有路径都失败，返回默认路径
-  console.error('No worker script found, using default path');
-  return '/gif.worker.js';
+  return GIF_WORKER_PATH;
 }
 
 export class ImageConverter {
@@ -98,7 +59,9 @@ export class ImageConverter {
         }
         
         ctx.drawImage(img, 0, 0);
-        
+        // 图像已解码到 canvas,及时释放源图 object URL(PERF-07)
+        URL.revokeObjectURL(img.src);
+
         // 根据格式转换
         let mimeType = "";
         switch (format) {
@@ -112,20 +75,31 @@ export class ImageConverter {
             reject(new Error("不支持的格式"));
             return;
         }
-        
-        // 转换为目标格式并返回数据URL
+
+        // 转换为目标格式:优先输出 blob object URL(避免 base64 +33% 体积进入 state)
         try {
-          const dataUrl = canvas.toDataURL(mimeType, 1.0);
-          resolve(dataUrl);
+          canvas.toBlob(
+            (blob) => {
+              if (blob) {
+                resolve(URL.createObjectURL(blob));
+              } else {
+                // 极少数环境 toBlob 失败时回退到 dataURL
+                resolve(canvas.toDataURL(mimeType, 1.0));
+              }
+            },
+            mimeType,
+            1.0,
+          );
         } catch (error) {
           reject(error);
         }
       };
-      
+
       img.onerror = () => {
+        URL.revokeObjectURL(img.src);
         reject(new Error("图像加载失败"));
       };
-      
+
       // 加载WebP图像
       img.src = URL.createObjectURL(webpFile);
     });
@@ -211,7 +185,8 @@ export class ImageConverter {
             }
             
             ctx.drawImage(img, 0, 0);
-            
+            URL.revokeObjectURL(img.src); // 释放源图 object URL(PERF-07)
+
             try {
               const dataUrl = canvas.toDataURL("image/gif");
               resolve(dataUrl);
@@ -219,11 +194,12 @@ export class ImageConverter {
               reject(error);
             }
           };
-          
+
           img.onerror = () => {
+            URL.revokeObjectURL(img.src);
             reject(new Error("图像加载失败"));
           };
-          
+
           img.src = URL.createObjectURL(webpFile);
         });
       } else {
@@ -530,7 +506,8 @@ export class ImageConverter {
             // 绘制到canvas
             ctx.clearRect(0, 0, webpWidth, webpHeight);
             ctx.drawImage(img, 0, 0, webpWidth, webpHeight);
-            
+            URL.revokeObjectURL(img.src); // 帧已绘制,释放源图 object URL(PERF-07)
+
             // 添加到GIF
             gif.addFrame(canvas, {
               copy: true,
@@ -559,9 +536,10 @@ export class ImageConverter {
           };
           
           img.onerror = () => {
+            URL.revokeObjectURL(img.src);
             reject(new Error("加载WebP帧失败"));
           };
-          
+
           img.src = URL.createObjectURL(webpFile);
         });
       } catch (parserError) {
@@ -587,7 +565,8 @@ export class ImageConverter {
               }
               
               ctx.drawImage(img, 0, 0);
-              
+              URL.revokeObjectURL(img.src); // 释放源图 object URL(PERF-07)
+
               try {
                 const dataUrl = canvas.toDataURL("image/gif");
                 resolve(dataUrl);
@@ -595,11 +574,12 @@ export class ImageConverter {
                 reject(error);
               }
             };
-            
+
             img.onerror = () => {
+              URL.revokeObjectURL(img.src);
               reject(new Error("图像加载失败"));
             };
-            
+
             img.src = URL.createObjectURL(webpFile);
           });
         }

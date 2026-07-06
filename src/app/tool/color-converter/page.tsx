@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Separator } from "@/components/ui/separator"
-import { motion } from "framer-motion"
+import { toast } from "sonner"
 
 // 将颜色显示区域拆分为单独组件
 const ColorDisplay = ({ format, value, formatLabel, onCopy, isCopied }: {
@@ -19,7 +19,7 @@ const ColorDisplay = ({ format, value, formatLabel, onCopy, isCopied }: {
 }) => (
   <div className="space-y-2 flex items-center">
     <h3 className="font-medium mr-4 w-30 text-right">{formatLabel}: </h3>
-    <div className="flex flex-1 items-center justify-between p-3 bg-gray-100 rounded-md">
+    <div className="flex flex-1 items-center justify-between p-3 bg-muted rounded-md">
       <code className="text-sm font-mono">{value}</code>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -29,13 +29,7 @@ const ColorDisplay = ({ format, value, formatLabel, onCopy, isCopied }: {
             onClick={() => onCopy(value, format)}
           >
             {isCopied ? (
-              <motion.span
-                initial={{ scale: 0.8 }}
-                animate={{ scale: 1 }}
-                className="text-green-500"
-              >
-                已复制
-              </motion.span>
+              <span className="text-green-500">已复制</span>
             ) : "复制"}
           </Button>
         </TooltipTrigger>
@@ -47,28 +41,34 @@ const ColorDisplay = ({ format, value, formatLabel, onCopy, isCopied }: {
   </div>
 );
 
-// 颜色格式验证和规范化处理
-const normalizeColor = (inputColor: string): string => {
+// 颜色格式验证和规范化处理：合法返回规范化后的 #RRGGBB，非法返回 null（不再静默回退默认色）
+const normalizeColor = (inputColor: string): string | null => {
   // 移除所有空格
-  let color = inputColor.trim(); 
-  
+  let color = inputColor.trim();
+
   // 检查是否有#前缀，如果没有则添加
   if (!color.startsWith('#')) {
     color = '#' + color;
   }
-  
+
   // 处理简写形式 #RGB 转换为 #RRGGBB
   if (/^#[0-9A-Fa-f]{3}$/.test(color)) {
     color = '#' + color[1] + color[1] + color[2] + color[2] + color[3] + color[3];
   }
-  
+
   // 验证是否为有效的6位十六进制颜色
   if (/^#[0-9A-Fa-f]{6}$/.test(color)) {
     return color.toLowerCase();
   }
-  
-  // 如果格式不正确，返回默认颜色
-  return '#1e90ff';
+
+  // 格式不正确
+  return null;
+};
+
+// 透明度输入统一 clamp 到 0–100，并对 NaN（如清空输入框）回退为 0
+const clampOpacity = (raw: number): number => {
+  if (Number.isNaN(raw)) return 0;
+  return Math.min(100, Math.max(0, raw));
 };
 
 export default function ColorConverter() {
@@ -76,6 +76,7 @@ export default function ColorConverter() {
   const [inputValue, setInputValue] = useState("#1e90ff")
   const [opacity, setOpacity] = useState(100)
   const [copied, setCopied] = useState<string | null>(null)
+  const [isValidColor, setIsValidColor] = useState(true)
 
   // 使用useMemo缓存计算结果
   const colorFormats = useMemo(() => {
@@ -157,33 +158,49 @@ export default function ColorConverter() {
   const handleColorInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setInputValue(value);
-    
+
     // 当输入长度至少为4时尝试验证颜色（#RGB 或更长）
     if (value.length >= 4) {
       const normalizedColor = normalizeColor(value);
-      setColor(normalizedColor);
+      if (normalizedColor) {
+        setColor(normalizedColor);
+        setIsValidColor(true);
+      } else {
+        setIsValidColor(false);
+      }
     }
   };
 
   // 处理输入框失焦时验证颜色
   const handleColorInputBlur = () => {
     const normalizedColor = normalizeColor(inputValue);
-    setColor(normalizedColor);
-    setInputValue(normalizedColor);
+    if (normalizedColor) {
+      setColor(normalizedColor);
+      setInputValue(normalizedColor);
+      setIsValidColor(true);
+    } else {
+      // 非法输入不静默变色，保留用户输入并提示无效
+      setIsValidColor(false);
+    }
   };
 
-  // 处理颜色选择器变化
+  // 处理颜色选择器变化（原生取色器始终合法）
   const handleColorPickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newColor = e.target.value;
     setColor(newColor);
     setInputValue(newColor);
+    setIsValidColor(true);
   };
 
   // 复制颜色代码到剪贴板
-  const copyToClipboard = useCallback((text: string, format: string) => {
-    navigator.clipboard.writeText(text)
-    setCopied(format)
-    setTimeout(() => setCopied(null), 2000)
+  const copyToClipboard = useCallback(async (text: string, format: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(format)
+      setTimeout(() => setCopied(null), 2000)
+    } catch {
+      toast.error("复制失败，请检查浏览器剪贴板权限")
+    }
   }, [])
 
   // 当输入的颜色改变时重置复制状态
@@ -202,7 +219,7 @@ export default function ColorConverter() {
           
           <div className="flex gap-4 items-center">
             <div 
-              className="w-20 h-20 rounded-md border border-gray-300" 
+              className="w-20 h-20 rounded-md border border-border"
               style={{ overflow: 'hidden' }}
             >
               {/* 使用CSS实现棋盘格背景 */}
@@ -229,36 +246,40 @@ export default function ColorConverter() {
                   onChange={handleColorPickerChange}
                   className="w-12 h-10 p-1 cursor-pointer"
                 />
-                <Input 
-                  type="text" 
-                  value={inputValue} 
+                <Input
+                  type="text"
+                  value={inputValue}
                   onChange={handleColorInputChange}
                   onBlur={handleColorInputBlur}
-                  className="flex-1"
+                  aria-invalid={!isValidColor}
+                  className={`flex-1 ${!isValidColor ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                   placeholder="#RRGGBB"
                 />
               </div>
+              {!isValidColor && (
+                <p className="mt-1 text-xs text-red-500">无效颜色值，请输入如 #1e90ff 或 #abc 的十六进制颜色</p>
+              )}
               
               <div className="mt-4">
                 <Label htmlFor="opacity-slider" className="mb-2 block">
                   透明度: {opacity}%
                 </Label>
                 <div className="flex gap-2 items-center">
-                  <Input 
-                    type="range" 
+                  <Input
+                    type="range"
                     id="opacity-slider"
                     min="0"
                     max="100"
                     value={opacity}
-                    onChange={(e) => setOpacity(parseInt(e.target.value))}
+                    onChange={(e) => setOpacity(clampOpacity(parseInt(e.target.value, 10)))}
                     className="flex-1"
                   />
-                  <Input 
-                    type="number" 
+                  <Input
+                    type="number"
                     min="0"
                     max="100"
                     value={opacity}
-                    onChange={(e) => setOpacity(parseInt(e.target.value))}
+                    onChange={(e) => setOpacity(clampOpacity(parseInt(e.target.value, 10)))}
                     className="w-16 text-center"
                   />
                 </div>

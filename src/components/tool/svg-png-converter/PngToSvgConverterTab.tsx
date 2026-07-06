@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { BinaryImageConverter, ColorImageConverter, initSync } from 'vtracer';
 import { Slider } from '@/components/ui/slider';
+import { toast } from 'sonner';
 
 interface ImageVectorizerProps {
   downloadFile: (dataUrl: string, extension: string) => void;
@@ -192,7 +193,7 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
 
   const convertToSvg = () => {
     if (!isWasmInitialized) {
-      alert('WebAssembly模块尚未初始化，请稍后再试');
+      toast.error('WebAssembly 模块尚未初始化，请稍后再试');
       return;
     }
     
@@ -219,14 +220,11 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
         'path_precision': pathPrecision,
       });
       
-      console.log('color image converter->:', ColorImageConverter);
       // 根据聚类模式选择并创建转换器
-      const converter = colorMode === 'color' 
+      const converter = colorMode === 'color'
         ? ColorImageConverter.new_with_string(converterParams)  // 使用静态工厂方法
         : BinaryImageConverter.new_with_string(converterParams); // 使用静态工厂方法
 
-      console.log('converter->:', converter);
-      
       converter.init();
       
       // 执行转换过程

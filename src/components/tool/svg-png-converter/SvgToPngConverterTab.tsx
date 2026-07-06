@@ -8,6 +8,7 @@ import { Download, Upload } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 interface SvgToPngConverterTabProps {
   svgInputValue: string;
@@ -56,7 +57,7 @@ const SvgToPngConverterTab: React.FC<SvgToPngConverterTabProps> = ({
 
   const handleConvert = () => {
     if (selectedResolutions.length === 0) {
-      alert('请至少选择一种分辨率');
+      toast.error('请至少选择一种分辨率');
       return;
     }
     convertSvgToPng(selectedResolutions);

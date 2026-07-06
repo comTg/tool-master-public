@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { ArrowLeftRight, Share2, Copy, Clipboard } from "lucide-react";
+import { toast } from "sonner";
 import { detectLanguage } from "./utils";
 import { CodeMirrorProvider } from "./CodeMirrorProvider";
 import ModuleLoader from "./ModuleLoader";
@@ -39,7 +40,7 @@ export default function CodeCompareContainer({
       }
     } catch (err) {
       console.error("无法读取剪贴板", err);
-      alert("无法读取剪贴板。请确保您已授予网站访问剪贴板的权限。");
+      toast.error("无法读取剪贴板，请确保已授予剪贴板访问权限");
     }
   };
 
@@ -54,7 +55,7 @@ export default function CodeCompareContainer({
       }
     } catch (err) {
       console.error("无法读取剪贴板", err);
-      alert("无法读取剪贴板。请确保您已授予网站访问剪贴板的权限。");
+      toast.error("无法读取剪贴板，请确保已授予剪贴板访问权限");
     }
   };
 
@@ -66,25 +67,23 @@ export default function CodeCompareContainer({
 
   const handleCopyLeft = () => {
     navigator.clipboard.writeText(leftCode)
-      .then(() => console.log("已复制左侧文本"))
       .catch(err => {
         console.error("复制失败", err);
-        alert("无法复制到剪贴板。请确保您已授予网站访问剪贴板的权限。");
+        toast.error("无法复制到剪贴板，请确保已授予剪贴板访问权限");
       });
   };
 
   const handleCopyRight = () => {
     navigator.clipboard.writeText(rightCode)
-      .then(() => console.log("已复制右侧文本"))
       .catch(err => {
         console.error("复制失败", err);
-        alert("无法复制到剪贴板。请确保您已授予网站访问剪贴板的权限。");
+        toast.error("无法复制到剪贴板，请确保已授予剪贴板访问权限");
       });
   };
 
   const handleShare = () => {
     // 这里可以实现分享功能，例如生成一个带有两段代码的URL
-    alert("分享功能尚未实现");
+    toast.info("分享功能尚未实现");
   };
 
   return (

@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip"
 import { Separator } from "@/components/ui/separator"
-import { motion } from "framer-motion"
-import { Pause, Play, Copy, RefreshCw, Clock } from "lucide-react"
+import { Pause, Play, Copy, Clock } from "lucide-react"
+import { toast } from "sonner"
 
 // Result Row Component
 const ResultRow = ({ label, value, onCopy, isCopied }: {
@@ -18,9 +18,9 @@ const ResultRow = ({ label, value, onCopy, isCopied }: {
   onCopy: (value: string) => void;
   isCopied: boolean;
 }) => (
-  <div className="flex items-center justify-between p-3 bg-gray-50 rounded-md">
+  <div className="flex items-center justify-between p-3 bg-muted rounded-md">
     <div className="flex flex-col">
-        <span className="text-xs text-gray-500 mb-1">{label}</span>
+        <span className="text-xs text-muted-foreground mb-1">{label}</span>
         <code className="text-sm font-mono break-all">{value}</code>
     </div>
     <TooltipProvider>
@@ -33,13 +33,7 @@ const ResultRow = ({ label, value, onCopy, isCopied }: {
           onClick={() => onCopy(value)}
         >
           {isCopied ? (
-            <motion.div
-              initial={{ scale: 0.8 }}
-              animate={{ scale: 1 }}
-              className="text-green-500"
-            >
-              <Copy size={14} />
-            </motion.div>
+            <Copy size={14} className="text-green-500" />
           ) : <Copy size={14} />}
         </Button>
       </TooltipTrigger>
@@ -71,10 +65,14 @@ export default function TimestampConverter() {
   }, [isPaused]);
 
   // Handle Copy
-  const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedState(id);
-    setTimeout(() => setCopiedState(null), 2000);
+  const handleCopy = async (text: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedState(id);
+      setTimeout(() => setCopiedState(null), 2000);
+    } catch {
+      toast.error("复制失败，请检查浏览器剪贴板权限");
+    }
   };
 
   // Conversion Logic
@@ -271,12 +269,12 @@ export default function TimestampConverter() {
                                 onCopy={(v) => handleCopy(v, 'res-iso')}
                                 isCopied={copiedState === 'res-iso'}
                             />
-                            <div className="pt-2 text-center text-sm text-gray-500">
+                            <div className="pt-2 text-center text-sm text-muted-foreground">
                                 {conversionResults.relative}
                             </div>
                         </>
                     ) : (
-                        <div className="flex items-center justify-center h-full text-gray-400 text-sm">
+                        <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
                             {inputValue ? "无效的日期/时间戳格式" : "等待输入..."}
                         </div>
                     )}

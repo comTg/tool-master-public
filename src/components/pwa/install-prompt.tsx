@@ -44,14 +44,8 @@ export function InstallPrompt() {
     if (!deferredPrompt) return;
     
     deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    
-    if (outcome === 'accepted') {
-      console.log('用户已接受安装PWA');
-    } else {
-      console.log('用户已拒绝安装PWA');
-    }
-    
+    await deferredPrompt.userChoice;
+
     setDeferredPrompt(null);
     setShowPrompt(false);
   };
