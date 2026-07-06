@@ -1,173 +1,284 @@
 "use client";
 
-import { useState } from "react";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useState, useCallback } from "react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { ArrowLeftRight, Share2, Copy, Clipboard } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  ArrowLeftRight,
+  Clipboard,
+  Copy,
+  Trash2,
+  FileText,
+  Columns2,
+  Pencil,
+  ChevronsRight,
+  ChevronsLeft,
+} from "lucide-react";
 import { toast } from "sonner";
-import { detectLanguage } from "./utils";
-import { CodeMirrorProvider } from "./CodeMirrorProvider";
-import ModuleLoader from "./ModuleLoader";
+import { cn } from "@/lib/utils";
+import DiffViewer from "./DiffViewer";
 
 interface CodeCompareContainerProps {
   initialLeftCode?: string;
   initialRightCode?: string;
 }
 
+type ViewMode = "edit" | "compare";
+
+const EXAMPLE_LEFT = `function greet(name) {
+  const message = "Hello, " + name;
+  console.log(message);
+  return message;
+}
+
+const users = ["Alice", "Bob"];
+greet(users[0]);`;
+
+const EXAMPLE_RIGHT = `function greet(name, greeting = "Hello") {
+  const message = \`\${greeting}, \${name}!\`;
+  console.log(message);
+  return message;
+}
+
+const users = ["Alice", "Bob", "Carol"];
+users.forEach((u) => greet(u));`;
+
 export default function CodeCompareContainer({
   initialLeftCode = "",
-  initialRightCode = ""
+  initialRightCode = "",
 }: CodeCompareContainerProps) {
   const [leftCode, setLeftCode] = useState(initialLeftCode);
   const [rightCode, setRightCode] = useState(initialRightCode);
-  const [compareMode, setCompareMode] = useState<"inline" | "split">("split");
+  const [mode, setMode] = useState<ViewMode>(
+    initialLeftCode && initialRightCode ? "compare" : "edit"
+  );
+
+  const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
+  const [ignoreCase, setIgnoreCase] = useState(false);
+  const [wrap, setWrap] = useState(true);
+  const [collapseUnchanged, setCollapseUnchanged] = useState(false);
   const [showLineNumbers, setShowLineNumbers] = useState(true);
-  const [showDiffHighlight, setShowDiffHighlight] = useState(true);
-  const [showInlineDiff, setShowInlineDiff] = useState(true);
-  const [language, setLanguage] = useState(() => detectLanguage(initialLeftCode || initialRightCode));
 
-  // 处理从剪贴板粘贴
-  const handlePasteLeft = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      setLeftCode(text);
-      // 如果当前没有设置语言，尝试检测
-      if (!language) {
-        const detectedLang = detectLanguage(text);
-        if (detectedLang) setLanguage(detectedLang);
-      }
-    } catch (err) {
-      console.error("无法读取剪贴板", err);
-      toast.error("无法读取剪贴板，请确保已授予剪贴板访问权限");
-    }
-  };
+  const handleDiffChange = useCallback(
+    (side: "left" | "right", value: string) => {
+      if (side === "left") setLeftCode(value);
+      else setRightCode(value);
+    },
+    []
+  );
 
-  const handlePasteRight = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      setRightCode(text);
-      // 如果当前没有设置语言，尝试检测
-      if (!language) {
-        const detectedLang = detectLanguage(text);
-        if (detectedLang) setLanguage(detectedLang);
-      }
-    } catch (err) {
-      console.error("无法读取剪贴板", err);
-      toast.error("无法读取剪贴板，请确保已授予剪贴板访问权限");
-    }
-  };
-
-  const handleSwapCode = () => {
-    const temp = leftCode;
+  const handleSwap = () => {
     setLeftCode(rightCode);
-    setRightCode(temp);
+    setRightCode(leftCode);
   };
 
-  const handleCopyLeft = () => {
-    navigator.clipboard.writeText(leftCode)
-      .catch(err => {
-        console.error("复制失败", err);
-        toast.error("无法复制到剪贴板，请确保已授予剪贴板访问权限");
-      });
+  const handleClear = () => {
+    setLeftCode("");
+    setRightCode("");
+    setMode("edit");
   };
 
-  const handleCopyRight = () => {
-    navigator.clipboard.writeText(rightCode)
-      .catch(err => {
-        console.error("复制失败", err);
-        toast.error("无法复制到剪贴板，请确保已授予剪贴板访问权限");
-      });
+  const handleLoadExample = () => {
+    setLeftCode(EXAMPLE_LEFT);
+    setRightCode(EXAMPLE_RIGHT);
+    setMode("compare");
   };
 
-  const handleShare = () => {
-    // 这里可以实现分享功能，例如生成一个带有两段代码的URL
-    toast.info("分享功能尚未实现");
+  const handlePaste = async (side: "left" | "right") => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (side === "left") setLeftCode(text);
+      else setRightCode(text);
+    } catch {
+      toast.error("无法读取剪贴板，请确保已授予剪贴板访问权限");
+    }
+  };
+
+  const handleCopy = async (side: "left" | "right") => {
+    try {
+      await navigator.clipboard.writeText(side === "left" ? leftCode : rightCode);
+      toast.success("已复制到剪贴板");
+    } catch {
+      toast.error("无法复制到剪贴板，请确保已授予剪贴板访问权限");
+    }
+  };
+
+  // 全部采纳：使一侧内容与另一侧完全一致
+  const acceptAll = (direction: "toRight" | "toLeft") => {
+    if (direction === "toRight") setRightCode(leftCode);
+    else setLeftCode(rightCode);
   };
 
   return (
-    <div className="flex flex-col space-y-4 w-full">
-      <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between bg-muted/30 p-3 rounded-lg">
-        <div className="flex items-center space-x-4">
-          <h3 className="text-lg font-medium">代码对比工具</h3>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={handleSwapCode} 
-            className="cursor-pointer"
+    <div className="flex flex-col gap-3 w-full">
+      {/* 工具栏 */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 bg-muted/30 border border-border rounded-lg p-3">
+        {/* 模式切换 */}
+        <div className="inline-flex rounded-md border border-border overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setMode("edit")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 py-1.5 text-sm cursor-pointer transition-colors",
+              mode === "edit"
+                ? "bg-primary text-primary-foreground"
+                : "bg-background hover:bg-accent"
+            )}
           >
+            <Pencil className="h-4 w-4" />
+            编辑
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("compare")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 py-1.5 text-sm cursor-pointer transition-colors border-l border-border",
+              mode === "compare"
+                ? "bg-primary text-primary-foreground"
+                : "bg-background hover:bg-accent"
+            )}
+          >
+            <Columns2 className="h-4 w-4" />
+            对比
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleSwap} className="cursor-pointer">
             <ArrowLeftRight className="h-4 w-4 mr-1" />
-            交换文本
+            交换
           </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={handleShare} 
-            className="cursor-pointer"
-          >
-            <Share2 className="h-4 w-4 mr-1" />
-            分享
+          {mode === "compare" && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => acceptAll("toRight")}
+                className="cursor-pointer"
+                title="用左侧内容替换整个右侧"
+              >
+                <ChevronsRight className="h-4 w-4 mr-1" />
+                全部用左侧
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => acceptAll("toLeft")}
+                className="cursor-pointer"
+                title="用右侧内容替换整个左侧"
+              >
+                <ChevronsLeft className="h-4 w-4 mr-1" />
+                全部用右侧
+              </Button>
+            </>
+          )}
+          <Button variant="outline" size="sm" onClick={handleLoadExample} className="cursor-pointer">
+            <FileText className="h-4 w-4 mr-1" />
+            示例
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleClear} className="cursor-pointer">
+            <Trash2 className="h-4 w-4 mr-1" />
+            清空
           </Button>
         </div>
 
-        <div className="flex flex-wrap gap-4">
+        {/* 选项开关 */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 ml-auto">
           <div className="flex items-center space-x-2">
-            <Switch
-              id="show-line-numbers"
-              checked={showLineNumbers}
-              onCheckedChange={setShowLineNumbers}
-              className="cursor-pointer"
-            />
-            <Label htmlFor="show-line-numbers" className="cursor-pointer">显示行号</Label>
+            <Switch id="opt-line-numbers" checked={showLineNumbers} onCheckedChange={setShowLineNumbers} className="cursor-pointer" />
+            <Label htmlFor="opt-line-numbers" className="cursor-pointer text-sm">行号</Label>
           </div>
-          
           <div className="flex items-center space-x-2">
-            <Switch
-              id="show-diff-highlight"
-              checked={showDiffHighlight}
-              onCheckedChange={setShowDiffHighlight}
-              className="cursor-pointer"
-            />
-            <Label htmlFor="show-diff-highlight" className="cursor-pointer">显示差异高亮</Label>
+            <Switch id="opt-wrap" checked={wrap} onCheckedChange={setWrap} className="cursor-pointer" />
+            <Label htmlFor="opt-wrap" className="cursor-pointer text-sm">自动换行</Label>
           </div>
-          
           <div className="flex items-center space-x-2">
-            <Switch
-              id="show-inline-diff"
-              checked={showInlineDiff}
-              onCheckedChange={setShowInlineDiff}
-              className="cursor-pointer"
-            />
-            <Label htmlFor="show-inline-diff" className="cursor-pointer">折叠相同内容</Label>
+            <Switch id="opt-collapse" checked={collapseUnchanged} onCheckedChange={setCollapseUnchanged} className="cursor-pointer" />
+            <Label htmlFor="opt-collapse" className="cursor-pointer text-sm">折叠相同</Label>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Switch id="opt-ignore-ws" checked={ignoreWhitespace} onCheckedChange={setIgnoreWhitespace} className="cursor-pointer" />
+            <Label htmlFor="opt-ignore-ws" className="cursor-pointer text-sm">忽略空白</Label>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Switch id="opt-ignore-case" checked={ignoreCase} onCheckedChange={setIgnoreCase} className="cursor-pointer" />
+            <Label htmlFor="opt-ignore-case" className="cursor-pointer text-sm">忽略大小写</Label>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <p className="text-sm text-muted-foreground">
-          使用说明：左侧为原始文本，右侧为目标文本。系统会自动高亮显示两段文本之间的差异。
-          您可以直接在编辑器中修改文本，或者使用按钮从剪贴板粘贴内容。
-        </p>
-      </div>
-
-      <CodeMirrorProvider>
-        <ModuleLoader
-          leftCode={leftCode}
-          rightCode={rightCode}
-          onLeftCodeChange={setLeftCode}
-          onRightCodeChange={setRightCode}
-          onPasteLeft={handlePasteLeft}
-          onPasteRight={handlePasteRight}
-          onCopyLeft={handleCopyLeft}
-          onCopyRight={handleCopyRight}
-          language={language}
+      {mode === "edit" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <EditPane
+            label="原始文本"
+            value={leftCode}
+            onChange={setLeftCode}
+            onPaste={() => handlePaste("left")}
+            onCopy={() => handleCopy("left")}
+          />
+          <EditPane
+            label="目标文本"
+            value={rightCode}
+            onChange={setRightCode}
+            onPaste={() => handlePaste("right")}
+            onCopy={() => handleCopy("right")}
+          />
+        </div>
+      ) : (
+        <DiffViewer
+          leftText={leftCode}
+          rightText={rightCode}
+          onChange={handleDiffChange}
+          ignoreWhitespace={ignoreWhitespace}
+          ignoreCase={ignoreCase}
+          wrap={wrap}
+          collapseUnchanged={collapseUnchanged}
           showLineNumbers={showLineNumbers}
-          showDiffHighlight={showDiffHighlight}
-          showInlineDiff={showInlineDiff}
-          height="70vh"
+          height="68vh"
         />
-      </CodeMirrorProvider>
+      )}
+
+      <p className="text-xs text-muted-foreground">
+        提示：在<span className="font-medium">编辑</span>模式下输入或粘贴两侧文本，切换到
+        <span className="font-medium">对比</span>模式查看差异。中间的
+        <span className="font-medium"> ← / → </span>
+        按钮可将某处差异逐块替换到左侧或右侧，顶部箭头用于在差异间跳转。
+      </p>
     </div>
   );
-} 
+}
+
+interface EditPaneProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onPaste: () => void;
+  onCopy: () => void;
+}
+
+function EditPane({ label, value, onChange, onPaste, onCopy }: EditPaneProps) {
+  return (
+    <div className="flex flex-col border border-border rounded-lg overflow-hidden">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-muted/40 border-b border-border">
+        <span className="text-sm font-medium">{label}</span>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={onPaste} className="h-7 px-2 cursor-pointer" title="从剪贴板粘贴">
+            <Clipboard className="h-3.5 w-3.5" />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onCopy} className="h-7 px-2 cursor-pointer" title="复制内容">
+            <Copy className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+      <Textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="在此输入或粘贴文本…"
+        spellCheck={false}
+        className="rounded-none border-0 resize-none font-mono text-[13px] leading-5 h-[62vh] focus-visible:ring-0"
+      />
+    </div>
+  );
+}

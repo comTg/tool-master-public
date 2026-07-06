@@ -27,9 +27,11 @@
 | 维度 | 🔴 高 | 🟡 中 | ⚪ 低 | 合计 | 已完成(☑️) |
 |---|---|---|---|---|---|
 | 性能 PERF | 5 | 7 | 4 | 16 | 8 |
-| UI 交互 | 4 | 8 | 1 | 13 | 6 |
-| 功能 FUNC | 4 | 8 | 9 | 21 | 12 |
-| **总计** | **13** | **23** | **14** | **50** | **26** |
+| UI 交互 | 4 | 8 | 1 | 13 | 9 |
+| 功能 FUNC | 4 | 8 | 9 | 21 | 13 |
+| **总计** | **13** | **23** | **14** | **50** | **30** |
+
+> FUNC-03 经用户决定暂缓(⏭️),不计入待办推进。
 
 > 构建验证:`next build` 已通过类型检查 + 全部 25 个页面生成(2026-07-06)。唯一失败在末尾 `output: 'standalone'` 的 node_modules 软链接复制步骤(Windows 非管理员/未开开发者模式无法 `symlink`,报 `EPERM`),与源码无关。若需本机产出完整 standalone,请开启 Windows「开发者模式」或以管理员身份构建;Linux/Vercel 上无此问题。
 
@@ -203,17 +205,19 @@
 - **修复**:加 `SidebarInput` 或 Command 面板,按 title/description 过滤 `ToolApp` 并直达 `href`;可在分类下列出工具。
 - **验证**:输入关键字能过滤并跳转到对应工具。
 
-#### ⬜ UI-07 · 🟡 侧边栏 active 态永远不匹配
+#### ☑️ UI-07 · 🟡 侧边栏 active 态永远不匹配
 - **位置**:`src/app/tool/client.tsx:91-96`
 - **问题**:用带 `#hash` 的 url 比 `pathname`(无 hash),`isItemActive` 恒 false,当前分类从不高亮。
 - **修复**:由 `pathname→分类 id` 映射,或用 `IntersectionObserver` 观察各 section 决定 active,比较时去掉 hash。
 - **验证**:切换分类/滚动时对应项高亮。
+- **备注**:在 `client.tsx` 用 `IntersectionObserver`(root=滚动容器 ref)观察首页各分区 id,滚动/切换分类时 setActiveSection;侧边栏项按 `url` 的 hash id 匹配 activeSection 高亮。构建已验证。
 
-#### ⬜ UI-08 · 🟡 移动端选完分类后侧边栏不关闭
+#### ☑️ UI-08 · 🟡 移动端选完分类后侧边栏不关闭
 - **位置**:`src/app/tool/client.tsx:77-80`
 - **问题**:`handleItemClick` 只 `router.push`,未 `setOpenMobile(false)`,抽屉挡住内容。
 - **修复**:`useSidebar()` 取 `setOpenMobile`,点击/导航后关闭。
 - **验证**:移动端点分类后抽屉自动收起并滚动到位。
+- **备注**:抽取 `SidebarNav` 子组件(渲染在 `SidebarProvider` 内以便用 `useSidebar`),链接 `onClick` 在 `isMobile` 时 `setOpenMobile(false)`。构建已验证。
 
 #### ☑️ UI-09 · 🟡 复制/错误反馈机制不统一
 - **位置**:见 `FUNC-06`(alert→toast)与 `FUNC-16`(clipboard 错误处理)
@@ -222,11 +226,12 @@
 - **验证**:各复制/失败场景均为一致的 toast 反馈。
 - **备注**:随 FUNC-16(clipboard try/catch)+ FUNC-06(alert→toast)一并完成,四套反馈已统一到 sonner toast。
 
-#### ⬜ UI-10 · 🟡 glitch-art 有 isProcessing 却从不渲染
+#### ☑️ UI-10 · 🟡 glitch-art 有 isProcessing 却从不渲染
 - **位置**:`src/app/tool/glitch-art/page.tsx:30,59,86`(state 未在 JSX 使用)
 - **问题**:大图应用滤镜时无 loading,界面像卡死;`handleImageUpload:39` 也缺图片加载失败处理。
 - **修复**:处理中在预览 Card 上显示 loading/禁用态;为图片加载加 `onerror` 反馈。
 - **验证**:处理大图时可见 loading;加载坏图有错误提示。
+- **备注**:预览 Card 在 `isProcessing` 时叠加半透明 loading 遮罩(RefreshCw spin);`handleImageUpload` 补 `img.onerror`/`reader.onerror` → `toast.error`。构建已验证(可视项,建议目视)。
 
 #### ⬜ UI-11 · 🟡 固定像素宽高在小屏溢出
 - **位置**:`qr-code/page.tsx:20`(`w-[400px]`)、`webp-converter/page.tsx:77`(`h-[500px]`)、`note-list/page.tsx:31,43`(`w-1/4`+`h-screen`)
@@ -264,11 +269,12 @@
 - **验证**:超大/非白名单/超频请求被拒;正常图片上传通过。
 - **备注**:图片 mime 白名单(png/jpg/webp/gif/svg/avif);4MB 上限(content-length 粗筛 + 读入后复核,客户端 `image-upload.ts` 也同步降到 4MB);mime→ext 映射修正 `image/svg+xml→.svg` 等畸形;限流按 IP 10 次/分,**仅当配置了 KV 时启用**(未配置则跳过、不阻断上传)。非白名单→415、超大→413、超频→429、空→400。构建已验证。
 
-#### ⬜ FUNC-03 · 🔴 `/api/generate` 整体被注释,AI 功能全 405
+#### ⏭️ FUNC-03 · 🔴 `/api/generate` 整体被注释,AI 功能全 405
 - **位置**:`src/app/api/generate/route.ts:10-129`
 - **问题**:无 `POST` 导出,novel 编辑器 AI(continue/improve/zap、slash-command)全部 405;5 个 import 未使用。
 - **修复**:实现/取消注释处理器(并接入已注释的 Upstash 限流),或删除该路由及其死 import(并联动 PERF-13 移除依赖)。
 - **验证**:实现则 AI 功能可用;删除则相关入口不再报 405。
+- **备注**:⏭️ 用户决定暂缓(2026-07-06)。是否保留 AI 功能属产品决策,待用户后续定夺;连带 `@ai-sdk/openai`/`ai`/`ts-pattern` 的 PERF-13 清理也一并挂起。
 
 #### ☑️ FUNC-04 · 🔴【安全】code-runner 原始 HTML 注入 + iframe 沙箱失效
 - **位置**:`src/components/code-runner/CodeExecutor.tsx:69,566`
@@ -291,11 +297,12 @@
 - **验证**:相关操作反馈均为 toast/对话框,无原生 alert。
 - **备注**:已转换 8 个文件约 18 处 `alert()`→`toast`(code-compare、webp page/UploadArea、kanban、json-formatter、svg-png page/两个 tab、slash-command);note-list 的删除 `confirm()` 改为非阻塞 `AlertDialog`。仅剩 `src/lib/libwebp.js`(第三方 vendored)与 slash-command 的 `prompt()`(交互模式不同,另议)。构建已验证。
 
-#### ⬜ FUNC-07 · 🟡 无效功能:分享按钮 stub / JSON "保存"只写不读
+#### ☑️ FUNC-07 · 🟡 无效功能:分享按钮 stub / JSON "保存"只写不读
 - **位置**:`code-compare/CodeCompareContainer.tsx:85-88`(分享仅 `alert("尚未实现")`);`json-formatter/JsonFormatter.tsx:96-99`(写 `localStorage.savedJson` 但从不读取)
 - **问题**:两个可见但无实际作用的控件。
 - **修复**:分享→实现 URL/状态分享或先隐藏按钮;JSON 保存→加"读取已保存"动作或移除按钮。
 - **验证**:控件行为符合预期(有效或已移除)。
+- **备注**:分享按钮 stub 已随用户并行重写的 `CodeCompareContainer.tsx` 移除(新实现无分享按钮)。JSON 侧新增「读取已保存」按钮(`FolderOpen`),读 `localStorage.savedJson` 回填输入,无则 `toast.info`;顺带给复制失败补 toast。构建已验证。
 
 #### ⬜ FUNC-08 · 🟡 删除当前笔记后编辑器残留 + saveStatus 无意义
 - **位置**:`note-list-sidebar.tsx:43-48`;`note-list/page.tsx:9,45`;`note-editor.tsx:17,28`
@@ -429,3 +436,10 @@
 | 2026-07-06 | — | ✅ 构建验证 PERF-06/PERF-08:类型检查 + 25/25 页面生成通过。已完成 25/50(半程) | ☑️ |
 | 2026-07-06 | PERF-07 | WebP 转换所有源图 object URL 在 onload/onerror revoke;静态路径改 `toBlob`→blob URL;页面在上传/转换/重置时 revoke 旧 URL | ☑️ |
 | 2026-07-06 | — | ✅ 构建验证 PERF-07:类型检查 + 25/25 页面生成通过。已完成 26/50 | ☑️ |
+| 2026-07-06 | UI-07 | 侧边栏 active 高亮:`IntersectionObserver`(root=滚动容器)侦测首页分区,替代恒 false 的 hash/pathname 比较 | ☑️ |
+| 2026-07-06 | UI-08 | 抽取 `SidebarNav`(Provider 内 `useSidebar`),移动端点击分类后 `setOpenMobile(false)` 收起抽屉 | ☑️ |
+| 2026-07-06 | FUNC-03 | ⏭️ 用户决定暂缓(是否保留 AI 功能属产品决策);连带 PERF-13 的 AI 依赖清理挂起 | ⏭️ |
+| 2026-07-06 | — | ✅ 构建验证 UI-07/UI-08:类型检查 + 25/25 页面生成通过。已完成 28/50(FUNC-03 暂缓) | ☑️ |
+| 2026-07-06 | UI-10 | glitch-art 处理中显示 loading 遮罩;图片/文件加载失败 `toast.error` | ☑️ |
+| 2026-07-06 | FUNC-07 | JSON 新增「读取已保存」按钮(配套原只写的保存);分享 stub 已随用户并行重写移除 | ☑️ |
+| 2026-07-06 | — | ✅ 构建验证 UI-10/FUNC-07:类型检查 + 25/25 页面生成通过(含用户并行重写的 code-compare)。已完成 30/50 | ☑️ |

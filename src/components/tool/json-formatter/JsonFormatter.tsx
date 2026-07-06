@@ -15,6 +15,7 @@ import {
   Copy,
   Trash2,
   Save,
+  FolderOpen,
   FileCode,
   Minimize2,
   Maximize2
@@ -80,6 +81,7 @@ export default function JsonFormatter({ inputText, setInputText }: JsonFormatter
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       console.error("复制失败:", err);
+      toast.error("复制失败，请检查浏览器剪贴板权限");
     }
   };
 
@@ -100,6 +102,17 @@ export default function JsonFormatter({ inputText, setInputText }: JsonFormatter
   const handleSave = () => {
     localStorage.setItem("savedJson", formattedJson);
     toast.success("JSON 已保存!");
+  };
+
+  // FUNC-07:读取此前保存的 JSON(此前只写不读)
+  const handleLoadSaved = () => {
+    const saved = localStorage.getItem("savedJson");
+    if (saved) {
+      setInputText(saved);
+      toast.success("已读取保存的 JSON");
+    } else {
+      toast.info("没有已保存的 JSON");
+    }
   };
 
   const handleClear = () => {
@@ -205,7 +218,17 @@ export default function JsonFormatter({ inputText, setInputText }: JsonFormatter
                       <Save className="h-3.5 w-3.5 mr-1" />
                       保存
                     </Button>
-                    
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleLoadSaved}
+                      className="h-7 px-2 text-xs"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5 mr-1" />
+                      读取已保存
+                    </Button>
+
                     <Button
                       variant="ghost"
                       size="sm"

@@ -15,6 +15,7 @@ import {
   Check
 } from "lucide-react";
 import { glitchEffects, GlitchEffect } from "./glitchAttributes";
+import { toast } from "sonner";
 import Head from "next/head";
 
 interface ActiveEffect {
@@ -46,7 +47,13 @@ export default function GlitchArtTool() {
           setOriginalImage(img);
           setImageSrc(event.target?.result as string);
         };
+        img.onerror = () => {
+          toast.error("图片加载失败，请换一张有效的图片");
+        };
         img.src = event.target?.result as string;
+      };
+      reader.onerror = () => {
+        toast.error("读取文件失败，请重试");
       };
       reader.readAsDataURL(file);
     }
@@ -323,6 +330,16 @@ export default function GlitchArtTool() {
                            className="max-w-full max-h-[80vh] shadow-sm object-contain"
                        />
                        
+                       {/* 处理中 loading 遮罩(UI-10) */}
+                       {isProcessing && (
+                           <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-sm">
+                               <div className="flex items-center gap-2 text-sm text-foreground">
+                                   <RefreshCw className="h-4 w-4 animate-spin" />
+                                   处理中…
+                               </div>
+                           </div>
+                       )}
+
                        {/* Re-upload overlay */}
                        <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
                             <div className="relative">
