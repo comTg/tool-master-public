@@ -17,7 +17,7 @@ export default function Document({ children,  bodyClassName }: Props) {
       <Head>
         <link rel="icon" href="/favicon.ico?v=2" />
       </Head>
-      <body className={bodyClassName}>{children}</body>
+      <body className={bodyClassName} suppressHydrationWarning>{children}</body>
     </html>
   );
 }

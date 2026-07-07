@@ -14,6 +14,7 @@ import {
   MapPinned,
   FileText,
   Clock,
+  Globe,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -190,6 +191,14 @@ export const ToolApp = [
         href: "/tool/timestamp-converter",
         bgColor: "bg-cyan-50",
         iconColor: "text-cyan-600",
+      },
+      {
+        title: "世界时间",
+        description: "支持实时查看全球各地当前时间",
+        icon: Globe,
+        href: "/tool/world-clock",
+        bgColor: "bg-teal-50",
+        iconColor: "text-teal-600",
       },
       {
         title: "地图展示",
