@@ -15,6 +15,7 @@ import {
   FileText,
   Clock,
   Globe,
+  Languages,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -61,6 +62,14 @@ export const ToolApp = [
         href: "/tool/note-list",
         bgColor: "bg-green-50",
         iconColor: "text-green-600",
+      },
+      {
+        title: "本地翻译",
+        description: "基于 Chrome 内置 AI 本地离线翻译,数据不出本机",
+        icon: Languages,
+        href: "/tool/local-translator",
+        bgColor: "bg-blue-50",
+        iconColor: "text-blue-600",
       }
     ],
   },

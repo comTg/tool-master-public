@@ -202,9 +202,10 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                 variant="ghost"
                 size="icon"
                 aria-label="返回工具首页"
+                className="size-7"
                 onClick={goToToolHome}
               >
-                <House />
+                <House className="size-6" />
               </Button>
             )}
             <ThemeToggle className="ml-auto" />
