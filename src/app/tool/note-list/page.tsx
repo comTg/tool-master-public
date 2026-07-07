@@ -17,6 +17,11 @@ export default function NoteListPage() {
     setIsSidebarCollapsed(prev => !prev);
   }, []);
 
+  // 删除某篇笔记后:若删的正是当前打开的笔记,清空编辑器,避免对已删 id 继续自动保存(FUNC-08)
+  const handleNoteDeleted = useCallback((id: number) => {
+    setSelectedNote(prev => (prev?.id === id ? null : prev));
+  }, []);
+
   // Callback for when editor content changes, potentially to update UI or state if needed
   const handleEditorContentChange = useCallback(() => {
     // console.log('Editor content changed in page:', content);
@@ -37,6 +42,7 @@ export default function NoteListPage() {
           currentNoteId={selectedNote?.id}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapse={handleToggleSidebar}
+          onNoteDeleted={handleNoteDeleted}
         />
       </div>
 

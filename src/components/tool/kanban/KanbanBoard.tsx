@@ -77,32 +77,31 @@ export function KanbanBoard() {
     }
   }
   
-  // 处理拖拽结束
+  // 处理拖拽结束:PERF-10 —— 拖拽中 moveTask 只改内存,这里一次性持久化最终结果
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveTask(null);
     const { active, over } = event
-    
-    if (!over) return
-    
-    if (active.id !== over.id) {
-      const activeIndex = tasks.findIndex(t => t.id === active.id)
-      const overIndex = tasks.findIndex(t => t.id === over.id)
-      
+    // 用最新的 store 状态(dragOver 可能已更新内存)
+    const current = useKanbanStore.getState().tasks
+
+    if (over && active.id !== over.id) {
+      const activeIndex = current.findIndex(t => t.id === active.id)
+      const overIndex = current.findIndex(t => t.id === over.id)
+
       if (activeIndex !== -1 && overIndex !== -1) {
-        const updatedTasks = arrayMove([...tasks], activeIndex, overIndex)
-        
-        // 更新任务顺序
+        const updatedTasks = arrayMove([...current], activeIndex, overIndex)
+        // 按各自所在列重新计算 order
         updatedTasks.forEach((task) => {
-          if (task.status === tasks[activeIndex].status) {
-            const tasksInSameStatus = updatedTasks.filter(t => t.status === task.status)
-            const orderInStatus = tasksInSameStatus.findIndex(t => t.id === task.id)
-            task.order = orderInStatus
-          }
+          const tasksInSameStatus = updatedTasks.filter(t => t.status === task.status)
+          task.order = tasksInSameStatus.findIndex(t => t.id === task.id)
         })
-        
         reorderTasks(updatedTasks)
+        return
       }
     }
+
+    // 落在列上(over 是列 id)或无重排:持久化 dragOver 已更新的内存状态
+    reorderTasks(current)
   }
   
   // 处理拖拽悬停
@@ -179,7 +178,7 @@ export function KanbanBoard() {
       setIsSuccessAlertOpen(true)
     } catch (error) {
       console.error("Failed to import data:", error)
-      toast.error("导入数据失败，请确保文件格式正确")
+      toast.error(error instanceof Error ? error.message : "导入数据失败，请确保文件格式正确")
     } finally {
       setImportFile(null)
     }

@@ -803,3 +803,139 @@ hr {
   color: var(--foreground);
   background-color: var(--accent);
 }
+
+/* 右侧差异小地图 */
+.diff-minimap-wrap {
+  --mm-del: rgba(229, 83, 75, 0.65);
+  --mm-ins: rgba(46, 160, 67, 0.65);
+  --mm-view: rgba(100, 116, 139, 0.18);
+  --mm-view-border: rgba(100, 116, 139, 0.55);
+  position: relative;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 100%;
+  border-left: 1px solid var(--border);
+  background-color: var(--muted);
+  cursor: pointer;
+}
+.dark .diff-minimap-wrap {
+  --mm-del: rgba(248, 81, 73, 0.7);
+  --mm-ins: rgba(63, 185, 80, 0.7);
+  --mm-view: rgba(148, 163, 184, 0.16);
+  --mm-view-border: rgba(148, 163, 184, 0.5);
+}
+.diff-minimap-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 语法高亮（classHighlighter 的 tok-* 类，浅色主题） */
+.diff-viewer .tok-keyword,
+.diff-viewer .tok-modifier,
+.diff-viewer .tok-controlKeyword,
+.diff-viewer .tok-operatorKeyword {
+  color: #cf222e;
+}
+.diff-viewer .tok-string,
+.diff-viewer .tok-string2,
+.diff-viewer .tok-regexp {
+  color: #0a3069;
+}
+.diff-viewer .tok-number,
+.diff-viewer .tok-bool,
+.diff-viewer .tok-atom,
+.diff-viewer .tok-literal {
+  color: #0550ae;
+}
+.diff-viewer .tok-comment,
+.diff-viewer .tok-lineComment,
+.diff-viewer .tok-blockComment {
+  color: #6e7781;
+  font-style: italic;
+}
+.diff-viewer .tok-propertyName {
+  color: #0550ae;
+}
+.diff-viewer .tok-variableName.tok-definition,
+.diff-viewer .tok-function {
+  color: #6639ba;
+}
+.diff-viewer .tok-typeName,
+.diff-viewer .tok-className,
+.diff-viewer .tok-namespace {
+  color: #953800;
+}
+.diff-viewer .tok-macroName,
+.diff-viewer .tok-meta {
+  color: #116329;
+}
+.diff-viewer .tok-heading {
+  color: #0550ae;
+  font-weight: 600;
+}
+.diff-viewer .tok-strong {
+  font-weight: 600;
+}
+.diff-viewer .tok-emphasis {
+  font-style: italic;
+}
+.diff-viewer .tok-link,
+.diff-viewer .tok-url {
+  color: #0a3069;
+  text-decoration: underline;
+}
+.diff-viewer .tok-invalid {
+  color: #cf222e;
+}
+
+/* 语法高亮（深色主题） */
+.dark .diff-viewer .tok-keyword,
+.dark .diff-viewer .tok-modifier,
+.dark .diff-viewer .tok-controlKeyword,
+.dark .diff-viewer .tok-operatorKeyword {
+  color: #ff7b72;
+}
+.dark .diff-viewer .tok-string,
+.dark .diff-viewer .tok-string2,
+.dark .diff-viewer .tok-regexp {
+  color: #a5d6ff;
+}
+.dark .diff-viewer .tok-number,
+.dark .diff-viewer .tok-bool,
+.dark .diff-viewer .tok-atom,
+.dark .diff-viewer .tok-literal {
+  color: #79c0ff;
+}
+.dark .diff-viewer .tok-comment,
+.dark .diff-viewer .tok-lineComment,
+.dark .diff-viewer .tok-blockComment {
+  color: #8b949e;
+  font-style: italic;
+}
+.dark .diff-viewer .tok-propertyName {
+  color: #79c0ff;
+}
+.dark .diff-viewer .tok-variableName.tok-definition,
+.dark .diff-viewer .tok-function {
+  color: #d2a8ff;
+}
+.dark .diff-viewer .tok-typeName,
+.dark .diff-viewer .tok-className,
+.dark .diff-viewer .tok-namespace {
+  color: #ffa657;
+}
+.dark .diff-viewer .tok-macroName,
+.dark .diff-viewer .tok-meta {
+  color: #7ee787;
+}
+.dark .diff-viewer .tok-heading {
+  color: #79c0ff;
+}
+.dark .diff-viewer .tok-link,
+.dark .diff-viewer .tok-url {
+  color: #a5d6ff;
+}
+.dark .diff-viewer .tok-invalid {
+  color: #ff7b72;
+}

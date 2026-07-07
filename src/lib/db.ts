@@ -21,8 +21,8 @@ export class MySubClassedDexie extends Dexie {
 
 export const db = new MySubClassedDexie();
 
-// 添加笔记
-export async function addNote(title: string, content: string): Promise<number | undefined> {
+// 添加笔记(写操作:记录日志后 rethrow,由调用处 toast 提示失败,不再静默吞错)FUNC-09
+export async function addNote(title: string, content: string): Promise<number> {
   try {
     const newNote: Note = {
       title,
@@ -31,21 +31,21 @@ export async function addNote(title: string, content: string): Promise<number | 
       updatedAt: new Date(),
     };
     const id = await db.notes.add(newNote);
-    return id;
+    return id as number;
   } catch (error) {
     console.error('Failed to add note: ', error);
-    return undefined;
+    throw error;
   }
 }
 
-// 更新笔记
-export async function updateNote(id: number, title: string, content: string): Promise<number | undefined> {
+// 更新笔记(写操作:rethrow 交调用处处理)FUNC-09
+export async function updateNote(id: number, title: string, content: string): Promise<number> {
   try {
     await db.notes.update(id, { title, content, updatedAt: new Date() });
     return id;
   } catch (error) {
     console.error(`Failed to update note ${id}: `, error);
-    return undefined;
+    throw error;
   }
 }
 
@@ -71,11 +71,12 @@ export async function getAllNotes(): Promise<Note[]> {
   }
 }
 
-// 删除笔记
+// 删除笔记(写操作:rethrow 交调用处处理)FUNC-09
 export async function deleteNote(id: number): Promise<void> {
   try {
     await db.notes.delete(id);
   } catch (error) {
     console.error(`Failed to delete note ${id}: `, error);
+    throw error;
   }
 } 

@@ -111,62 +111,41 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     }
   },
 
+  // PERF-10:拖拽过程中仅更新内存(不写库),由 dragEnd 一次性持久化;
+  // 同时正确重排同列/跨列的 .order(原同列分支用 order 值当数组下标,存在潜在 bug)。
   moveTask: async (taskId, status, newOrder) => {
     const tasks = [...get().tasks]
-    const taskIndex = tasks.findIndex(t => t.id === taskId)
-    if (taskIndex === -1) return
-
-    const task = tasks[taskIndex]
+    const task = tasks.find(t => t.id === taskId)
+    if (!task) return
     const oldStatus = task.status
 
-    // 更新任务状态
-    tasks[taskIndex] = {
-      ...task,
-      status,
-      updatedAt: new Date().toISOString()
+    // 目标列(去掉被移动任务)按 order 排序,插入到 newOrder 位置
+    const targetList = tasks
+      .filter(t => t.status === status && t.id !== taskId)
+      .sort((a, b) => a.order - b.order)
+    const clamped = Math.max(0, Math.min(newOrder, targetList.length))
+    const movedTask: KanbanTask = { ...task, status, updatedAt: new Date().toISOString() }
+    targetList.splice(clamped, 0, movedTask)
+
+    // 目标列重排 order
+    const orderById = new Map<string, number>()
+    targetList.forEach((t, i) => orderById.set(t.id, i))
+
+    // 跨列时,旧列也重排 order
+    if (oldStatus !== status) {
+      tasks
+        .filter(t => t.status === oldStatus && t.id !== taskId)
+        .sort((a, b) => a.order - b.order)
+        .forEach((t, i) => orderById.set(t.id, i))
     }
 
-    // 重新排序同列中的任务
-    const statusTasks = tasks.filter(t => t.status === status)
-    statusTasks.sort((a, b) => a.order - b.order)
+    const next = tasks.map(t => {
+      if (t.id === taskId) return { ...movedTask, order: orderById.get(taskId) ?? 0 }
+      if (orderById.has(t.id)) return { ...t, order: orderById.get(t.id)! }
+      return t
+    })
 
-    // 将任务从当前位置移除
-    if (oldStatus === status) {
-      const movedTask = statusTasks.splice(task.order, 1)[0]
-      statusTasks.splice(newOrder, 0, movedTask)
-    } else {
-      // 添加到新状态列中
-      const tasksInOldStatus = tasks.filter(t => t.status === oldStatus && t.id !== taskId)
-      const tasksInNewStatus = [...statusTasks.filter(t => t.id !== taskId)]
-      tasksInNewStatus.splice(newOrder, 0, tasks[taskIndex])
-
-      // 更新旧列的排序
-      tasksInOldStatus.forEach((t, i) => {
-        const index = tasks.findIndex(task => task.id === t.id)
-        if (index !== -1) tasks[index] = { ...tasks[index], order: i }
-      })
-
-      // 更新新列的排序
-      tasksInNewStatus.forEach((t, i) => {
-        const index = tasks.findIndex(task => task.id === t.id)
-        if (index !== -1) tasks[index] = { ...tasks[index], order: i }
-      })
-    }
-
-    // 保存到数据库并更新状态
-    try {
-      const db = await openKanbanDB()
-      const tx = db.transaction(STORE_NAME, 'readwrite')
-      
-      for (const t of tasks) {
-        await tx.store.put(t)
-      }
-      
-      await tx.done
-      set({ tasks })
-    } catch (error) {
-      console.error('Failed to move task:', error)
-    }
+    set({ tasks: next })
   },
 
   reorderTasks: async (updatedTasks) => {
@@ -196,7 +175,47 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
 
   importData: async (jsonData) => {
     try {
-      const importedTasks = JSON.parse(jsonData) as KanbanTask[]
+      // FUNC-21:导入前校验结构与 id 唯一性,给出具体错误而非通用"导入失败"
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(jsonData)
+      } catch {
+        throw new Error('文件不是有效的 JSON')
+      }
+      if (!Array.isArray(parsed)) {
+        throw new Error('导入数据格式错误:应为任务数组')
+      }
+      const validStatuses: TaskStatus[] = ['todo', 'doing', 'done']
+      const seenIds = new Set<string>()
+      const importedTasks: KanbanTask[] = parsed.map((item, i) => {
+        if (!item || typeof item !== 'object') {
+          throw new Error(`第 ${i + 1} 条数据无效`)
+        }
+        const t = item as Record<string, unknown>
+        if (typeof t.id !== 'string' || !t.id) {
+          throw new Error(`第 ${i + 1} 条缺少有效的 id`)
+        }
+        if (seenIds.has(t.id)) {
+          throw new Error(`存在重复的任务 id:${t.id}`)
+        }
+        seenIds.add(t.id)
+        if (typeof t.title !== 'string') {
+          throw new Error(`第 ${i + 1} 条缺少 title`)
+        }
+        if (typeof t.status !== 'string' || !validStatuses.includes(t.status as TaskStatus)) {
+          throw new Error(`第 ${i + 1} 条 status 非法(应为 todo/doing/done)`)
+        }
+        return {
+          id: t.id,
+          title: t.title,
+          description: typeof t.description === 'string' ? t.description : '',
+          status: t.status as TaskStatus,
+          createdAt: typeof t.createdAt === 'string' ? t.createdAt : new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          order: typeof t.order === 'number' ? t.order : 0,
+        }
+      })
+
       const currentTasks = [...get().tasks]
       
       // 合并现有任务和新导入的任务

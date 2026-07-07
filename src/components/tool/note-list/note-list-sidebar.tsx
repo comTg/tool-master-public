@@ -24,6 +24,7 @@ interface NoteListSidebarProps {
   currentNoteId?: number;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
+  onNoteDeleted?: (id: number) => void;
 }
 
 export function NoteListSidebar({
@@ -31,6 +32,7 @@ export function NoteListSidebar({
   currentNoteId,
   isCollapsed,
   onToggleCollapse,
+  onNoteDeleted,
 }: NoteListSidebarProps) {
   const notes = useLiveQuery(getAllNotes, [], [] as Note[]);
   const [newNoteTitle, setNewNoteTitle] = useState('');
@@ -41,14 +43,17 @@ export function NoteListSidebar({
       toast.error('笔记标题不能为空');
       return;
     }
-    const newId = await addNote(newNoteTitle, JSON.stringify({ type: 'doc', content: [] }));
-    if (newId) {
+    try {
+      const newId = await addNote(newNoteTitle, JSON.stringify({ type: 'doc', content: [] }));
       const allNotes = await getAllNotes();
       const addedNote = allNotes.find((note) => note.id === newId);
       if (addedNote) {
         onSelectNote(addedNote);
       }
       setNewNoteTitle('');
+    } catch (error) {
+      console.error('Failed to add note:', error);
+      toast.error('新建笔记失败，请重试');
     }
   }, [newNoteTitle, onSelectNote]);
 
@@ -59,15 +64,18 @@ export function NoteListSidebar({
 
   const confirmDeleteNote = useCallback(async () => {
     if (pendingDeleteId == null) return;
+    const idToDelete = pendingDeleteId;
     try {
-      await deleteNote(pendingDeleteId);
+      await deleteNote(idToDelete);
+      // 通知父组件:若删除的是当前打开的笔记,需清空编辑器(FUNC-08)
+      onNoteDeleted?.(idToDelete);
     } catch (error) {
       console.error('Failed to delete note:', error);
       toast.error('删除笔记失败');
     } finally {
       setPendingDeleteId(null);
     }
-  }, [pendingDeleteId]);
+  }, [pendingDeleteId, onNoteDeleted]);
 
   const handleExportNotes = useCallback(async () => {
     if (!notes || notes.length === 0) {

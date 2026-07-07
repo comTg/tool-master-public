@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import DiffViewer from "./DiffViewer";
+import { LANGUAGE_OPTIONS, detectLanguage } from "./syntax";
 
 interface CodeCompareContainerProps {
   initialLeftCode?: string;
@@ -60,6 +61,14 @@ export default function CodeCompareContainer({
   const [wrap, setWrap] = useState(true);
   const [collapseUnchanged, setCollapseUnchanged] = useState(false);
   const [showLineNumbers, setShowLineNumbers] = useState(true);
+  const [showMinimap, setShowMinimap] = useState(true);
+  const [language, setLanguage] = useState("auto");
+
+  // "自动检测" 时按内容推断语言
+  const effectiveLanguage = useMemo(
+    () => (language === "auto" ? detectLanguage(leftCode || rightCode) : language),
+    [language, leftCode, rightCode]
+  );
 
   const handleDiffChange = useCallback(
     (side: "left" | "right", value: string) => {
@@ -182,6 +191,22 @@ export default function CodeCompareContainer({
             <Trash2 className="h-4 w-4 mr-1" />
             清空
           </Button>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm text-muted-foreground">语言</span>
+            <select
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className="h-8 rounded-md border border-border bg-background px-2 text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              title="语法高亮语言"
+            >
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* 选项开关 */}
@@ -197,6 +222,10 @@ export default function CodeCompareContainer({
           <div className="flex items-center space-x-2">
             <Switch id="opt-collapse" checked={collapseUnchanged} onCheckedChange={setCollapseUnchanged} className="cursor-pointer" />
             <Label htmlFor="opt-collapse" className="cursor-pointer text-sm">折叠相同</Label>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Switch id="opt-minimap" checked={showMinimap} onCheckedChange={setShowMinimap} className="cursor-pointer" />
+            <Label htmlFor="opt-minimap" className="cursor-pointer text-sm">小地图</Label>
           </div>
           <div className="flex items-center space-x-2">
             <Switch id="opt-ignore-ws" checked={ignoreWhitespace} onCheckedChange={setIgnoreWhitespace} className="cursor-pointer" />
@@ -231,11 +260,13 @@ export default function CodeCompareContainer({
           leftText={leftCode}
           rightText={rightCode}
           onChange={handleDiffChange}
+          language={effectiveLanguage}
           ignoreWhitespace={ignoreWhitespace}
           ignoreCase={ignoreCase}
           wrap={wrap}
           collapseUnchanged={collapseUnchanged}
           showLineNumbers={showLineNumbers}
+          showMinimap={showMinimap}
           height="68vh"
         />
       )}

@@ -28,8 +28,8 @@
 |---|---|---|---|---|---|
 | 性能 PERF | 5 | 7 | 4 | 16 | 8 |
 | UI 交互 | 4 | 8 | 1 | 13 | 9 |
-| 功能 FUNC | 4 | 8 | 9 | 21 | 13 |
-| **总计** | **13** | **23** | **14** | **50** | **30** |
+| 功能 FUNC | 4 | 8 | 9 | 21 | 15 |
+| **总计** | **13** | **23** | **14** | **50** | **32** |
 
 > FUNC-03 经用户决定暂缓(⏭️),不计入待办推进。
 
@@ -304,17 +304,19 @@
 - **验证**:控件行为符合预期(有效或已移除)。
 - **备注**:分享按钮 stub 已随用户并行重写的 `CodeCompareContainer.tsx` 移除(新实现无分享按钮)。JSON 侧新增「读取已保存」按钮(`FolderOpen`),读 `localStorage.savedJson` 回填输入,无则 `toast.info`;顺带给复制失败补 toast。构建已验证。
 
-#### ⬜ FUNC-08 · 🟡 删除当前笔记后编辑器残留 + saveStatus 无意义
+#### ☑️ FUNC-08 · 🟡 删除当前笔记后编辑器残留 + saveStatus 无意义
 - **位置**:`note-list-sidebar.tsx:43-48`;`note-list/page.tsx:9,45`;`note-editor.tsx:17,28`
 - **问题**:删除正打开的笔记后父组件 `selectedNote` 未清,编辑器继续对已删 id 自动保存;`saveStatus` 只有 "Saved" 一态。
 - **修复**:传 `onDeleted` 回调,删除当前笔记时清空 `selectedNote`;`saveStatus` 走 `Saving→Saved/Error`。(对应 `TODO.md` 未完成的"样式和用户体验优化")
 - **验证**:删除当前笔记后编辑器清空;保存过程有状态反馈。
+- **备注**:sidebar 新增 `onNoteDeleted` 回调,page 收到后 `setSelectedNote(prev => prev?.id===id ? null : prev)`;note-editor 的 `saveStatus` 扩展为 保存中…/已保存/保存失败(失败态红色),自动保存包 try/catch。构建已验证。
 
-#### ⬜ FUNC-09 · 🟡 Dexie 层吞掉所有错误,无用户反馈
+#### ☑️ FUNC-09 · 🟡 Dexie 层吞掉所有错误,无用户反馈
 - **位置**:`src/lib/db.ts:25-80`
 - **问题**:每个操作 catch 后只 `console.error`,`addNote` 失败时"新建"按钮静默无效,更新/删除失败不可见。
 - **修复**:改为 rethrow 或返回可判别结果,调用处 `toast` 提示失败。
 - **验证**:模拟 IDB 失败时有可见错误提示。
+- **备注**:`addNote`/`updateNote`/`deleteNote` 记录日志后 rethrow;调用处均已 try/catch —— 新建/删除失败 `toast.error`,自动保存失败显示「保存失败」红色状态。读操作(getById/getAll)保留兜底以免破坏 `useLiveQuery`。构建已验证。
 
 #### ⬜ FUNC-10 · 🟡 QR "扫描"无摄像头 + object URL 泄漏
 - **位置**:`src/components/qr-scanner.tsx:19,25-26,66,78`
@@ -443,3 +445,6 @@
 | 2026-07-06 | UI-10 | glitch-art 处理中显示 loading 遮罩;图片/文件加载失败 `toast.error` | ☑️ |
 | 2026-07-06 | FUNC-07 | JSON 新增「读取已保存」按钮(配套原只写的保存);分享 stub 已随用户并行重写移除 | ☑️ |
 | 2026-07-06 | — | ✅ 构建验证 UI-10/FUNC-07:类型检查 + 25/25 页面生成通过(含用户并行重写的 code-compare)。已完成 30/50 | ☑️ |
+| 2026-07-06 | FUNC-09 | Dexie 写操作改 rethrow;调用处 try/catch + toast/状态反馈,不再静默吞错 | ☑️ |
+| 2026-07-06 | FUNC-08 | 删除当前笔记经 `onNoteDeleted` 清空编辑器;`saveStatus` → 保存中/已保存/保存失败 | ☑️ |
+| 2026-07-06 | — | ✅ 构建验证 FUNC-08/FUNC-09:类型检查 + 25/25 页面生成通过。已完成 32/50 | ☑️ |
