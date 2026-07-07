@@ -11,7 +11,7 @@ export default function HomeHeader() {
     <>
       <ScrollHeader>
         <div className="mx-auto max-w-[1200px] px-4">
-          <div className="flex item-center justify-between h-16">
+          <div className="flex items-center justify-between h-16">
             <div 
               className="flex items-center gap-2 cursor-pointer"
               onClick={() => (window.location.href = "/")}

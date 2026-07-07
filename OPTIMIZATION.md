@@ -27,9 +27,9 @@
 | 维度 | 🔴 高 | 🟡 中 | ⚪ 低 | 合计 | 已完成(☑️) |
 |---|---|---|---|---|---|
 | 性能 PERF | 5 | 7 | 4 | 16 | 8 |
-| UI 交互 | 4 | 8 | 1 | 13 | 9 |
+| UI 交互 | 4 | 8 | 1 | 13 | 10 |
 | 功能 FUNC | 4 | 8 | 9 | 21 | 15 |
-| **总计** | **13** | **23** | **14** | **50** | **32** |
+| **总计** | **13** | **23** | **14** | **50** | **33** |
 
 > FUNC-03 经用户决定暂缓(⏭️),不计入待办推进。
 
@@ -239,11 +239,12 @@
 - **修复**:固定尺寸加 `md:`/`lg:` 门控,移动端改 `w-full max-w-*`、`min-h`/自动高度并堆叠(可用 `use-mobile`)。
 - **验证**:360px 宽视口下无横向溢出、布局合理。
 
-#### ⬜ UI-12 · 🟡 首页几乎空白 + `releative` 拼写错误
+#### ☑️ UI-12 · 🟡 首页几乎空白 + `releative` 拼写错误
 - **位置**:`src/app/page.tsx:5`;`src/components/home/HomeHeader.tsx`
 - **问题**:只渲染 fixed 的 header(脱离文档流),wrapper 塌陷为 ~0 高;`releative` 拼错致 `position:relative` 未生效。
 - **修复**:补真实落地内容(hero + 复用 `AppItem` 的工具预览网格),wrapper 加 `min-h-screen`,修正 `releative→relative`。
 - **验证**:首页有完整内容且不塌陷。
+- **备注**:已重写 `page.tsx` 为完整落地页:`HomeHero`(主视觉 + slogan + CTA,复用 `ScrollBackground` 装饰)、`HomeTools`(搜索框 + 复用 `AppItem`/`ToolApp` 的分类工具网格,client 岛内直接 import 避免 icon 跨边界)、`HomeFeatures`(4 张价值点卡)、`HomeFooter`。修正 `releative→relative` 与 `HomeHeader` 的 `item-center→items-center`,外层加 `min-h-screen`。`HomeTools` 顺带补上首页级工具搜索(UI-06 侧边栏搜索仍独立待办)。已验证:`tsc --noEmit` 通过;`next dev` 首页返回 200,HTML 含 Hero/slogan/CTA/工具卡(JSON/代码运行/二维码/颜色/看板)/特性卡,无运行时报错。
 
 #### ⬜ UI-13 · ⚪ 其余低优先级 UI 杂项
 - **内容**:① icon-only 按钮补 `aria-label`(全站仅 3 个,如 `timestamp-converter/page.tsx:29-44`);② 统一页面容器 max-width(现 `mx-auto p-6` 无 max-w 等不一致);③ `AppItem` 手写卡片改用共享 `ui/card`;④ `data/tools.ts` 描述均以"支持…"开头,措辞单调;⑤ `globals.css` token 定义两遍(HSL+oklch),`--success` 引用未定义(`:556,608-611`);⑥ `Document.tsx:17` 在 App Router 用了 Pages 的 `next/head`(应移到 `layout.tsx` 的 `metadata.icons`);⑦ 图片压缩 iframe 项(`data/tools.ts:96-103`)缺 `bgColor`。
@@ -448,3 +449,4 @@
 | 2026-07-06 | FUNC-09 | Dexie 写操作改 rethrow;调用处 try/catch + toast/状态反馈,不再静默吞错 | ☑️ |
 | 2026-07-06 | FUNC-08 | 删除当前笔记经 `onNoteDeleted` 清空编辑器;`saveStatus` → 保存中/已保存/保存失败 | ☑️ |
 | 2026-07-06 | — | ✅ 构建验证 FUNC-08/FUNC-09:类型检查 + 25/25 页面生成通过。已完成 32/50 | ☑️ |
+| 2026-07-07 | UI-12 | 首页重写为落地页:`HomeHero`+`HomeTools`(搜索+分类工具网格,复用 AppItem/ToolApp)+`HomeFeatures`+`HomeFooter`;修 `releative→relative`、`item-center→items-center`,外层 `min-h-screen`,挂载 `ScrollBackground`。已验证 `tsc --noEmit` 通过 + `next dev` 首页 200 且内容完整无报错。已完成 33/50 | ☑️ |
