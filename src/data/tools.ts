@@ -17,6 +17,7 @@ import {
   Globe,
   Languages,
   Grid3x3,
+  Calculator,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -178,6 +179,14 @@ export const ToolApp = [
     title: "其他工具",
     id: "other",
     list: [
+      {
+        title: "科学计算器",
+        description: "支持三角函数、对数、幂运算、阶乘、组合数等科学计算",
+        icon: Calculator,
+        href: "/tool/calculator",
+        bgColor: "bg-violet-50",
+        iconColor: "text-violet-600",
+      },
       {
         title: "键盘测试",
         description: "支持键盘测试",
