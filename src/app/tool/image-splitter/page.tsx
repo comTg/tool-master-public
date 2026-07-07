@@ -1,7 +1,8 @@
 "use client";
 
-import { ChangeEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
+import { arrayMove } from "@dnd-kit/sortable";
 import { Film, ImagePlus, SlidersHorizontal } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,12 +42,20 @@ export default function ImageSplitterPage() {
   const [slices, setSlices] = useState<DetectedSliceState[]>([]);
   const [gifOptions, setGifOptions] = useState<GifAssembleOptions>({
     delay: 150,
-    fit: "contain",
+    fit: "cropToMin",
     backgroundColor: "#ffffff",
   });
   const [gifBlob, setGifBlob] = useState<Blob | null>(null);
   const [gifPreview, setGifPreview] = useState<GifPreview | null>(null);
   const [gifGenerating, setGifGenerating] = useState(false);
+  const [detectionRunId, setDetectionRunId] = useState(0);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (detectionRunId > 0) {
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [detectionRunId]);
 
   const outputMimeType = useMemo(
     () => resolveOutputMimeType(uploadedImage?.file.type || "image/png"),
@@ -155,6 +164,7 @@ export default function ImageSplitterPage() {
           region,
         })),
       );
+      setDetectionRunId((id) => id + 1);
     } catch (detectError) {
       setError((detectError as Error).message || "检测失败，请重试");
     } finally {
@@ -173,6 +183,11 @@ export default function ImageSplitterPage() {
 
       return previous.filter((_, sliceIndex) => sliceIndex !== index);
     });
+  };
+
+  const handleReorderSlice = (fromIndex: number, toIndex: number) => {
+    resetGifPreview();
+    setSlices((previous) => arrayMove(previous, fromIndex, toIndex));
   };
 
   const handleDownloadZip = async () => {
@@ -336,16 +351,17 @@ export default function ImageSplitterPage() {
       </div>
 
       {slices.length > 0 && (
-        <div className="mt-6">
+        <div ref={resultsRef} className="mt-6 scroll-mt-6">
           <Card>
             <CardHeader>
               <CardTitle>检测结果</CardTitle>
-              <CardDescription>可以移除误检的项，确认无误后打包下载。</CardDescription>
+              <CardDescription>可以拖拽调整顺序、移除误检的项，确认无误后打包下载。</CardDescription>
             </CardHeader>
             <CardContent>
               <ResultGrid
                 slices={slices}
                 onRemove={handleRemoveSlice}
+                onReorder={handleReorderSlice}
                 onDownloadZip={handleDownloadZip}
                 packaging={packaging}
               />

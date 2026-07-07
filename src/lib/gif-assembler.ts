@@ -2,7 +2,7 @@ import GIF from "gif.js";
 
 export interface GifAssembleOptions {
   delay: number;
-  fit: "contain" | "stretch";
+  fit: "contain" | "stretch" | "cropToMin";
   backgroundColor: string;
 }
 
@@ -56,6 +56,24 @@ function drawFrame(
     return canvas;
   }
 
+  if (fit === "cropToMin") {
+    const sourceX = (image.naturalWidth - canvasWidth) / 2;
+    const sourceY = (image.naturalHeight - canvasHeight) / 2;
+
+    context.drawImage(
+      image,
+      sourceX,
+      sourceY,
+      canvasWidth,
+      canvasHeight,
+      0,
+      0,
+      canvasWidth,
+      canvasHeight,
+    );
+    return canvas;
+  }
+
   const scale = Math.min(canvasWidth / image.naturalWidth, canvasHeight / image.naturalHeight);
   const drawWidth = image.naturalWidth * scale;
   const drawHeight = image.naturalHeight * scale;
@@ -75,8 +93,9 @@ export async function assembleGif(
   }
 
   const images = await Promise.all(frameBlobs.map(loadImageFromBlob));
-  const canvasWidth = Math.max(...images.map((image) => image.naturalWidth));
-  const canvasHeight = Math.max(...images.map((image) => image.naturalHeight));
+  const pickSize = options.fit === "cropToMin" ? Math.min : Math.max;
+  const canvasWidth = pickSize(...images.map((image) => image.naturalWidth));
+  const canvasHeight = pickSize(...images.map((image) => image.naturalHeight));
 
   const gif = new GIF({
     workers: 2,
