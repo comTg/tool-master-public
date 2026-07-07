@@ -71,6 +71,7 @@
     "highlight.js": "^11.9.0",
     "idb": "^8.0.2",
     "jsqr": "^1.4.0",
+    "jszip": "^3.10.1",
     "lowlight": "^3.1.0",
     "lucide-react": "^0.486.0",
     "monaco-editor": "^0.52.2",

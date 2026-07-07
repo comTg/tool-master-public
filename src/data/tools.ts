@@ -16,6 +16,7 @@ import {
   Clock,
   Globe,
   Languages,
+  Grid3x3,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -126,6 +127,14 @@ export const ToolApp = [
         href: "/tool/glitch-art",
         bgColor: "bg-purple-50",
         iconColor: "text-purple-600",
+      },
+      {
+        title: "图片智能分割",
+        description: "自动检测多宫格图中的子图边界，一键分割并打包下载",
+        icon: Grid3x3,
+        href: "/tool/image-splitter",
+        bgColor: "bg-cyan-50",
+        iconColor: "text-cyan-600",
       },
     ],
   },
