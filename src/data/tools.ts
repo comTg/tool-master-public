@@ -18,6 +18,7 @@ import {
   Languages,
   Grid3x3,
   Calculator,
+  Hash,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -72,6 +73,14 @@ export const ToolApp = [
         href: "/tool/local-translator",
         bgColor: "bg-blue-50",
         iconColor: "text-blue-600",
+      },
+      {
+        title: "哈希生成",
+        description: "支持生成 MD5、SHA-1、SHA-256、SHA-512 哈希值，支持文本与文件",
+        icon: Hash,
+        href: "/tool/hash-generator",
+        bgColor: "bg-orange-50",
+        iconColor: "text-orange-600",
       }
     ],
   },
