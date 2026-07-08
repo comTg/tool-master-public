@@ -22,7 +22,8 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from "@/components/ui/tooltip_white";
-import { LetterText, FileImage, House, Palette, Briefcase, Drill } from "lucide-react";
+import { House } from "lucide-react";
+import ToolApp from "@/data/tools";
 import Link from "next/link";
 import Logo from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
@@ -85,33 +86,12 @@ function SidebarNav({
 
 
 const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
-  const sidebarItems: MenuItem[] = [
-    {
-      title: "文本处理",
-      url: "/tool/#text",
-      icon: LetterText
-    },
-    {
-      title: "图片处理",
-      url: "/tool/#image",
-      icon: FileImage 
-    },
-    {
-      title: "颜色处理",
-      url: "/tool/#color",
-      icon: Palette
-    },
-    {
-      title: "项目工具",
-      url: "/tool/#project",
-      icon: Briefcase
-    },
-    {
-      title: "其他工具",
-      url: "/tool/#other",
-      icon: Drill
-    }
-  ]
+  // 侧边栏分类直接从 ToolApp 派生，分类的增删改只需维护 src/data/tools.ts 一处。
+  const sidebarItems: MenuItem[] = ToolApp.map((cat) => ({
+    title: cat.title,
+    url: `/tool/#${cat.id}`,
+    icon: cat.icon,
+  }));
 
   const router = useRouter();
   const pathname = usePathname();

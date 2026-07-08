@@ -4,6 +4,7 @@ import {
   FileJson,
   QrCode,
   Code,
+  Code2,
   FileCode2,
   Palette,
   Brush,
@@ -13,6 +14,9 @@ import {
   User,
   MapPinned,
   FileText,
+  FileImage,
+  LayoutDashboard,
+  Wrench,
   Clock,
   Globe,
   Languages,
@@ -22,10 +26,13 @@ import {
   FileType2,
 } from "lucide-react";
 
+// 工具分类：每个分类带 icon 供侧边栏派生（见 src/app/tool/client.tsx），
+// id 同时作为首页锚点（#dev/#text/...）。调整分类时只改这里，侧边栏自动同步。
 export const ToolApp = [
   {
-    title: "文本处理",
-    id: "text",
+    title: "开发工具",
+    id: "dev",
+    icon: Code2,
     list: [
       {
         title: "代码运行",
@@ -36,14 +43,6 @@ export const ToolApp = [
         iconColor: "text-indigo-600",
       },
       {
-        title: "文本编解码",
-        description: "支持文本Base64, URL编解码等",
-        icon: ALargeSmall,
-        href: "/tool/text-converter",
-        bgColor: "bg-purple-50",
-        iconColor: "text-purple-600",
-      },
-      {
         title: "JSON格式化",
         description: "支持JSON格式化，JSON压缩，JSON美化等",
         icon: FileJson,
@@ -52,28 +51,12 @@ export const ToolApp = [
         iconColor: "text-amber-600",
       },
       {
-        title: "文本比较",
-        description: "支持文本比较，文本差异等",
-        icon: FileCode2,
-        href: "/tool/text-compare",
-        bgColor: "bg-emerald-50",
-        iconColor: "text-emerald-600",
-      },
-      {
-        title: "笔记列表",
-        description: "支持记录笔记，展示笔记列表",
-        icon: FileText,
-        href: "/tool/note-list",
-        bgColor: "bg-green-50",
-        iconColor: "text-green-600",
-      },
-      {
-        title: "本地翻译",
-        description: "基于 Chrome 内置 AI 本地离线翻译,数据不出本机",
-        icon: Languages,
-        href: "/tool/local-translator",
-        bgColor: "bg-blue-50",
-        iconColor: "text-blue-600",
+        title: "文本编解码",
+        description: "支持文本Base64, URL编解码等",
+        icon: ALargeSmall,
+        href: "/tool/text-converter",
+        bgColor: "bg-purple-50",
+        iconColor: "text-purple-600",
       },
       {
         title: "哈希生成",
@@ -84,18 +67,58 @@ export const ToolApp = [
         iconColor: "text-orange-600",
       },
       {
+        title: "时间戳转换",
+        description: "支持时间戳与日期相互转换",
+        icon: Clock,
+        href: "/tool/timestamp-converter",
+        bgColor: "bg-cyan-50",
+        iconColor: "text-cyan-600",
+      },
+    ],
+  },
+  {
+    title: "文本与文档",
+    id: "text",
+    icon: FileText,
+    list: [
+      {
         title: "Markdown 转换",
         description: "Markdown 实时预览，一键转 HTML 与导出 PDF",
         icon: FileType2,
         href: "/tool/markdown-converter",
         bgColor: "bg-slate-50",
         iconColor: "text-slate-600",
-      }
+      },
+      {
+        title: "文本比较",
+        description: "支持文本比较，文本差异等",
+        icon: FileCode2,
+        href: "/tool/text-compare",
+        bgColor: "bg-emerald-50",
+        iconColor: "text-emerald-600",
+      },
+      {
+        title: "本地翻译",
+        description: "基于 Chrome 内置 AI 本地离线翻译,数据不出本机",
+        icon: Languages,
+        href: "/tool/local-translator",
+        bgColor: "bg-blue-50",
+        iconColor: "text-blue-600",
+      },
+      {
+        title: "笔记列表",
+        description: "支持记录笔记，展示笔记列表",
+        icon: FileText,
+        href: "/tool/note-list",
+        bgColor: "bg-green-50",
+        iconColor: "text-green-600",
+      },
     ],
   },
   {
     title: "图片处理",
     id: "image",
+    icon: FileImage,
     list: [
       {
         title: "Webp转换",
@@ -140,14 +163,6 @@ export const ToolApp = [
         iconColor: "text-emerald-600",
       },
       {
-        title: "Glitch Art",
-        description: "生成故障艺术风格图片",
-        icon: Images,
-        href: "/tool/glitch-art",
-        bgColor: "bg-purple-50",
-        iconColor: "text-purple-600",
-      },
-      {
         title: "图片智能分割",
         description: "自动检测多宫格图中的子图边界，一键分割并打包下载",
         icon: Grid3x3,
@@ -155,11 +170,20 @@ export const ToolApp = [
         bgColor: "bg-cyan-50",
         iconColor: "text-cyan-600",
       },
+      {
+        title: "Glitch Art",
+        description: "生成故障艺术风格图片",
+        icon: Images,
+        href: "/tool/glitch-art",
+        bgColor: "bg-purple-50",
+        iconColor: "text-purple-600",
+      },
     ],
   },
   {
-    title: "颜色处理",
-    id: "color",
+    title: "设计与颜色",
+    id: "design",
+    icon: Palette,
     list: [
       {
         title: "颜色转换",
@@ -168,50 +192,6 @@ export const ToolApp = [
         href: "/tool/color-converter",
         bgColor: "bg-pink-50",
         iconColor: "text-pink-600",
-      },
-    ],
-  },
-  {
-    title: "项目工具",
-    id: "project",
-    list: [
-      {
-        title: "白板 & 画板",
-        description: "支持白板 & 画板",
-        icon: Brush,
-        href: "/tool/whiteboard",
-        bgColor: "bg-green-50",
-        iconColor: "text-green-600",
-      },
-      {
-        title: "任务看板",
-        description: "支持对任务进行管理",
-        icon: ListTodo,
-        href: "/tool/kanban",
-        bgColor: "bg-blue-50",
-        iconColor: "text-blue-600",
-      },
-    ],
-  },
-  {
-    title: "其他工具",
-    id: "other",
-    list: [
-      {
-        title: "科学计算器",
-        description: "支持三角函数、对数、幂运算、阶乘、组合数等科学计算",
-        icon: Calculator,
-        href: "/tool/calculator",
-        bgColor: "bg-violet-50",
-        iconColor: "text-violet-600",
-      },
-      {
-        title: "键盘测试",
-        description: "支持键盘测试",
-        icon: Keyboard,
-        href: "/tool/keyboard-tester",
-        bgColor: "bg-red-50",
-        iconColor: "text-red-600",
       },
       {
         title: "SVG 路径生成",
@@ -229,13 +209,43 @@ export const ToolApp = [
         bgColor: "bg-purple-50",
         iconColor: "text-purple-600",
       },
+    ],
+  },
+  {
+    title: "效率与项目",
+    id: "productivity",
+    icon: LayoutDashboard,
+    list: [
       {
-        title: "时间戳转换",
-        description: "支持时间戳与日期相互转换",
-        icon: Clock,
-        href: "/tool/timestamp-converter",
-        bgColor: "bg-cyan-50",
-        iconColor: "text-cyan-600",
+        title: "任务看板",
+        description: "支持对任务进行管理",
+        icon: ListTodo,
+        href: "/tool/kanban",
+        bgColor: "bg-blue-50",
+        iconColor: "text-blue-600",
+      },
+      {
+        title: "白板 & 画板",
+        description: "支持白板 & 画板",
+        icon: Brush,
+        href: "/tool/whiteboard",
+        bgColor: "bg-green-50",
+        iconColor: "text-green-600",
+      },
+    ],
+  },
+  {
+    title: "实用工具",
+    id: "utility",
+    icon: Wrench,
+    list: [
+      {
+        title: "科学计算器",
+        description: "支持三角函数、对数、幂运算、阶乘、组合数等科学计算",
+        icon: Calculator,
+        href: "/tool/calculator",
+        bgColor: "bg-violet-50",
+        iconColor: "text-violet-600",
       },
       {
         title: "世界时间",
@@ -244,6 +254,14 @@ export const ToolApp = [
         href: "/tool/world-clock",
         bgColor: "bg-teal-50",
         iconColor: "text-teal-600",
+      },
+      {
+        title: "键盘测试",
+        description: "支持键盘测试",
+        icon: Keyboard,
+        href: "/tool/keyboard-tester",
+        bgColor: "bg-red-50",
+        iconColor: "text-red-600",
       },
       {
         title: "地图展示",
