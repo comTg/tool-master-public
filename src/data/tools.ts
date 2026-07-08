@@ -19,6 +19,7 @@ import {
   Grid3x3,
   Calculator,
   Hash,
+  FileType2,
 } from "lucide-react";
 
 export const ToolApp = [
@@ -81,6 +82,14 @@ export const ToolApp = [
         href: "/tool/hash-generator",
         bgColor: "bg-orange-50",
         iconColor: "text-orange-600",
+      },
+      {
+        title: "Markdown 转换",
+        description: "Markdown 实时预览，一键转 HTML 与导出 PDF",
+        icon: FileType2,
+        href: "/tool/markdown-converter",
+        bgColor: "bg-slate-50",
+        iconColor: "text-slate-600",
       }
     ],
   },
