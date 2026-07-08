@@ -1,0 +1,68 @@
+// 缩略图渲染独立成文件，隔离 pdfjs-dist 的动态加载与 worker 配置。
+// pdfjs-dist 仅用于「只读渲染」生成首页预览图，真正的合并/写出由 pdf-lib 负责。
+// 该模块只在浏览器端调用（页面为 "use client"），并且是尽力而为：
+// 渲染失败不影响合并功能，调用方应捕获异常并降级为占位图标。
+
+type PdfjsModule = typeof import("pdfjs-dist");
+
+let pdfjsPromise: Promise<PdfjsModule> | null = null;
+
+async function getPdfjs(): Promise<PdfjsModule> {
+  if (!pdfjsPromise) {
+    pdfjsPromise = import("pdfjs-dist").then((lib) => {
+      // webpack 会将该 worker 文件作为静态资源发出，并把 URL 重写为最终产物地址。
+      lib.GlobalWorkerOptions.workerSrc = new URL(
+        "pdfjs-dist/build/pdf.worker.min.mjs",
+        import.meta.url,
+      ).toString();
+      return lib;
+    });
+  }
+  return pdfjsPromise;
+}
+
+export interface Thumbnail {
+  blob: Blob;
+  width: number;
+  height: number;
+}
+
+/**
+ * 渲染 PDF 首页为 PNG 缩略图。
+ * 注意：pdfjs 的 getDocument 会「转移」传入的 ArrayBuffer（detach），
+ * 因此调用方需传入一份不会被复用的独立副本（例如 buffer.slice(0)）。
+ */
+export async function renderFirstPageThumbnail(
+  bytes: ArrayBuffer,
+  maxWidth = 240,
+): Promise<Thumbnail> {
+  const pdfjs = await getPdfjs();
+  const loadingTask = pdfjs.getDocument({ data: bytes });
+  const doc = await loadingTask.promise;
+
+  try {
+    const page = await doc.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const scale = Math.min(maxWidth / base.width, 2);
+    const viewport = page.getViewport({ scale });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+
+    await page.render({ canvas, viewport }).promise;
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (result) => (result ? resolve(result) : reject(new Error("缩略图生成失败"))),
+        "image/png",
+      );
+    });
+
+    return { blob, width: canvas.width, height: canvas.height };
+  } finally {
+    // 释放文档与 worker 资源（PDFDocumentProxy 无 destroy，需通过 loadingTask）。
+    void doc.cleanup();
+    await loadingTask.destroy();
+  }
+}

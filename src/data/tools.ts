@@ -24,6 +24,7 @@ import {
   Calculator,
   Hash,
   FileType2,
+  FileStack,
 } from "lucide-react";
 
 // 工具分类：每个分类带 icon 供侧边栏派生（见 src/app/tool/client.tsx），
@@ -88,6 +89,14 @@ export const ToolApp = [
         href: "/tool/markdown-converter",
         bgColor: "bg-slate-50",
         iconColor: "text-slate-600",
+      },
+      {
+        title: "PDF 合并",
+        description: "多个 PDF 拖拽排序后合并为一个，纯浏览器本地处理不上传",
+        icon: FileStack,
+        href: "/tool/pdf-merge",
+        bgColor: "bg-red-50",
+        iconColor: "text-red-600",
       },
       {
         title: "文本比较",
