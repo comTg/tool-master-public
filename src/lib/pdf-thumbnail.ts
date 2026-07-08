@@ -66,3 +66,56 @@ export async function renderFirstPageThumbnail(
     await loadingTask.destroy();
   }
 }
+
+/**
+ * 打开一个 PDF 文档句柄，可按需渲染任意页缩略图。
+ * 适用于「页面网格」这类需要保持文档常驻、随滚动懒加载渲染的场景，
+ * 避免为每一页重复解析整个文档。用完务必调用 destroy() 释放资源。
+ *
+ * 注意：getDocument 会「转移」传入的 ArrayBuffer（detach），调用方须传入独立副本。
+ */
+export interface PdfDocumentHandle {
+  numPages: number;
+  /** pageIndex 为 0 基页码 */
+  renderPage(pageIndex: number, maxWidth?: number): Promise<Thumbnail>;
+  destroy(): Promise<void>;
+}
+
+export async function openPdfDocument(bytes: ArrayBuffer): Promise<PdfDocumentHandle> {
+  const pdfjs = await getPdfjs();
+  const loadingTask = pdfjs.getDocument({ data: bytes });
+  const doc = await loadingTask.promise;
+
+  return {
+    numPages: doc.numPages,
+    async renderPage(pageIndex: number, maxWidth = 200): Promise<Thumbnail> {
+      const page = await doc.getPage(pageIndex + 1); // pdfjs 页码从 1 开始
+      try {
+        const base = page.getViewport({ scale: 1 });
+        const scale = Math.min(maxWidth / base.width, 2);
+        const viewport = page.getViewport({ scale });
+
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+
+        await page.render({ canvas, viewport }).promise;
+
+        const blob = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(
+            (result) => (result ? resolve(result) : reject(new Error("缩略图生成失败"))),
+            "image/png",
+          );
+        });
+
+        return { blob, width: canvas.width, height: canvas.height };
+      } finally {
+        page.cleanup();
+      }
+    },
+    async destroy() {
+      void doc.cleanup();
+      await loadingTask.destroy();
+    },
+  };
+}

@@ -25,6 +25,7 @@ import {
   Hash,
   FileType2,
   FileStack,
+  Scissors,
 } from "lucide-react";
 
 // 工具分类：每个分类带 icon 供侧边栏派生（见 src/app/tool/client.tsx），
@@ -97,6 +98,14 @@ export const ToolApp = [
         href: "/tool/pdf-merge",
         bgColor: "bg-red-50",
         iconColor: "text-red-600",
+      },
+      {
+        title: "PDF 拆分",
+        description: "按页选择或范围提取、拆成单页，纯浏览器本地处理不上传",
+        icon: Scissors,
+        href: "/tool/pdf-split",
+        bgColor: "bg-orange-50",
+        iconColor: "text-orange-600",
       },
       {
         title: "文本比较",
