@@ -26,6 +26,7 @@ import {
   FileType2,
   FileStack,
   Scissors,
+  Landmark,
 } from "lucide-react";
 
 // 工具分类：每个分类带 icon 供侧边栏派生（见 src/app/tool/client.tsx），
@@ -264,6 +265,14 @@ export const ToolApp = [
         href: "/tool/calculator",
         bgColor: "bg-violet-50",
         iconColor: "text-violet-600",
+      },
+      {
+        title: "房贷计算器",
+        description: "支持商业/公积金/组合贷款，等额本息与等额本金及还款明细",
+        icon: Landmark,
+        href: "/tool/mortgage-calculator",
+        bgColor: "bg-amber-50",
+        iconColor: "text-amber-600",
       },
       {
         title: "世界时间",
