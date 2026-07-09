@@ -1,0 +1,127 @@
+"use client";
+// 工作台工具注册表：从 src/data/tools.ts 的 ToolApp 自动派生每个工具的元信息，
+// 并决定其在浮动窗口里的渲染模式：
+//   - component：登记了懒加载器的「自包含、无全局 window 监听或可门控」的轻/中量工具，
+//     直接在同一 React 树内挂载，最省内存、可共享主题/Toast。
+//   - iframe：未登记加载器的工具一律回退 iframe 完全隔离（独立 window/Worker/DOM），
+//     用于重量级或依赖全局监听的工具（白板、代码运行、键盘测试、地图等）。
+// 新增工具时：默认即为 iframe 可用；若确认安全再来这里加一行 component 加载器即可。
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import type { ElementType } from "react";
+import ToolApp from "@/data/tools";
+
+export type ToolRenderMode = "component" | "iframe";
+
+export interface ToolMeta {
+  id: string;
+  title: string;
+  description?: string;
+  icon: ElementType;
+  href: string;
+  mode: ToolRenderMode;
+  /** component 模式：懒加载的工具组件 */
+  Component?: LazyExoticComponent<ComponentType<unknown>>;
+  /** iframe 模式：iframe 的 src（内部工具追加 ?bare=1 去掉外壳） */
+  src?: string;
+  /** 打开时的默认窗口尺寸 */
+  defaultSize: { width: number; height: number };
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// 组件模式加载器。直接懒加载各工具的 page 模块（其默认导出即为纯客户端工具组件）。
+// 未在此登记的工具会自动回退 iframe 模式。
+const COMPONENT_LOADERS: Record<
+  string,
+  (() => Promise<{ default: ComponentType<any> }>) | undefined
+> = {
+  calculator: () => import("@/app/tool/calculator/page"),
+  "mortgage-calculator": () => import("@/app/tool/mortgage-calculator/page"),
+  "color-converter": () => import("@/app/tool/color-converter/page"),
+  "timestamp-converter": () => import("@/app/tool/timestamp-converter/page"),
+  "hash-generator": () => import("@/app/tool/hash-generator/page"),
+  "text-converter": () => import("@/app/tool/text-converter/page"),
+  // text-compare 的 page 是 Server Component（导出 metadata），直接引其内部客户端组件。
+  "text-compare": () => import("@/components/code-compare/CodeCompareContainer"),
+  "json-formatter": () => import("@/app/tool/json-formatter/page"),
+  "markdown-converter": () => import("@/app/tool/markdown-converter/page"),
+  "pdf-merge": () => import("@/app/tool/pdf-merge/page"),
+  "pdf-split": () => import("@/app/tool/pdf-split/page"),
+  "local-translator": () => import("@/app/tool/local-translator/page"),
+  "note-list": () => import("@/app/tool/note-list/page"),
+  "world-clock": () => import("@/app/tool/world-clock/page"),
+  "qr-code": () => import("@/app/tool/qr-code/page"),
+  "webp-converter": () => import("@/app/tool/webp-converter/page"),
+  "svg-png-converter": () => import("@/app/tool/svg-png-converter/page"),
+  "image-adjuster": () => import("@/app/tool/image-adjuster/page"),
+  "image-splitter": () => import("@/app/tool/image-splitter/page"),
+  "glitch-art": () => import("@/app/tool/glitch-art/page"),
+  "svg-path-generator": () => import("@/app/tool/svg-path-generator/page"),
+  // kanban 的 page 是 Server Component，直接引其内部客户端组件（具名导出转 default）。
+  kanban: () =>
+    import("@/components/tool/kanban/KanbanBoard").then((m) => ({ default: m.KanbanBoard })),
+};
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+// 每个工具的默认窗口尺寸（重工具给大一点，其余用 DEFAULT_SIZE）。
+const DEFAULT_SIZE = { width: 760, height: 560 };
+const SIZE_HINTS: Record<string, { width: number; height: number }> = {
+  whiteboard: { width: 1040, height: 700 },
+  "code-runner": { width: 940, height: 660 },
+  map: { width: 900, height: 620 },
+  kanban: { width: 960, height: 640 },
+  "pdf-merge": { width: 880, height: 640 },
+  "pdf-split": { width: 900, height: 660 },
+  "markdown-converter": { width: 960, height: 640 },
+  calculator: { width: 640, height: 620 },
+  "image-compress": { width: 460, height: 660 },
+};
+
+function toId(href: string): string {
+  const m = href.match(/^\/tool\/([^/?#]+)/);
+  return m ? m[1] : href.replace(/^\//, "").replace(/[/.]/g, "-");
+}
+
+const META = new Map<string, ToolMeta>();
+for (const cat of ToolApp) {
+  for (const app of cat.list) {
+    const id = toId(app.href);
+    if (META.has(id)) continue;
+    const loader = COMPONENT_LOADERS[id];
+    const isInternal = app.href.startsWith("/tool/");
+    META.set(id, {
+      id,
+      title: app.title,
+      description: app.description,
+      icon: app.icon,
+      href: app.href,
+      mode: loader ? "component" : "iframe",
+      Component: loader ? (lazy(loader) as LazyExoticComponent<ComponentType<unknown>>) : undefined,
+      src: loader ? undefined : isInternal ? `${app.href}?bare=1` : app.href,
+      defaultSize: SIZE_HINTS[id] ?? DEFAULT_SIZE,
+    });
+  }
+}
+
+export const TOOL_META = META;
+export const ALL_TOOLS: ToolMeta[] = [...META.values()];
+
+export function getTool(id: string): ToolMeta | undefined {
+  return META.get(id);
+}
+
+// 按分类分组的工具列表（供工具选择器渲染），保留 ToolApp 的分类顺序与图标。
+export interface ToolCategory {
+  id: string;
+  title: string;
+  icon: ElementType;
+  tools: ToolMeta[];
+}
+
+export const TOOL_CATEGORIES: ToolCategory[] = ToolApp.map((cat) => ({
+  id: cat.id,
+  title: cat.title,
+  icon: cat.icon,
+  tools: cat.list
+    .map((app) => getTool(toId(app.href)))
+    .filter((t): t is ToolMeta => Boolean(t)),
+}));

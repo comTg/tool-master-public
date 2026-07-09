@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Calculator, Copy, History, Info, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { evaluate, formatNumber, type AngleMode } from "@/lib/calculator-engine"
+import { useWindowContext } from "@/components/workspace/WindowContext"
 
 interface HistoryItem {
   expr: string
@@ -66,6 +67,9 @@ export default function ScientificCalculator() {
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [mounted, setMounted] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  // 工作台里可能同时开多个组件模式工具。仅在本窗口为激活窗口时才接管全局键盘，
+  // 避免多实例互相串键。独立路由下 isActive 默认为 true，行为不变。
+  const { isActive } = useWindowContext()
 
   // 读取本地存储
   useEffect(() => {
@@ -241,6 +245,7 @@ export default function ScientificCalculator() {
 
   // 键盘直接输入：数字、运算符、括号等键与对应按钮行为保持一致
   useEffect(() => {
+    if (!isActive) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const target = e.target as HTMLElement | null
@@ -266,7 +271,7 @@ export default function ScientificCalculator() {
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handleEquals, handleBackspace, handleClear, handleInsert])
+  }, [isActive, handleEquals, handleBackspace, handleClear, handleInsert])
 
   const trigRow: BtnDef[] = useMemo(() => {
     if (isSecond) {

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Sidebar,
   SidebarContent,
@@ -22,7 +22,7 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from "@/components/ui/tooltip_white";
-import { House } from "lucide-react";
+import { House, LayoutGrid } from "lucide-react";
 import ToolApp from "@/data/tools";
 import Link from "next/link";
 import Logo from "@/components/shared/Logo";
@@ -38,21 +38,25 @@ interface MenuItem {
 }
 
 // 侧边栏导航项:渲染在 SidebarProvider 内,以便用 useSidebar 在移动端点击后收起抽屉(UI-08)。
-// active 高亮由父级用 IntersectionObserver 计算的 activeSection 决定(UI-07)。
+// active 高亮由父级用 IntersectionObserver 计算的 activeSection 决定(UI-07);
+// 无 hash 的普通链接(如工作台)则按 pathname 精确匹配高亮。
 function SidebarNav({
   items,
   open,
   activeSection,
+  pathname,
 }: {
   items: MenuItem[];
   open: boolean;
   activeSection: string | null;
+  pathname: string;
 }) {
   const { setOpenMobile, isMobile } = useSidebar();
 
   const isItemActive = (item: MenuItem) => {
-    const id = item.url?.split("#")[1];
-    return !!id && id === activeSection;
+    const [path, hash] = (item.url ?? "").split("#");
+    if (hash) return hash === activeSection;
+    return !!path && path === pathname;
   };
 
   return (
@@ -85,13 +89,17 @@ function SidebarNav({
 }
 
 
-const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
+const FullLayout = ({ children }: { children: React.ReactNode }) => {
   // 侧边栏分类直接从 ToolApp 派生，分类的增删改只需维护 src/data/tools.ts 一处。
-  const sidebarItems: MenuItem[] = ToolApp.map((cat) => ({
-    title: cat.title,
-    url: `/tool/#${cat.id}`,
-    icon: cat.icon,
-  }));
+  // 顶部固定加「工作台」入口(可同时开多个工具的浮动窗口页)。
+  const sidebarItems: MenuItem[] = [
+    { title: "工作台", url: "/workspace", icon: LayoutGrid },
+    ...ToolApp.map((cat) => ({
+      title: cat.title,
+      url: `/tool/#${cat.id}`,
+      icon: cat.icon,
+    })),
+  ];
 
   const router = useRouter();
   const pathname = usePathname();
@@ -140,6 +148,9 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
     return pathname !== "/tool";
   }, [pathname]);
 
+  // 工作台自带一条合并了侧栏开关/主页/主题的紧凑工具栏，这里隐藏外层 header 避免双行占位。
+  const isWorkspace = pathname === "/workspace";
+
   const goToToolHome = () => {
     router.push("/tool");
   }
@@ -168,33 +179,48 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
           <SidebarContent>
             <SidebarGroup>
               <SidebarGroupContent>
-                <SidebarNav items={sidebarItems} open={open} activeSection={activeSection} />
+                <SidebarNav items={sidebarItems} open={open} activeSection={activeSection} pathname={pathname} />
               </SidebarGroupContent>
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter />
         </Sidebar>
-        <main className="flex-1 flex flex-col bg-background">
-          <div className="flex items-center gap-2 p-2">
-            <SidebarTrigger className="cursor-pointer text-2xl" />
-            {showHomeButton && (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="返回工具首页"
-                className="size-7"
-                onClick={goToToolHome}
-              >
-                <House className="size-6" />
-              </Button>
-            )}
-            <ThemeToggle className="ml-auto" />
-          </div>
+        <main className="flex-1 flex flex-col bg-background min-w-0">
+          {!isWorkspace && (
+            <div className="flex items-center gap-2 p-2">
+              <SidebarTrigger className="cursor-pointer text-2xl" />
+              {showHomeButton && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="返回工具首页"
+                  className="size-7"
+                  onClick={goToToolHome}
+                >
+                  <House className="size-6" />
+                </Button>
+              )}
+              <ThemeToggle className="ml-auto" />
+            </div>
+          )}
           <div ref={scrollRef} className="flex-1 relative overflow-y-auto">{children}</div>
         </main>
       </SidebarProvider>
     </div>
   )
 }
+
+// 裸壳布局:iframe 类工具通过 /tool/xxx?bare=1 加载时不渲染侧边栏与顶栏,
+// 使其能干净地嵌入工作台的浮动窗口里。
+// 注意:此包装组件本身只调用 useSearchParams 一个 hook,再按需选择渲染分支,
+// 满足 hooks 规则(FullLayout 内部的众多 hook 始终成组渲染)。
+const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
+  const searchParams = useSearchParams();
+  const bare = searchParams.get("bare") === "1";
+  if (bare) {
+    return <div className="h-screen w-screen overflow-auto bg-background">{children}</div>;
+  }
+  return <FullLayout>{children}</FullLayout>;
+};
 
 export default DashboardLayout;
