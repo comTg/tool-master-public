@@ -7,7 +7,7 @@ type PdfjsModule = typeof import("pdfjs-dist");
 
 let pdfjsPromise: Promise<PdfjsModule> | null = null;
 
-async function getPdfjs(): Promise<PdfjsModule> {
+export async function getPdfjs(): Promise<PdfjsModule> {
   if (!pdfjsPromise) {
     pdfjsPromise = import("pdfjs-dist").then((lib) => {
       // webpack 会将该 worker 文件作为静态资源发出，并把 URL 重写为最终产物地址。

@@ -27,6 +27,11 @@ import {
   FileStack,
   Scissors,
   Landmark,
+  Regex,
+  KeyRound,
+  CalendarClock,
+  Fingerprint,
+  ScanSearch,
 } from "lucide-react";
 
 // 工具分类：每个分类带 icon 供侧边栏派生（见 src/app/tool/client.tsx），
@@ -77,6 +82,38 @@ export const ToolApp = [
         bgColor: "bg-cyan-50",
         iconColor: "text-cyan-600",
       },
+      {
+        title: "正则表达式测试",
+        description: "实时匹配高亮、分组查看与替换预览，附常用正则速查，纯本地处理",
+        icon: Regex,
+        href: "/tool/regex-tester",
+        bgColor: "bg-teal-50",
+        iconColor: "text-teal-600",
+      },
+      {
+        title: "JWT 解码",
+        description: "解析 JWT 的 Header/Payload 与标准声明，支持本地 HMAC 验签，token 不上传",
+        icon: KeyRound,
+        href: "/tool/jwt-decoder",
+        bgColor: "bg-rose-50",
+        iconColor: "text-rose-600",
+      },
+      {
+        title: "Cron 表达式",
+        description: "解释 Cron 含义、拆解字段并预测未来执行时间，支持 @daily 等宏",
+        icon: CalendarClock,
+        href: "/tool/cron-parser",
+        bgColor: "bg-lime-50",
+        iconColor: "text-lime-600",
+      },
+      {
+        title: "UUID / 随机串",
+        description: "生成 UUID v4/v7、NanoID 与自定义随机串，基于密码学安全随机源",
+        icon: Fingerprint,
+        href: "/tool/uuid-generator",
+        bgColor: "bg-violet-50",
+        iconColor: "text-violet-600",
+      },
     ],
   },
   {
@@ -107,6 +144,14 @@ export const ToolApp = [
         href: "/tool/pdf-split",
         bgColor: "bg-orange-50",
         iconColor: "text-orange-600",
+      },
+      {
+        title: "PDF ↔ 图片",
+        description: "PDF 按页导出 PNG/JPEG，或多张图片合成 PDF，纯浏览器本地处理不上传",
+        icon: Images,
+        href: "/tool/pdf-image",
+        bgColor: "bg-indigo-50",
+        iconColor: "text-indigo-600",
       },
       {
         title: "文本比较",
@@ -188,6 +233,14 @@ export const ToolApp = [
         href: "/tool/image-splitter",
         bgColor: "bg-cyan-50",
         iconColor: "text-cyan-600",
+      },
+      {
+        title: "EXIF 查看/清除",
+        description: "查看照片拍摄参数与定位信息，一键导出无元数据副本，纯本地处理",
+        icon: ScanSearch,
+        href: "/tool/image-exif",
+        bgColor: "bg-teal-50",
+        iconColor: "text-teal-600",
       },
       {
         title: "Glitch Art",
