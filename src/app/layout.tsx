@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   ],
   icons: [
     { rel: "apple-touch-icon", url: "/icons/icon-192x192.png" },
-    { rel: "icon", url: "/icons/icon-192x192.png" },
+    { rel: "icon", url: "/favicon.ico", type: "image/x-icon" },
   ],
   appleWebApp: {
     capable: true,
