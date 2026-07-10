@@ -37,14 +37,18 @@ const COMPONENT_LOADERS: Record<
   "mortgage-calculator": () => import("@/app/tool/mortgage-calculator/page"),
   "color-converter": () => import("@/app/tool/color-converter/page"),
   "timestamp-converter": () => import("@/app/tool/timestamp-converter/page"),
+  "date-calculator": () => import("@/app/tool/date-calculator/page"),
+  "unit-converter": () => import("@/app/tool/unit-converter/page"),
   "hash-generator": () => import("@/app/tool/hash-generator/page"),
   "regex-tester": () => import("@/app/tool/regex-tester/page"),
   "jwt-decoder": () => import("@/app/tool/jwt-decoder/page"),
   "cron-parser": () => import("@/app/tool/cron-parser/page"),
   "uuid-generator": () => import("@/app/tool/uuid-generator/page"),
+  "url-parser": () => import("@/app/tool/url-parser/page"),
   "text-converter": () => import("@/app/tool/text-converter/page"),
   // text-compare 的 page 是 Server Component（导出 metadata），直接引其内部客户端组件。
   "text-compare": () => import("@/components/code-compare/CodeCompareContainer"),
+  "text-cleaner": () => import("@/app/tool/text-cleaner/page"),
   "json-formatter": () => import("@/app/tool/json-formatter/page"),
   "markdown-converter": () => import("@/app/tool/markdown-converter/page"),
   "csv-json-converter": () => import("@/app/tool/csv-json-converter/page"),
@@ -64,6 +68,8 @@ const COMPONENT_LOADERS: Record<
   "image-watermark": () => import("@/app/tool/image-watermark/page"),
   "image-exif": () => import("@/app/tool/image-exif/page"),
   "glitch-art": () => import("@/app/tool/glitch-art/page"),
+  "favicon-generator": () => import("@/app/tool/favicon-generator/page"),
+  "whip-relief": () => import("@/app/tool/whip-relief/page"),
   "svg-path-generator": () => import("@/app/tool/svg-path-generator/page"),
   // kanban 的 page 是 Server Component，直接引其内部客户端组件（具名导出转 default）。
   kanban: () => import("@/components/tool/kanban/KanbanBoard").then((m) => ({ default: m.KanbanBoard })),
@@ -86,6 +92,8 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "image-compress": { width: 460, height: 660 },
   "image-watermark": { width: 1020, height: 700 },
   "image-stitcher": { width: 1020, height: 700 },
+  "favicon-generator": { width: 940, height: 680 },
+  "whip-relief": { width: 920, height: 700 },
 };
 
 function toId(href: string): string {
