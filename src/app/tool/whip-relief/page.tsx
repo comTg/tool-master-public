@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import {
   WHIP_DURATION_MS,
@@ -16,7 +17,19 @@ import {
   getWhipImpactPoint,
   getWhipPower,
 } from "@/lib/whip-relief";
-import { ImagePlus, Info, Mars, RotateCcw, ShieldCheck, Sparkles, Venus, Volume2, VolumeX, Zap } from "lucide-react";
+import {
+  ImagePlus,
+  Info,
+  Mars,
+  Maximize2,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Venus,
+  Volume2,
+  VolumeX,
+  Zap,
+} from "lucide-react";
 import {
   type CSSProperties,
   type ChangeEvent,
@@ -40,6 +53,14 @@ interface StrikeState {
 
 const DEFAULT_TARGET_POINT: WhipPoint = { x: 278, y: 230 };
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+// 鞭子的模拟坐标系远大于 600×430 画面：鞭梢会飞到 x≈765、鞭身甩到 x≈1000，
+// 为把鞭梢拉回目标点需施加约 443 的位移，从而把手柄挤到画面右侧外。
+// 以“命中点（目标）”为中心整体缩放，可让鞭梢仍精准命中，同时把手柄收回画面内。
+const WHIP_RENDER_SCALE = 0.55;
+// 小人图片占舞台宽度的百分比，可由滑块调整。默认更大以填满画面。
+const DEFAULT_CHARACTER_SCALE = 28;
+const MIN_CHARACTER_SCALE = 16;
+const MAX_CHARACTER_SCALE = 40;
 const RELIEF_MESSAGES = [
   "烦恼退散！",
   "今天的压力，到此为止。",
@@ -189,8 +210,11 @@ function WhipOverlay({ strike }: { strike: StrikeState }) {
               <stop offset="100%" stopColor="#5c3216" />
             </linearGradient>
           </defs>
-          <g ref={stageRef} transform={`translate(${offset.x} ${offset.y})`} opacity="0">
-            <g transform="translate(600 0) scale(-1 1)">
+          <g
+            transform={`translate(${strike.target.x} ${strike.target.y}) scale(${WHIP_RENDER_SCALE}) translate(${-strike.target.x} ${-strike.target.y})`}
+          >
+            <g ref={stageRef} transform={`translate(${offset.x} ${offset.y})`} opacity="0">
+              <g transform="translate(600 0) scale(-1 1)">
               <g ref={handleRef}>
                 <path
                   d="M500 132 L438 170"
@@ -201,8 +225,22 @@ function WhipOverlay({ strike }: { strike: StrikeState }) {
                 />
                 <path d="M449 164 L428 177" fill="none" stroke="#3f2515" strokeWidth="16" strokeLinecap="round" />
               </g>
-              <path ref={thickRef} fill="none" stroke="#6f3d1d" strokeWidth="4.5" strokeLinecap="round" />
-              <path ref={ropeRef} fill="none" stroke="#23150d" strokeWidth="2.2" strokeLinecap="round" />
+              <path
+                ref={thickRef}
+                fill="none"
+                stroke="#6f3d1d"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                ref={ropeRef}
+                fill="none"
+                stroke="#23150d"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
               <g ref={tipRef}>
                 <path
                   d="M0 0 L21 -7 M0 2 L25 12"
@@ -210,9 +248,11 @@ function WhipOverlay({ strike }: { strike: StrikeState }) {
                   stroke="#170e09"
                   strokeWidth="1.5"
                   strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
                 />
               </g>
               <g ref={particlesRef} />
+              </g>
             </g>
           </g>
         </svg>
@@ -292,6 +332,7 @@ export default function WhipReliefPage() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [charging, setCharging] = useState(false);
   const [chargeProgress, setChargeProgress] = useState(0);
+  const [characterScale, setCharacterScale] = useState(DEFAULT_CHARACTER_SCALE);
   const [targetPoint, setTargetPoint] = useState<WhipPoint>(DEFAULT_TARGET_POINT);
   const [message, setMessage] = useState("点击人物任意位置快速击打，或按住按钮蓄力");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -413,6 +454,7 @@ export default function WhipReliefPage() {
     setStrike(null);
     setStrikeCount(0);
     setTargetPoint(DEFAULT_TARGET_POINT);
+    setCharacterScale(DEFAULT_CHARACTER_SCALE);
     cancelCharge();
     setMessage("点击人物任意位置快速击打，或按住按钮蓄力");
   };
@@ -517,8 +559,25 @@ export default function WhipReliefPage() {
               <p className="text-[11px] text-muted-foreground">留空时显示“无名小人”，最多 24 个字</p>
             </section>
 
-            <section className="space-y-2">
+            <section className="space-y-3">
               <Label className="font-semibold">3. 发泄设置</Label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
+                    <Maximize2 className="size-3.5" />
+                    图片大小
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">{characterScale}%</span>
+                </div>
+                <Slider
+                  value={[characterScale]}
+                  min={MIN_CHARACTER_SCALE}
+                  max={MAX_CHARACTER_SCALE}
+                  step={1}
+                  onValueChange={(value) => setCharacterScale(value[0])}
+                  aria-label="调整小人图片大小"
+                />
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -557,7 +616,12 @@ export default function WhipReliefPage() {
               <div
                 key={strike?.id ?? "idle"}
                 className={cn("whip-relief-target", strike && "whip-relief-target-hit")}
-                style={{ "--whip-power": strike?.power ?? 1 } as CSSProperties}
+                style={
+                  {
+                    "--whip-power": strike?.power ?? 1,
+                    "--character-width": `${characterScale}%`,
+                  } as CSSProperties
+                }
               >
                 <div className="whip-relief-character-frame">
                   {character === "upload" && uploadedUrl ? (
@@ -657,7 +721,7 @@ export default function WhipReliefPage() {
           z-index: 3;
           left: 46.333%;
           top: 53.488%;
-          width: 17.5%;
+          width: var(--character-width, 28%);
           transform: translate(-50%, -50%);
           transform-origin: 50% 58%;
         }
