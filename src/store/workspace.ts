@@ -43,6 +43,10 @@ interface WorkspaceStore {
 
 const DEFAULT_SIZE = { width: 760, height: 560 };
 
+// 新窗口默认落位时避开顶部悬浮工具条的竖向偏移。仅影响初始位置——
+// 窗口开出来后可像底部任务栏一样自由拖到工具条下方（拖拽不再保留这段高度）。
+const SPAWN_TOP = 56;
+
 export const useWorkspace = create<WorkspaceStore>()(
   persist(
     (set, get) => ({
@@ -73,7 +77,7 @@ export const useWorkspace = create<WorkspaceStore>()(
         const win: WinState = {
           id: generateId(),
           toolId,
-          box: { x: 48 + offset, y: 40 + offset, width: size.width, height: size.height },
+          box: { x: 48 + offset, y: SPAWN_TOP + offset, width: size.width, height: size.height },
           z,
           minimized: false,
           maximized: false,

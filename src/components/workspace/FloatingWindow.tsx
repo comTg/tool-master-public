@@ -64,7 +64,7 @@ export function FloatingWindow({
         }
       }
 
-      // 约束在桌面范围内：保证标题栏可达。
+      // 约束在桌面范围内。顶栏与底部任务栏都是悬浮层，窗口可自由滑到其下方，故 y 下限为 0。
       width = Math.min(width, bounds.width);
       height = Math.min(height, bounds.height);
       x = Math.max(0, Math.min(x, bounds.width - width));

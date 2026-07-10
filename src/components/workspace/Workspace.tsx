@@ -45,7 +45,7 @@ function EmptyState() {
   );
 }
 
-/** 桌面端：浮动窗口 + 任务栏。 */
+/** 桌面端：全高画布 + 悬浮顶栏 + 悬浮底部任务栏。 */
 function DesktopWorkspace() {
   const { ref, bounds } = useBounds();
   const windows = useWorkspace((s) => s.windows);
@@ -56,35 +56,12 @@ function DesktopWorkspace() {
   const closeAll = useWorkspace((s) => s.closeAll);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {/* 顶部操作条：合并侧栏开关 / 主页 / 主题 与工作台控件，仅占一行。 */}
-      <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1.5">
-        <SidebarTrigger className="cursor-pointer" />
-        <ToolLauncher />
-        <span className="hidden text-xs text-muted-foreground sm:inline">
-          {windows.length > 0 ? `${windows.length} 个工具运行中` : "无运行工具"}
-        </span>
-        <div className="ml-auto flex items-center gap-1">
-          {windows.length > 0 && (
-            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={closeAll}>
-              <X className="mr-1 h-3.5 w-3.5" />
-              全部关闭
-            </Button>
-          )}
-          <Button asChild variant="ghost" size="icon" className="size-7" aria-label="返回工具首页">
-            <Link href="/tool">
-              <House className="size-5" />
-            </Link>
-          </Button>
-          <ThemeToggle />
-        </div>
-      </div>
-
-      {/* 桌面区 */}
+    <div className="relative h-full min-h-0 w-full">
+      {/* 全高桌面画布 */}
       <div
         ref={ref}
         className={cn(
-          "relative min-h-0 flex-1 overflow-hidden bg-muted/20",
+          "absolute inset-0 overflow-hidden bg-muted/20",
           // 拖拽/缩放时禁用 iframe 指针事件，避免 iframe 吞掉 pointermove。
           interacting && "[&_iframe]:pointer-events-none",
         )}
@@ -101,9 +78,30 @@ function DesktopWorkspace() {
           ))}
       </div>
 
-      {/* 任务栏 */}
+      {/* 悬浮顶部工具条：内容宽度的紧凑药丸，贴左上，不横贯整行。z 足够大以压住递增 z 的窗口。 */}
+      <div className="absolute left-2 top-2 z-[9999] flex items-center gap-1 rounded-lg border bg-card/80 px-1.5 py-1 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/60">
+        <SidebarTrigger className="cursor-pointer" />
+        <ToolLauncher />
+        <span className="hidden px-1 text-xs text-muted-foreground md:inline">
+          {windows.length > 0 ? `${windows.length} 个工具运行中` : "无运行工具"}
+        </span>
+        {windows.length > 0 && (
+          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={closeAll}>
+            <X className="mr-1 h-3.5 w-3.5" />
+            全部关闭
+          </Button>
+        )}
+        <Button asChild variant="ghost" size="icon" className="size-7" aria-label="返回工具首页">
+          <Link href="/tool">
+            <House className="size-5" />
+          </Link>
+        </Button>
+        <ThemeToggle />
+      </div>
+
+      {/* 悬浮底部任务栏：贴左下、宽度随内容，超出可横向滚动。 */}
       {windows.length > 0 && (
-        <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-t bg-card px-2 py-1.5">
+        <div className="absolute bottom-2 left-2 z-[9999] flex max-w-[calc(100%-1rem)] items-center gap-1 overflow-x-auto rounded-lg border bg-card/80 px-2 py-1.5 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/60">
           {windows.map((win) => {
             const tool = getTool(win.toolId);
             const Icon = tool?.icon;
@@ -114,7 +112,7 @@ function DesktopWorkspace() {
                 type="button"
                 onClick={() => (win.minimized ? restoreWindow(win.id) : focusWindow(win.id))}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs",
+                  "flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs",
                   active
                     ? "border-primary/40 bg-primary/10 text-foreground"
                     : "border-transparent bg-muted/60 text-muted-foreground hover:bg-muted",
