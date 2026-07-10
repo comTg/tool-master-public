@@ -298,22 +298,44 @@ function WhipOverlay({ strike }: { strike: StrikeState }) {
   );
 }
 
-// 命中时随机播放的真实受击音效（放在 public/audio 下，仅本地加载）。
+// 本地音效（放在 public/audio 下，仅本地加载）。
+const WHIP_SWING_SOUND_URL = "/audio/xiu_pia.mp3";
+// xiu_pia 文件里“啪”的峰值约在 0.3s 处；据此把破空声的爆点对齐到视觉命中时刻。
+const XIU_PIA_CRACK_OFFSET = 0.3;
 const HURT_SOUND_URLS = ["/audio/man_hurt_1.mp3", "/audio/man_hurt_2.mp3"];
+// 受击惨叫比“啪”稍晚一点播放，形成“打中 → 惨叫”的先后层次。
+const HURT_SOUND_DELAY = 0.12;
+let whipSwingBuffer: AudioBuffer | null = null;
 let hurtSoundBuffers: AudioBuffer[] = [];
-let hurtSoundLoadStarted = false;
+let soundLoadStarted = false;
 
-// 首次拿到 AudioContext（用户手势后）时预解码受击音效；失败则回退到合成鞭击声。
-function preloadHurtSounds(context: AudioContext) {
-  if (hurtSoundLoadStarted) return;
-  hurtSoundLoadStarted = true;
-  void Promise.all(
-    HURT_SOUND_URLS.map(async (url) => {
-      const response = await fetch(url);
-      const encoded = await response.arrayBuffer();
-      return await context.decodeAudioData(encoded);
-    }),
-  )
+// 进入页面即预解码全部音效，不必等用户触发。
+// 优先用 OfflineAudioContext 解码：无需用户手势即可完成，也不会触发浏览器自动播放警告；
+// 缺少该 API 时回退到共享的在线 AudioContext。
+function preloadWhipSounds() {
+  if (soundLoadStarted) return;
+  soundLoadStarted = true;
+  const OfflineCtx =
+    window.OfflineAudioContext ??
+    (window as typeof window & { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+  const decodeContext: BaseAudioContext | null = OfflineCtx ? new OfflineCtx(1, 1, 44100) : getSharedAudioContext();
+  if (!decodeContext) {
+    soundLoadStarted = false;
+    return;
+  }
+  const decode = async (url: string) => {
+    const response = await fetch(url);
+    const encoded = await response.arrayBuffer();
+    return decodeContext.decodeAudioData(encoded);
+  };
+  void decode(WHIP_SWING_SOUND_URL)
+    .then((buffer) => {
+      whipSwingBuffer = buffer;
+    })
+    .catch(() => {
+      whipSwingBuffer = null;
+    });
+  void Promise.all(HURT_SOUND_URLS.map(decode))
     .then((buffers) => {
       hurtSoundBuffers = buffers;
     })
@@ -335,7 +357,7 @@ function getSharedAudioContext(): AudioContext | null {
       sharedAudioContext = new AudioContextClass();
     }
     void sharedAudioContext.resume();
-    preloadHurtSounds(sharedAudioContext);
+    preloadWhipSounds();
     return sharedAudioContext;
   } catch {
     return null;
@@ -349,30 +371,28 @@ function playWhipSound(power: number, speed = 1) {
     const now = context.currentTime;
     const impactAt = now + WHIP_IMPACT_MS / speed / 1000;
 
-    const swoosh = context.createOscillator();
-    const swooshGain = context.createGain();
-    swoosh.type = "sawtooth";
-    swoosh.frequency.setValueAtTime(90, now);
-    swoosh.frequency.exponentialRampToValueAtTime(520 * power, impactAt);
-    swooshGain.gain.setValueAtTime(0.0001, now);
-    // 加速后命中更早，钳制斜坡终点始终晚于起点，避免 Web Audio 抛出时间倒序错误。
-    swooshGain.gain.exponentialRampToValueAtTime(0.045, Math.max(now + 0.01, impactAt - 0.06));
-    swooshGain.gain.exponentialRampToValueAtTime(0.0001, impactAt);
-    swoosh.connect(swooshGain).connect(context.destination);
-    swoosh.start(now);
-    swoosh.stop(impactAt + 0.02);
-
-    if (hurtSoundBuffers.length > 0) {
-      // 命中瞬间随机播放一条真实受击音效。
-      const buffer = hurtSoundBuffers[Math.floor(Math.random() * hurtSoundBuffers.length)];
-      const hurt = context.createBufferSource();
-      const hurtGain = context.createGain();
-      hurt.buffer = buffer;
-      hurtGain.gain.value = 0.9;
-      hurt.connect(hurtGain).connect(context.destination);
-      hurt.start(impactAt);
+    // 鞭子破空声（咻啪）：优先用真实音效，并把文件里的“啪”对齐到命中时刻。
+    if (whipSwingBuffer) {
+      const swing = context.createBufferSource();
+      const swingGain = context.createGain();
+      swing.buffer = whipSwingBuffer;
+      swingGain.gain.value = 0.9;
+      swing.connect(swingGain).connect(context.destination);
+      swing.start(Math.max(now, impactAt - XIU_PIA_CRACK_OFFSET));
     } else {
-      // 音效尚未加载完成（或加载失败）时，回退到合成鞭击声。
+      // 未加载完成（或加载失败）时，回退到合成“嗖 + 啪”。
+      const swoosh = context.createOscillator();
+      const swooshGain = context.createGain();
+      swoosh.type = "sawtooth";
+      swoosh.frequency.setValueAtTime(90, now);
+      swoosh.frequency.exponentialRampToValueAtTime(520 * power, impactAt);
+      swooshGain.gain.setValueAtTime(0.0001, now);
+      swooshGain.gain.exponentialRampToValueAtTime(0.045, Math.max(now + 0.01, impactAt - 0.06));
+      swooshGain.gain.exponentialRampToValueAtTime(0.0001, impactAt);
+      swoosh.connect(swooshGain).connect(context.destination);
+      swoosh.start(now);
+      swoosh.stop(impactAt + 0.02);
+
       const sampleRate = context.sampleRate;
       const crackBuffer = context.createBuffer(1, Math.floor(sampleRate * 0.11), sampleRate);
       const data = crackBuffer.getChannelData(0);
@@ -389,6 +409,17 @@ function playWhipSound(power: number, speed = 1) {
       crackGain.gain.value = Math.min(0.55, 0.3 * power);
       crack.connect(crackFilter).connect(crackGain).connect(context.destination);
       crack.start(impactAt);
+    }
+
+    // 命中瞬间叠加一条随机真实受击音效。
+    if (hurtSoundBuffers.length > 0) {
+      const buffer = hurtSoundBuffers[Math.floor(Math.random() * hurtSoundBuffers.length)];
+      const hurt = context.createBufferSource();
+      const hurtGain = context.createGain();
+      hurt.buffer = buffer;
+      hurtGain.gain.value = 0.9;
+      hurt.connect(hurtGain).connect(context.destination);
+      hurt.start(impactAt + HURT_SOUND_DELAY);
     }
   } catch {
     // 浏览器禁用 Web Audio 时保留视觉效果，不打断交互。
@@ -417,6 +448,11 @@ export default function WhipReliefPage() {
   soundEnabledRef.current = soundEnabled;
   const targetPointRef = useRef(targetPoint);
   targetPointRef.current = targetPoint;
+
+  // 进入页面即预加载音效，避免首次挥鞭时才去下载/解码。
+  useEffect(() => {
+    preloadWhipSounds();
+  }, []);
 
   useEffect(() => {
     return () => {
