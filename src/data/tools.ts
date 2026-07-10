@@ -254,6 +254,14 @@ export const ToolApp = [
         iconColor: "text-cyan-600",
       },
       {
+        title: "图片拼接 / 长图",
+        description: "多图拖拽排序后横向、纵向或网格拼接，纯浏览器本地处理不上传",
+        icon: Images,
+        href: "/tool/image-stitcher",
+        bgColor: "bg-blue-50",
+        iconColor: "text-blue-600",
+      },
+      {
         title: "批量图片水印",
         description: "批量添加文字或图片水印，支持 ZIP 打包下载，全程本地处理不上传",
         icon: Stamp,

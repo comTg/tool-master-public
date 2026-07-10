@@ -1,4 +1,5 @@
 "use client";
+import ToolApp from "@/data/tools";
 // 工作台工具注册表：从 src/data/tools.ts 的 ToolApp 自动派生每个工具的元信息，
 // 并决定其在浮动窗口里的渲染模式：
 //   - component：登记了懒加载器的「自包含、无全局 window 监听或可门控」的轻/中量工具，
@@ -6,9 +7,8 @@
 //   - iframe：未登记加载器的工具一律回退 iframe 完全隔离（独立 window/Worker/DOM），
 //     用于重量级或依赖全局监听的工具（白板、代码运行、键盘测试、地图等）。
 // 新增工具时：默认即为 iframe 可用；若确认安全再来这里加一行 component 加载器即可。
-import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { type ComponentType, type LazyExoticComponent, lazy } from "react";
 import type { ElementType } from "react";
-import ToolApp from "@/data/tools";
 
 export type ToolRenderMode = "component" | "iframe";
 
@@ -27,10 +27,12 @@ export interface ToolMeta {
   defaultSize: { width: number; height: number };
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // 组件模式加载器。直接懒加载各工具的 page 模块（其默认导出即为纯客户端工具组件）。
 // 未在此登记的工具会自动回退 iframe 模式。
-const COMPONENT_LOADERS: Record<string, (() => Promise<{ default: ComponentType<any> }>) | undefined> = {
+const COMPONENT_LOADERS: Record<
+  string,
+  (() => Promise<{ default: ComponentType<Record<string, never>> }>) | undefined
+> = {
   calculator: () => import("@/app/tool/calculator/page"),
   "mortgage-calculator": () => import("@/app/tool/mortgage-calculator/page"),
   "color-converter": () => import("@/app/tool/color-converter/page"),
@@ -58,6 +60,7 @@ const COMPONENT_LOADERS: Record<string, (() => Promise<{ default: ComponentType<
   "svg-png-converter": () => import("@/app/tool/svg-png-converter/page"),
   "image-adjuster": () => import("@/app/tool/image-adjuster/page"),
   "image-splitter": () => import("@/app/tool/image-splitter/page"),
+  "image-stitcher": () => import("@/app/tool/image-stitcher/page"),
   "image-watermark": () => import("@/app/tool/image-watermark/page"),
   "image-exif": () => import("@/app/tool/image-exif/page"),
   "glitch-art": () => import("@/app/tool/glitch-art/page"),
@@ -65,7 +68,6 @@ const COMPONENT_LOADERS: Record<string, (() => Promise<{ default: ComponentType<
   // kanban 的 page 是 Server Component，直接引其内部客户端组件（具名导出转 default）。
   kanban: () => import("@/components/tool/kanban/KanbanBoard").then((m) => ({ default: m.KanbanBoard })),
 };
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // 每个工具的默认窗口尺寸（重工具给大一点，其余用 DEFAULT_SIZE）。
 const DEFAULT_SIZE = { width: 760, height: 560 };
@@ -83,6 +85,7 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   calculator: { width: 640, height: 620 },
   "image-compress": { width: 460, height: 660 },
   "image-watermark": { width: 1020, height: 700 },
+  "image-stitcher": { width: 1020, height: 700 },
 };
 
 function toId(href: string): string {
