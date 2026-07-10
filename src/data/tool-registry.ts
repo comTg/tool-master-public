@@ -30,10 +30,7 @@ export interface ToolMeta {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // 组件模式加载器。直接懒加载各工具的 page 模块（其默认导出即为纯客户端工具组件）。
 // 未在此登记的工具会自动回退 iframe 模式。
-const COMPONENT_LOADERS: Record<
-  string,
-  (() => Promise<{ default: ComponentType<any> }>) | undefined
-> = {
+const COMPONENT_LOADERS: Record<string, (() => Promise<{ default: ComponentType<any> }>) | undefined> = {
   calculator: () => import("@/app/tool/calculator/page"),
   "mortgage-calculator": () => import("@/app/tool/mortgage-calculator/page"),
   "color-converter": () => import("@/app/tool/color-converter/page"),
@@ -48,8 +45,10 @@ const COMPONENT_LOADERS: Record<
   "text-compare": () => import("@/components/code-compare/CodeCompareContainer"),
   "json-formatter": () => import("@/app/tool/json-formatter/page"),
   "markdown-converter": () => import("@/app/tool/markdown-converter/page"),
+  "csv-json-converter": () => import("@/app/tool/csv-json-converter/page"),
   "pdf-merge": () => import("@/app/tool/pdf-merge/page"),
   "pdf-split": () => import("@/app/tool/pdf-split/page"),
+  "pdf-organizer": () => import("@/app/tool/pdf-organizer/page"),
   "pdf-image": () => import("@/app/tool/pdf-image/page"),
   "local-translator": () => import("@/app/tool/local-translator/page"),
   "note-list": () => import("@/app/tool/note-list/page"),
@@ -59,12 +58,12 @@ const COMPONENT_LOADERS: Record<
   "svg-png-converter": () => import("@/app/tool/svg-png-converter/page"),
   "image-adjuster": () => import("@/app/tool/image-adjuster/page"),
   "image-splitter": () => import("@/app/tool/image-splitter/page"),
+  "image-watermark": () => import("@/app/tool/image-watermark/page"),
   "image-exif": () => import("@/app/tool/image-exif/page"),
   "glitch-art": () => import("@/app/tool/glitch-art/page"),
   "svg-path-generator": () => import("@/app/tool/svg-path-generator/page"),
   // kanban 的 page 是 Server Component，直接引其内部客户端组件（具名导出转 default）。
-  kanban: () =>
-    import("@/components/tool/kanban/KanbanBoard").then((m) => ({ default: m.KanbanBoard })),
+  kanban: () => import("@/components/tool/kanban/KanbanBoard").then((m) => ({ default: m.KanbanBoard })),
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -77,10 +76,13 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   kanban: { width: 960, height: 640 },
   "pdf-merge": { width: 880, height: 640 },
   "pdf-split": { width: 900, height: 660 },
+  "pdf-organizer": { width: 980, height: 700 },
   "pdf-image": { width: 900, height: 660 },
   "markdown-converter": { width: 960, height: 640 },
+  "csv-json-converter": { width: 1020, height: 700 },
   calculator: { width: 640, height: 620 },
   "image-compress": { width: 460, height: 660 },
+  "image-watermark": { width: 1020, height: 700 },
 };
 
 function toId(href: string): string {
@@ -128,7 +130,5 @@ export const TOOL_CATEGORIES: ToolCategory[] = ToolApp.map((cat) => ({
   id: cat.id,
   title: cat.title,
   icon: cat.icon,
-  tools: cat.list
-    .map((app) => getTool(toId(app.href)))
-    .filter((t): t is ToolMeta => Boolean(t)),
+  tools: cat.list.map((app) => getTool(toId(app.href))).filter((t): t is ToolMeta => Boolean(t)),
 }));
