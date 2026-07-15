@@ -84,6 +84,24 @@ const FRENZY_MESSAGES = [
 // 间隔略大于加速后的命中时间（≈930ms/3），确保每一鞭的“啪”都能被看到。
 const FRENZY_SPEED = 3;
 const FRENZY_INTERVAL_MS = 450;
+const CHARGE_DURATION_MS = 1300;
+// 蓄力超过约 2/3 后进入“高怒气”视觉阶段，接近满蓄力时再升级为爆气状态。
+const HIGH_RAGE_THRESHOLD = 0.68;
+const OVERDRIVE_THRESHOLD = 0.92;
+const RAGE_PARTICLES = [
+  { left: 8, delay: -0.08, duration: 0.76, drift: -7, size: 3 },
+  { left: 15, delay: -0.44, duration: 0.9, drift: 11, size: 4 },
+  { left: 23, delay: -0.2, duration: 0.7, drift: -12, size: 2 },
+  { left: 31, delay: -0.62, duration: 0.86, drift: 8, size: 5 },
+  { left: 39, delay: -0.31, duration: 0.68, drift: -5, size: 3 },
+  { left: 47, delay: -0.72, duration: 0.82, drift: 13, size: 3 },
+  { left: 55, delay: -0.12, duration: 0.74, drift: -9, size: 4 },
+  { left: 63, delay: -0.52, duration: 0.94, drift: 6, size: 2 },
+  { left: 71, delay: -0.26, duration: 0.72, drift: -13, size: 5 },
+  { left: 79, delay: -0.68, duration: 0.84, drift: 10, size: 3 },
+  { left: 87, delay: -0.36, duration: 0.78, drift: -6, size: 4 },
+  { left: 94, delay: -0.58, duration: 0.88, drift: 8, size: 2 },
+] as const;
 
 function PixelPerson({ gender }: { gender: "male" | "female" }) {
   const isFemale = gender === "female";
@@ -302,9 +320,9 @@ function WhipOverlay({ strike }: { strike: StrikeState }) {
 const WHIP_SWING_SOUND_URL = "/audio/xiu_pia.mp3";
 // xiu_pia 文件里“啪”的峰值约在 0.3s 处；据此把破空声的爆点对齐到视觉命中时刻。
 const XIU_PIA_CRACK_OFFSET = 0.3;
-const HURT_SOUND_URLS = ["/audio/man_hurt_1.mp3", "/audio/man_hurt_2.mp3"];
+const HURT_SOUND_URLS = ["/audio/man_hurt_2.mp3"];
 // 受击惨叫比“啪”稍晚一点播放，形成“打中 → 惨叫”的先后层次。
-const HURT_SOUND_DELAY = 0.12;
+const HURT_SOUND_DELAY = 0.42;
 let whipSwingBuffer: AudioBuffer | null = null;
 let hurtSoundBuffers: AudioBuffer[] = [];
 let soundLoadStarted = false;
@@ -472,7 +490,10 @@ export default function WhipReliefPage() {
     const tick = () => {
       const startedAt = chargeStartRef.current;
       if (startedAt == null) return;
-      setChargeProgress(Math.min(1, (performance.now() - startedAt) / 1300));
+      const progress = Math.min(1, (performance.now() - startedAt) / CHARGE_DURATION_MS);
+      setChargeProgress(progress);
+      // 蓄满后停在 100% 保持爆气画面，等待用户松手确认进入狂暴模式。
+      if (progress >= 1) return;
       animationFrame = requestAnimationFrame(tick);
     };
     animationFrame = requestAnimationFrame(tick);
@@ -480,6 +501,10 @@ export default function WhipReliefPage() {
   }, [charging]);
 
   const displayName = personName.trim() || "无名小人";
+  const highRage = charging && chargeProgress >= HIGH_RAGE_THRESHOLD;
+  const overdrive = charging && chargeProgress >= OVERDRIVE_THRESHOLD;
+  // 视觉强度从按下开始直接跟随蓄力进度，避免跨过阈值时整套爆气效果突然出现。
+  const rageIntensity = charging ? chargeProgress : 0;
 
   // 统一的发鞭出口：递增唯一 id 与计数，更新文案并播放音效。用 ref 读取最新值以保持稳定引用。
   const commitStrike = useCallback((power: number, target: WhipPoint, speed: number, frenzyMode: boolean) => {
@@ -568,6 +593,10 @@ export default function WhipReliefPage() {
       event.currentTarget.releasePointerCapture(event.pointerId);
     } catch {
       // pointer 已被浏览器释放时无需额外处理。
+    }
+    if (duration >= CHARGE_DURATION_MS) {
+      setFrenzy(true);
+      return;
     }
     fireWhip(getWhipPower(duration));
   };
@@ -759,7 +788,20 @@ export default function WhipReliefPage() {
           <Card className="min-w-0 gap-3 overflow-hidden p-3 sm:p-4">
             <button
               type="button"
-              className="whip-relief-stage relative block aspect-[600/430] w-full min-w-0 cursor-crosshair overflow-hidden rounded-xl border bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.14),_transparent_44%),linear-gradient(180deg,hsl(var(--muted)/.72),hsl(var(--background)))] text-left text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "whip-relief-stage relative block aspect-[600/430] w-full min-w-0 cursor-crosshair overflow-hidden rounded-xl border bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.14),_transparent_44%),linear-gradient(180deg,hsl(var(--muted)/.72),hsl(var(--background)))] text-left text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                charging && "whip-relief-stage-charging",
+                highRage && "whip-relief-stage-rage",
+                overdrive && "whip-relief-stage-overdrive",
+              )}
+              style={
+                {
+                  "--charge-progress": chargeProgress,
+                  "--rage-intensity": rageIntensity,
+                  "--rage-aura-width": `${Math.min(72, characterScale * 1.85)}%`,
+                  "--rage-aura-height": `${Math.min(90, characterScale * 2.7)}%`,
+                } as CSSProperties
+              }
               aria-label={`点击画面指定位置鞭打${displayName}`}
               disabled={!frenzy && Boolean(strike)}
               onClick={handleStageClick}
@@ -767,8 +809,123 @@ export default function WhipReliefPage() {
               <div className="whip-relief-pixel-grid absolute inset-0 opacity-35" />
               <div className="absolute inset-x-0 bottom-0 h-[22%] border-t bg-amber-950/5 dark:bg-amber-100/5" />
 
+              {charging && (
+                <div className="whip-relief-charge-atmosphere" aria-hidden="true">
+                  <span className="whip-relief-rage-rays" />
+                  <svg
+                    className="whip-relief-rage-aura"
+                    viewBox="0 0 320 380"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <defs>
+                      <linearGradient id="whip-rage-outer" x1="0" y1="1" x2="0" y2="0">
+                        <stop offset="0%" stopColor="#dc2626" stopOpacity="0.92" />
+                        <stop offset="34%" stopColor="#f97316" stopOpacity="0.96" />
+                        <stop offset="72%" stopColor="#facc15" stopOpacity="0.88" />
+                        <stop offset="100%" stopColor="#fff7ae" stopOpacity="0.35" />
+                      </linearGradient>
+                      <linearGradient id="whip-rage-middle" x1="0" y1="1" x2="0" y2="0">
+                        <stop offset="0%" stopColor="#f97316" stopOpacity="0.95" />
+                        <stop offset="46%" stopColor="#facc15" stopOpacity="0.96" />
+                        <stop offset="82%" stopColor="#fef08a" stopOpacity="0.9" />
+                        <stop offset="100%" stopColor="#ffffff" stopOpacity="0.5" />
+                      </linearGradient>
+                      <linearGradient id="whip-rage-core" x1="0" y1="1" x2="0" y2="0">
+                        <stop offset="0%" stopColor="#facc15" stopOpacity="0.9" />
+                        <stop offset="55%" stopColor="#fff7ae" stopOpacity="0.96" />
+                        <stop offset="100%" stopColor="#ffffff" stopOpacity="0.82" />
+                      </linearGradient>
+                      <filter id="whip-rage-warp" x="-30%" y="-15%" width="160%" height="125%">
+                        <feTurbulence
+                          type="fractalNoise"
+                          baseFrequency="0.012 0.045"
+                          numOctaves="2"
+                          seed="8"
+                          result="rageNoise"
+                        />
+                        <feDisplacementMap
+                          in="SourceGraphic"
+                          in2="rageNoise"
+                          scale="14"
+                          xChannelSelector="R"
+                          yChannelSelector="B"
+                        />
+                      </filter>
+                    </defs>
+
+                    <g className="whip-relief-rage-flame-outer" filter="url(#whip-rage-warp)">
+                      <path
+                        d="M31 365 C13 335 27 306 57 281 C31 254 51 224 79 204 C54 174 81 143 106 124 C91 96 121 78 133 48 C141 29 148 12 155 2 C172 31 179 61 174 90 C205 66 220 109 205 142 C241 121 249 172 226 202 C263 181 276 232 247 263 C291 249 303 304 269 328 C283 341 287 354 283 367 Z"
+                        fill="url(#whip-rage-outer)"
+                      />
+                      <path
+                        className="whip-relief-rage-flame-tongue whip-relief-rage-flame-tongue-left"
+                        d="M92 347 C63 314 72 280 91 253 C73 219 94 184 112 157 C104 202 132 226 115 258 C133 292 119 324 92 347 Z"
+                        fill="url(#whip-rage-middle)"
+                      />
+                      <path
+                        className="whip-relief-rage-flame-tongue whip-relief-rage-flame-tongue-right"
+                        d="M226 347 C253 312 242 278 225 249 C243 216 223 183 205 153 C214 201 187 223 203 258 C185 292 198 324 226 347 Z"
+                        fill="url(#whip-rage-middle)"
+                      />
+                      <path
+                        className="whip-relief-rage-side-flame whip-relief-rage-side-flame-left"
+                        d="M80 356 C53 348 39 323 25 290 C47 303 61 301 82 272 C74 308 89 335 80 356 Z"
+                        fill="url(#whip-rage-outer)"
+                      />
+                      <path
+                        className="whip-relief-rage-side-flame whip-relief-rage-side-flame-right"
+                        d="M239 356 C267 348 282 321 296 286 C273 300 258 299 236 269 C245 307 230 335 239 356 Z"
+                        fill="url(#whip-rage-outer)"
+                      />
+                    </g>
+
+                    <g className="whip-relief-rage-flame-middle" filter="url(#whip-rage-warp)">
+                      <path
+                        d="M66 366 C47 332 72 301 96 278 C74 248 102 217 121 196 C101 164 129 135 143 107 C151 90 154 68 157 44 C178 79 184 108 176 137 C205 123 212 166 195 195 C224 185 232 230 208 256 C239 257 246 303 218 326 C231 340 235 354 231 366 Z"
+                        fill="url(#whip-rage-middle)"
+                      />
+                    </g>
+
+                    <g className="whip-relief-rage-flame-core">
+                      <path
+                        d="M105 366 C88 335 111 306 130 282 C111 255 137 229 146 204 C153 183 155 156 159 132 C178 163 183 190 174 216 C198 207 205 243 189 266 C215 275 217 312 197 329 C207 343 210 355 207 366 Z"
+                        fill="url(#whip-rage-core)"
+                      />
+                    </g>
+
+                    <g className="whip-relief-rage-electric">
+                      <path d="M75 153 L54 179 L75 192 L45 224 L82 211" />
+                      <path d="M239 171 L261 190 L243 207 L274 229 L237 227" />
+                      <path d="M91 260 L69 274 L88 288 L64 312" />
+                    </g>
+                  </svg>
+                  <span className="whip-relief-rage-ground-flare" />
+                  <span className="whip-relief-rage-ring whip-relief-rage-ring-one" />
+                  <span className="whip-relief-rage-ring whip-relief-rage-ring-two" />
+                  <span className="whip-relief-rage-particles">
+                    {RAGE_PARTICLES.map((particle) => (
+                      <i
+                        key={particle.left}
+                        style={
+                          {
+                            "--particle-left": `${particle.left}%`,
+                            "--particle-delay": `${particle.delay}s`,
+                            "--particle-duration": `${particle.duration}s`,
+                            "--particle-drift": `${particle.drift}px`,
+                            "--particle-size": `${particle.size}px`,
+                          } as CSSProperties
+                        }
+                      />
+                    ))}
+                  </span>
+                </div>
+              )}
+
               <div
-                key={strike?.id ?? "idle"}
+                key={`target-${strike?.id ?? "idle"}`}
                 className={cn("whip-relief-target", strike && "whip-relief-target-hit")}
                 style={
                   {
@@ -779,7 +936,12 @@ export default function WhipReliefPage() {
                   } as CSSProperties
                 }
               >
-                <div className="whip-relief-character-frame">
+                <div
+                  className={cn(
+                    "whip-relief-character-frame",
+                    character === "upload" && "whip-relief-character-frame-upload",
+                  )}
+                >
                   {character === "upload" && uploadedUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- 使用本地 Blob URL，确保图片不上传。
                     <img
@@ -816,7 +978,11 @@ export default function WhipReliefPage() {
                 onPointerUp={handleChargeRelease}
                 onPointerCancel={cancelCharge}
                 onClick={handleKeyboardClick}
-                className="whip-relief-action relative h-11 flex-1 touch-none overflow-hidden bg-amber-500 text-amber-950 hover:bg-amber-400 sm:h-12"
+                className={cn(
+                  "whip-relief-action relative h-11 w-full shrink-0 touch-none overflow-hidden bg-amber-500 text-amber-950 hover:bg-amber-400 sm:h-12 sm:w-auto sm:flex-1",
+                  highRage && "whip-relief-action-rage",
+                  overdrive && "whip-relief-action-overdrive",
+                )}
                 style={{ "--charge-progress": chargeProgress } as CSSProperties}
               >
                 <span className="whip-relief-charge-fill" />
@@ -827,8 +993,10 @@ export default function WhipReliefPage() {
                     : strike
                       ? "正在挥鞭…"
                       : charging
-                        ? `蓄力 ${Math.round(chargeProgress * 100)}%`
-                        : "按住蓄力 · 松开鞭打"}
+                        ? chargeProgress >= 1
+                          ? "怒气爆表 100% · 松手狂暴"
+                          : `${overdrive ? "怒气爆表" : highRage ? "怒气高涨" : "蓄力"} ${Math.round(chargeProgress * 100)}%`
+                        : "按住蓄力 · 满怒松手狂暴"}
                 </span>
               </Button>
               <Button
@@ -869,7 +1037,8 @@ export default function WhipReliefPage() {
           </summary>
           <p className="mt-2 leading-relaxed">
             选择通用像素小人或上传图片，给它起个名字；点击人物任意部位会直接命中该位置，蓄力按钮会攻击最近一次选择的位置，长按约
-            1.3 秒可蓄满力。开启“狂暴模式”会以更快节奏对准最近一次落点自动连发，狂暴时点击画面可随时改变落点，再次点击按钮即停止。动画使用本地
+            1.3
+            秒达到满怒后，松开鼠标或手指才会进入狂暴模式；提前松手则按当前蓄力强度挥鞭。狂暴模式会以更快节奏对准最近一次落点自动连发，狂暴时点击画面可随时改变落点，再次点击按钮即停止。动画使用本地
             SVG 与软绳物理模拟，关闭页面后上传图片不会保留。
           </p>
         </details>
@@ -878,6 +1047,7 @@ export default function WhipReliefPage() {
       <style jsx global>{`
         .whip-relief-stage {
           isolation: isolate;
+          transition: border-color 180ms ease, box-shadow 180ms ease;
         }
 
         .whip-relief-stage:disabled {
@@ -889,6 +1059,214 @@ export default function WhipReliefPage() {
             linear-gradient(rgba(120, 94, 54, 0.12) 1px, transparent 1px),
             linear-gradient(90deg, rgba(120, 94, 54, 0.12) 1px, transparent 1px);
           background-size: 18px 18px;
+        }
+
+        .whip-relief-charge-atmosphere {
+          position: absolute;
+          z-index: 2;
+          inset: 0;
+          overflow: hidden;
+          opacity: clamp(0, var(--charge-progress, 0), 1);
+          pointer-events: none;
+          transition: opacity 40ms linear;
+        }
+
+        .whip-relief-charge-atmosphere::before,
+        .whip-relief-charge-atmosphere::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: 0;
+        }
+
+        .whip-relief-charge-atmosphere::before {
+          background: radial-gradient(
+            ellipse at 46.333% 57%,
+            rgba(255, 255, 255, 0.72) 0,
+            rgba(254, 240, 138, 0.32) 18%,
+            rgba(249, 115, 22, 0.12) 38%,
+            transparent 66%
+          );
+        }
+
+        .whip-relief-charge-atmosphere::after {
+          background-image:
+            linear-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.075) 1px, transparent 1px),
+            radial-gradient(ellipse at 46.333% 54%, transparent 23%, rgba(67, 20, 7, 0.16) 66%, rgba(10, 12, 16, 0.48)),
+            linear-gradient(180deg, #24272c 0%, #13161b 68%, #1d120d 100%);
+          background-size: 18px 18px, 18px 18px, 100% 100%, 100% 100%;
+          box-shadow:
+            inset 0 0 32px rgba(0, 0, 0, 0.42),
+            inset 0 -24px 32px rgba(124, 45, 18, 0.24);
+          opacity: 0.98;
+        }
+
+        .whip-relief-rage-rays {
+          position: absolute;
+          z-index: 1;
+          inset: 5% 17%;
+          background: repeating-linear-gradient(
+            100deg,
+            transparent 0 15px,
+            rgba(255, 247, 174, 0.3) 17px,
+            transparent 19px 31px
+          );
+          mask-image: radial-gradient(ellipse at 46.333% 56%, #000 0 25%, transparent 70%);
+          filter: blur(0.7px);
+          opacity: calc(0.16 + var(--rage-intensity, 0) * 0.34);
+          animation: whip-relief-rage-rays 520ms linear infinite;
+        }
+
+        .whip-relief-rage-aura {
+          position: absolute;
+          z-index: 2;
+          left: 46.333%;
+          top: 53.488%;
+          width: var(--rage-aura-width, 52%);
+          height: var(--rage-aura-height, 76%);
+          transform: translate(-50%, -55%) scale(calc(0.72 + var(--charge-progress, 0) * 0.28));
+          transform-origin: 50% 100%;
+          overflow: visible;
+          filter:
+            drop-shadow(0 0 4px rgba(255, 255, 255, 0.92))
+            drop-shadow(0 0 11px rgba(250, 204, 21, 0.88))
+            drop-shadow(0 0 24px rgba(249, 115, 22, 0.68));
+          opacity: calc(0.78 + var(--rage-intensity, 0) * 0.22);
+        }
+
+        .whip-relief-rage-flame-outer,
+        .whip-relief-rage-flame-middle,
+        .whip-relief-rage-flame-core,
+        .whip-relief-rage-flame-tongue,
+        .whip-relief-rage-side-flame {
+          transform-box: fill-box;
+          transform-origin: 50% 100%;
+        }
+
+        .whip-relief-rage-flame-outer {
+          animation: whip-relief-rage-flame-outer 280ms ease-in-out infinite alternate;
+        }
+
+        .whip-relief-rage-flame-middle {
+          animation: whip-relief-rage-flame-middle 220ms ease-in-out -90ms infinite alternate;
+        }
+
+        .whip-relief-rage-flame-core {
+          filter: drop-shadow(0 0 7px white);
+          animation: whip-relief-rage-flame-core 180ms ease-in-out -40ms infinite alternate;
+        }
+
+        .whip-relief-rage-flame-tongue-left {
+          transform-origin: 70% 100%;
+          animation: whip-relief-rage-tongue-left 250ms ease-in-out -120ms infinite alternate;
+        }
+
+        .whip-relief-rage-flame-tongue-right {
+          transform-origin: 30% 100%;
+          animation: whip-relief-rage-tongue-right 230ms ease-in-out -60ms infinite alternate;
+        }
+
+        .whip-relief-rage-side-flame-left {
+          transform-origin: 100% 100%;
+          animation: whip-relief-rage-side-left 340ms ease-in-out -170ms infinite alternate;
+        }
+
+        .whip-relief-rage-side-flame-right {
+          transform-origin: 0% 100%;
+          animation: whip-relief-rage-side-right 310ms ease-in-out -80ms infinite alternate;
+        }
+
+        .whip-relief-rage-electric {
+          fill: none;
+          stroke: rgba(255, 255, 255, 0.95);
+          stroke-width: 2.2;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+          filter: drop-shadow(0 0 2px white) drop-shadow(0 0 5px #facc15);
+          vector-effect: non-scaling-stroke;
+        }
+
+        .whip-relief-rage-electric path {
+          stroke-dasharray: 7 4;
+          opacity: 0;
+          animation: whip-relief-rage-electric 520ms steps(2, end) infinite;
+        }
+
+        .whip-relief-rage-electric path:nth-child(2) {
+          animation-delay: -170ms;
+        }
+
+        .whip-relief-rage-electric path:nth-child(3) {
+          animation-delay: -340ms;
+        }
+
+        .whip-relief-rage-ground-flare {
+          position: absolute;
+          z-index: 2;
+          left: 46.333%;
+          top: 83%;
+          width: var(--rage-aura-width, 52%);
+          height: 13%;
+          transform: translate(-50%, -50%);
+          border-radius: 50%;
+          background: radial-gradient(ellipse, white 0 7%, #fde047 24%, rgba(249, 115, 22, 0.72) 48%, transparent 72%);
+          filter: blur(2px) drop-shadow(0 0 12px #f97316);
+          animation: whip-relief-rage-ground 300ms ease-in-out infinite alternate;
+        }
+
+        .whip-relief-rage-ring {
+          position: absolute;
+          z-index: 1;
+          left: 46.333%;
+          top: 83%;
+          width: var(--rage-aura-width, 52%);
+          height: 13%;
+          transform: translate(-50%, -50%);
+          border: clamp(1px, 0.35vw, 3px) solid rgba(254, 240, 138, 0.88);
+          border-radius: 50%;
+          box-shadow:
+            0 0 12px rgba(250, 204, 21, 0.8),
+            inset 0 0 12px rgba(250, 204, 21, 0.72);
+          opacity: 0;
+          animation: whip-relief-rage-ring 0.82s ease-out infinite;
+        }
+
+        .whip-relief-rage-ring-two {
+          animation-delay: -0.41s;
+        }
+
+        .whip-relief-rage-particles {
+          position: absolute;
+          z-index: 3;
+          left: 46.333%;
+          top: 53.488%;
+          width: var(--rage-aura-width, 52%);
+          height: var(--rage-aura-height, 76%);
+          transform: translate(-50%, -55%);
+        }
+
+        .whip-relief-rage-particles i {
+          position: absolute;
+          left: var(--particle-left);
+          bottom: 5%;
+          width: var(--particle-size);
+          height: calc(var(--particle-size) * 1.7);
+          border-radius: 999px 999px 40% 40%;
+          background: white;
+          box-shadow:
+            0 0 4px 1px rgba(255, 255, 255, 0.96),
+            0 0 9px 3px rgba(250, 204, 21, 0.88);
+          opacity: 0;
+          animation: whip-relief-rage-particle var(--particle-duration) ease-out var(--particle-delay) infinite;
+        }
+
+        .whip-relief-stage-rage .whip-relief-target:not(.whip-relief-target-hit) {
+          animation: whip-relief-rage-target 110ms steps(2, end) infinite;
+        }
+
+        .whip-relief-stage-overdrive .whip-relief-target:not(.whip-relief-target-hit) {
+          animation-duration: 72ms;
         }
 
         .whip-relief-target {
@@ -910,6 +1288,22 @@ export default function WhipReliefPage() {
           background: rgba(255, 255, 255, 0.7);
           box-shadow: 0 12px 24px rgba(77, 49, 21, 0.18);
           image-rendering: pixelated;
+        }
+
+        .whip-relief-stage-charging .whip-relief-character-frame {
+          overflow: visible;
+          border-color: rgba(255, 255, 255, calc(0.85 - var(--charge-progress, 0) * 0.85));
+          background: rgba(255, 255, 255, calc(0.7 - var(--charge-progress, 0) * 0.7));
+          box-shadow: 0 12px 24px rgba(77, 49, 21, calc(0.18 - var(--charge-progress, 0) * 0.18));
+        }
+
+        .whip-relief-stage-charging .whip-relief-character-frame-upload {
+          overflow: hidden;
+          border-color: rgba(254, 240, 138, calc(0.18 + var(--charge-progress, 0) * 0.3));
+          background: rgba(255, 255, 255, calc(0.7 - var(--charge-progress, 0) * 0.63));
+          box-shadow:
+            0 0 10px rgba(255, 255, 255, calc(var(--charge-progress, 0) * 0.34)),
+            0 0 22px rgba(250, 204, 21, calc(var(--charge-progress, 0) * 0.3));
         }
 
         .whip-relief-nameplate {
@@ -1044,6 +1438,114 @@ export default function WhipReliefPage() {
           transition: transform 60ms linear;
         }
 
+        .whip-relief-action-rage {
+          background: #ea580c !important;
+          color: white !important;
+          box-shadow:
+            0 0 0 2px rgba(254, 240, 138, 0.82),
+            0 0 18px rgba(249, 115, 22, 0.72);
+          text-shadow: 0 1px 2px rgba(127, 29, 29, 0.5);
+          animation: whip-relief-rage-button 0.36s ease-in-out infinite alternate;
+        }
+
+        .whip-relief-action-rage .whip-relief-charge-fill {
+          background: linear-gradient(90deg, rgba(250, 204, 21, 0.54), rgba(239, 68, 68, 0.92));
+        }
+
+        .whip-relief-action-rage::after {
+          content: "";
+          position: absolute;
+          inset: -70% -20%;
+          transform: translateX(-65%) rotate(18deg);
+          background: linear-gradient(90deg, transparent 42%, rgba(255, 255, 255, 0.74) 50%, transparent 58%);
+          animation: whip-relief-rage-button-sheen 0.65s linear infinite;
+        }
+
+        .whip-relief-action-overdrive {
+          background: #dc2626 !important;
+          box-shadow:
+            0 0 0 2px white,
+            0 0 10px #fde047,
+            0 0 25px rgba(220, 38, 38, 0.86);
+        }
+
+        @keyframes whip-relief-rage-rays {
+          from { background-position: 0 18px; transform: translateY(4px); }
+          to { background-position: 24px -22px; transform: translateY(-4px); }
+        }
+
+        @keyframes whip-relief-rage-flame-outer {
+          from { transform: scaleX(0.96) scaleY(1.015) skewX(-1.2deg); opacity: 0.88; }
+          to { transform: scaleX(1.035) scaleY(0.985) skewX(1.4deg); opacity: 1; }
+        }
+
+        @keyframes whip-relief-rage-flame-middle {
+          from { transform: translateX(-2px) scaleX(1.025) scaleY(0.98) skewX(1.5deg); }
+          to { transform: translateX(2px) scaleX(0.97) scaleY(1.025) skewX(-1deg); }
+        }
+
+        @keyframes whip-relief-rage-flame-core {
+          from { transform: translateY(2px) scaleX(0.94) scaleY(1.01); opacity: 0.8; }
+          to { transform: translateY(-2px) scaleX(1.06) scaleY(0.98); opacity: 1; }
+        }
+
+        @keyframes whip-relief-rage-tongue-left {
+          from { transform: rotate(2deg) scaleX(0.92) scaleY(0.98); opacity: 0.68; }
+          to { transform: rotate(-3deg) scaleX(1.08) scaleY(1.04); opacity: 0.96; }
+        }
+
+        @keyframes whip-relief-rage-tongue-right {
+          from { transform: rotate(-2deg) scaleX(0.94) scaleY(1.03); opacity: 0.72; }
+          to { transform: rotate(3deg) scaleX(1.06) scaleY(0.97); opacity: 1; }
+        }
+
+        @keyframes whip-relief-rage-side-left {
+          from { transform: rotate(3deg) scaleX(0.92); opacity: 0.72; }
+          to { transform: rotate(-5deg) scaleX(1.08); opacity: 1; }
+        }
+
+        @keyframes whip-relief-rage-side-right {
+          from { transform: rotate(-3deg) scaleX(0.93); opacity: 0.78; }
+          to { transform: rotate(5deg) scaleX(1.07); opacity: 1; }
+        }
+
+        @keyframes whip-relief-rage-ground {
+          from { transform: translate(-50%, -50%) scaleX(0.9); opacity: 0.72; }
+          to { transform: translate(-50%, -50%) scaleX(1.08); opacity: 1; }
+        }
+
+        @keyframes whip-relief-rage-ring {
+          0% { transform: translate(-50%, -50%) scaleX(0.45) scaleY(0.55); opacity: 0; }
+          20% { opacity: 0.72; }
+          100% { transform: translate(-50%, -50%) scaleX(1.5) scaleY(1.25); opacity: 0; }
+        }
+
+        @keyframes whip-relief-rage-particle {
+          0% { transform: translate(0, 12px) scale(0.25); opacity: 0; }
+          18% { opacity: 1; }
+          72% { opacity: 0.9; }
+          100% { transform: translate(var(--particle-drift), clamp(-86px, -16vw, -28px)) scale(0.05); opacity: 0; }
+        }
+
+        @keyframes whip-relief-rage-electric {
+          0%, 35%, 68%, 100% { opacity: 0; stroke-dashoffset: 0; }
+          40%, 61% { opacity: calc(0.38 + var(--rage-intensity, 0) * 0.62); stroke-dashoffset: -11; }
+        }
+
+        @keyframes whip-relief-rage-target {
+          0%, 100% { transform: translate(-50%, -50%) rotate(-0.7deg); }
+          50% { transform: translate(calc(-50% + 1.5px), calc(-50% - 1px)) rotate(0.7deg); }
+        }
+
+        @keyframes whip-relief-rage-button {
+          from { filter: saturate(1) brightness(1); }
+          to { filter: saturate(1.2) brightness(1.14); }
+        }
+
+        @keyframes whip-relief-rage-button-sheen {
+          to { transform: translateX(65%) rotate(18deg); }
+        }
+
         @keyframes whip-relief-flash {
           0%, 34%, 100% { opacity: 0; }
           42% { opacity: 1; }
@@ -1087,7 +1589,21 @@ export default function WhipReliefPage() {
         @media (prefers-reduced-motion: reduce) {
           .whip-relief-shake,
           .whip-relief-target-hit,
-          .whip-relief-frenzy-active { animation: none !important; }
+          .whip-relief-frenzy-active,
+          .whip-relief-stage-rage .whip-relief-target,
+          .whip-relief-charge-atmosphere,
+          .whip-relief-rage-flame-outer,
+          .whip-relief-rage-flame-middle,
+          .whip-relief-rage-flame-core,
+          .whip-relief-rage-flame-tongue,
+          .whip-relief-rage-side-flame,
+          .whip-relief-rage-ground-flare,
+          .whip-relief-rage-ring,
+          .whip-relief-action-rage,
+          .whip-relief-action-rage::after { animation: none !important; }
+          .whip-relief-rage-rays,
+          .whip-relief-rage-electric,
+          .whip-relief-rage-particles { display: none !important; }
           .whip-relief-flash,
           .whip-relief-impact-word,
           .whip-relief-star { animation-duration: 0.22s !important; }
