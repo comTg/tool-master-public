@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Separator } from "@/components/ui/separator"
 import { toast } from "sonner"
+import { normalizeHexColor } from "@/lib/color-accessibility"
 
 // 将颜色显示区域拆分为单独组件
 const ColorDisplay = ({ format, value, formatLabel, onCopy, isCopied }: {
@@ -40,30 +41,6 @@ const ColorDisplay = ({ format, value, formatLabel, onCopy, isCopied }: {
     </div>
   </div>
 );
-
-// 颜色格式验证和规范化处理：合法返回规范化后的 #RRGGBB，非法返回 null（不再静默回退默认色）
-const normalizeColor = (inputColor: string): string | null => {
-  // 移除所有空格
-  let color = inputColor.trim();
-
-  // 检查是否有#前缀，如果没有则添加
-  if (!color.startsWith('#')) {
-    color = '#' + color;
-  }
-
-  // 处理简写形式 #RGB 转换为 #RRGGBB
-  if (/^#[0-9A-Fa-f]{3}$/.test(color)) {
-    color = '#' + color[1] + color[1] + color[2] + color[2] + color[3] + color[3];
-  }
-
-  // 验证是否为有效的6位十六进制颜色
-  if (/^#[0-9A-Fa-f]{6}$/.test(color)) {
-    return color.toLowerCase();
-  }
-
-  // 格式不正确
-  return null;
-};
 
 // 透明度输入统一 clamp 到 0–100，并对 NaN（如清空输入框）回退为 0
 const clampOpacity = (raw: number): number => {
@@ -161,7 +138,7 @@ export default function ColorConverter() {
 
     // 当输入长度至少为4时尝试验证颜色（#RGB 或更长）
     if (value.length >= 4) {
-      const normalizedColor = normalizeColor(value);
+      const normalizedColor = normalizeHexColor(value);
       if (normalizedColor) {
         setColor(normalizedColor);
         setIsValidColor(true);
@@ -173,7 +150,7 @@ export default function ColorConverter() {
 
   // 处理输入框失焦时验证颜色
   const handleColorInputBlur = () => {
-    const normalizedColor = normalizeColor(inputValue);
+    const normalizedColor = normalizeHexColor(inputValue);
     if (normalizedColor) {
       setColor(normalizedColor);
       setInputValue(normalizedColor);

@@ -7,6 +7,7 @@ import {
   Clock,
   Code,
   Code2,
+  Contrast,
   Copy,
   FileCode2,
   FileCog,
@@ -121,6 +122,14 @@ export const ToolApp = [
         href: "/tool/uuid-generator",
         bgColor: "bg-violet-50",
         iconColor: "text-violet-600",
+      },
+      {
+        title: "密码生成器与强度检测",
+        description: "生成可读密码与随机短语，估算熵值并提示弱口令风险，全程本地不保存",
+        icon: KeyRound,
+        href: "/tool/password-generator",
+        bgColor: "bg-emerald-50",
+        iconColor: "text-emerald-600",
       },
       {
         title: "URL 解析器",
@@ -249,8 +258,8 @@ export const ToolApp = [
         iconColor: "text-rose-600",
       },
       {
-        title: "二维码工具",
-        description: "支持二维码生成，二维码解码等",
+        title: "二维码美化与批量生成",
+        description: "支持 Logo、圆点样式、容错等级与 CSV 批量 ZIP 下载，纯浏览器本地处理不上传",
         icon: QrCode,
         href: "/tool/qr-code",
         bgColor: "bg-sky-50",
@@ -352,6 +361,14 @@ export const ToolApp = [
         href: "/tool/color-converter",
         bgColor: "bg-pink-50",
         iconColor: "text-pink-600",
+      },
+      {
+        title: "颜色无障碍检查器",
+        description: "计算 WCAG 对比度、AA/AAA 状态并给出可用替代前景色，纯本地计算不上传",
+        icon: Contrast,
+        href: "/tool/color-accessibility",
+        bgColor: "bg-indigo-50",
+        iconColor: "text-indigo-600",
       },
       {
         title: "SVG 路径生成",

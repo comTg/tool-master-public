@@ -36,6 +36,7 @@ const COMPONENT_LOADERS: Record<
   calculator: () => import("@/app/tool/calculator/page"),
   "mortgage-calculator": () => import("@/app/tool/mortgage-calculator/page"),
   "color-converter": () => import("@/app/tool/color-converter/page"),
+  "color-accessibility": () => import("@/app/tool/color-accessibility/page"),
   "timestamp-converter": () => import("@/app/tool/timestamp-converter/page"),
   "date-calculator": () => import("@/app/tool/date-calculator/page"),
   "unit-converter": () => import("@/app/tool/unit-converter/page"),
@@ -44,6 +45,7 @@ const COMPONENT_LOADERS: Record<
   "jwt-decoder": () => import("@/app/tool/jwt-decoder/page"),
   "cron-parser": () => import("@/app/tool/cron-parser/page"),
   "uuid-generator": () => import("@/app/tool/uuid-generator/page"),
+  "password-generator": () => import("@/app/tool/password-generator/page"),
   "url-parser": () => import("@/app/tool/url-parser/page"),
   "text-converter": () => import("@/app/tool/text-converter/page"),
   // text-compare 的 page 是 Server Component（导出 metadata），直接引其内部客户端组件。
@@ -102,6 +104,9 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "image-stitcher": { width: 1020, height: 700 },
   "favicon-generator": { width: 940, height: 680 },
   "whip-relief": { width: 920, height: 700 },
+  "password-generator": { width: 960, height: 700 },
+  "color-accessibility": { width: 960, height: 680 },
+  "qr-code": { width: 1020, height: 720 },
 };
 
 function toId(href: string): string {
