@@ -1,0 +1,146 @@
+import { PDFDocument, type PDFFont, type PDFPage, StandardFonts, degrees, rgb } from "pdf-lib";
+
+export type PdfMarkPosition =
+  | "top-left"
+  | "top-center"
+  | "top-right"
+  | "center"
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right";
+
+export interface PdfWatermarkOptions {
+  /** 是否添加自定义文字水印。 */
+  showWatermark: boolean;
+  /** 内置 Helvetica 字体仅保证支持基础拉丁字符；中文需在源 PDF 中预先制作为图片水印。 */
+  watermarkText: string;
+  watermarkPosition: PdfMarkPosition;
+  watermarkFontSize: number;
+  watermarkOpacity: number;
+  watermarkRotation: number;
+  watermarkColor: string;
+  /** 是否在每页添加 "1 / 12" 形式的页码。 */
+  showPageNumbers: boolean;
+  pageNumberPosition: PdfMarkPosition;
+  pageNumberFontSize: number;
+  pageNumberColor: string;
+}
+
+export interface PdfWatermarkResult {
+  bytes: Uint8Array;
+  pageCount: number;
+}
+
+function hexToRgb(value: string) {
+  const normalized = value.trim().replace(/^#/, "");
+  const expanded =
+    normalized.length === 3
+      ? normalized
+          .split("")
+          .map((part) => part.repeat(2))
+          .join("")
+      : normalized;
+  if (!/^[0-9a-fA-F]{6}$/.test(expanded)) {
+    throw new Error("颜色格式无效，请使用 #RRGGBB");
+  }
+  const number = Number.parseInt(expanded, 16);
+  return rgb(((number >> 16) & 255) / 255, ((number >> 8) & 255) / 255, (number & 255) / 255);
+}
+
+function assertBaseLatin(text: string) {
+  if (Array.from(text).some((character) => (character.codePointAt(0) ?? 0) > 255)) {
+    throw new Error("文字水印暂仅支持基础拉丁字符；可使用英文、数字和常见符号");
+  }
+}
+
+/** 根据九宫格位置计算文字左下角坐标，留出 36pt 安全边距。 */
+function getTextPosition(page: PDFPage, font: PDFFont, text: string, fontSize: number, position: PdfMarkPosition) {
+  const { width, height } = page.getSize();
+  const textWidth = font.widthOfTextAtSize(text, fontSize);
+  const textHeight = font.heightAtSize(fontSize);
+  const margin = 36;
+  const horizontal = position.endsWith("left")
+    ? margin
+    : position.endsWith("right")
+      ? width - textWidth - margin
+      : (width - textWidth) / 2;
+  const vertical = position.startsWith("top")
+    ? height - textHeight - margin
+    : position.startsWith("bottom")
+      ? margin
+      : (height - textHeight) / 2;
+  return { x: Math.max(0, horizontal), y: Math.max(0, vertical) };
+}
+
+function drawTextMark(
+  page: PDFPage,
+  font: PDFFont,
+  text: string,
+  fontSize: number,
+  position: PdfMarkPosition,
+  color: string,
+  opacity: number,
+  rotation = 0,
+) {
+  const { x, y } = getTextPosition(page, font, text, fontSize, position);
+  page.drawText(text, {
+    x,
+    y,
+    size: fontSize,
+    font,
+    color: hexToRgb(color),
+    opacity: Math.min(1, Math.max(0, opacity)),
+    rotate: degrees(rotation),
+  });
+}
+
+/**
+ * 将水印和页码写进 PDF 的每一页。处理仅在浏览器内存中完成，源文件不会被修改。
+ *
+ * pdf-lib 的标准字体不含中文等 CJK 字形，因此这里主动报出可理解的限制，避免生成
+ * 缺字或损坏的 PDF。页码使用纯数字，不受这一限制。
+ */
+export async function addPdfWatermark(bytes: ArrayBuffer, options: PdfWatermarkOptions): Promise<PdfWatermarkResult> {
+  if (!options.showWatermark && !options.showPageNumbers) {
+    throw new Error("请至少启用文字水印或页码");
+  }
+  if (options.showWatermark && !options.watermarkText.trim()) {
+    throw new Error("请填写水印文字");
+  }
+  if (options.showWatermark) assertBaseLatin(options.watermarkText);
+
+  const document = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  if (document.isEncrypted) {
+    throw new Error("该 PDF 已加密，无法添加水印或页码。请先去除密码后重试。");
+  }
+
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  const pages = document.getPages();
+  for (const [index, page] of pages.entries()) {
+    if (options.showWatermark) {
+      drawTextMark(
+        page,
+        font,
+        options.watermarkText,
+        options.watermarkFontSize,
+        options.watermarkPosition,
+        options.watermarkColor,
+        options.watermarkOpacity,
+        options.watermarkRotation,
+      );
+    }
+    if (options.showPageNumbers) {
+      drawTextMark(
+        page,
+        font,
+        `${index + 1} / ${pages.length}`,
+        options.pageNumberFontSize,
+        options.pageNumberPosition,
+        options.pageNumberColor,
+        1,
+      );
+    }
+  }
+
+  return { bytes: await document.save(), pageCount: pages.length };
+}

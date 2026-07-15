@@ -7,6 +7,7 @@ import {
   Clock,
   Code,
   Code2,
+  Copy,
   FileCode2,
   FileCog,
   FileImage,
@@ -153,6 +154,14 @@ export const ToolApp = [
         iconColor: "text-sky-600",
       },
       {
+        title: "Excel / CSV 表格清洗",
+        description: "筛选列、去空行、去重、排序并导出 Excel/CSV，纯浏览器本地处理不上传",
+        icon: Table,
+        href: "/tool/table-cleaner",
+        bgColor: "bg-emerald-50",
+        iconColor: "text-emerald-600",
+      },
+      {
         title: "PDF 合并",
         description: "多个 PDF 拖拽排序后合并为一个，纯浏览器本地处理不上传",
         icon: FileStack,
@@ -183,6 +192,14 @@ export const ToolApp = [
         href: "/tool/pdf-image",
         bgColor: "bg-indigo-50",
         iconColor: "text-indigo-600",
+      },
+      {
+        title: "PDF 水印 / 页码",
+        description: "为 PDF 添加文字水印与页码，纯浏览器本地处理不上传",
+        icon: Stamp,
+        href: "/tool/pdf-watermark",
+        bgColor: "bg-rose-50",
+        iconColor: "text-rose-600",
       },
       {
         title: "文本比较",
@@ -264,6 +281,14 @@ export const ToolApp = [
         href: "/tool/image-adjuster",
         bgColor: "bg-emerald-50",
         iconColor: "text-emerald-600",
+      },
+      {
+        title: "批量图片转换",
+        description: "多图转 JPEG、PNG、WebP，统一缩放并 ZIP 打包，纯浏览器本地处理不上传",
+        icon: Images,
+        href: "/tool/batch-image-converter",
+        bgColor: "bg-blue-50",
+        iconColor: "text-blue-600",
       },
       {
         title: "图片智能分割",
@@ -413,6 +438,14 @@ export const ToolApp = [
         href: "/tool/keyboard-tester",
         bgColor: "bg-red-50",
         iconColor: "text-red-600",
+      },
+      {
+        title: "文件查重器",
+        description: "按 SHA-256 精确识别重复文件内容，扫描仅在浏览器本地完成不上传",
+        icon: Copy,
+        href: "/tool/file-duplicates",
+        bgColor: "bg-cyan-50",
+        iconColor: "text-cyan-600",
       },
       {
         title: "地图展示",
