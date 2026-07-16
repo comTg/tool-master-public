@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build --no-lint",
+    "ffmpeg:assets": "node scripts/copy-ffmpeg-assets.mjs",
+    "dev": "pnpm ffmpeg:assets && next dev",
+    "build": "pnpm ffmpeg:assets && next build --no-lint",
     "start": "next start",
     "preinstall": "npx only-allow pnpm && pnpm --filter novel run build",
     "lint": "next lint"
@@ -31,6 +32,8 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@ducanh2912/next-pwa": "^10.2.9",
+    "@ffmpeg/core": "0.12.10",
+    "@ffmpeg/ffmpeg": "0.12.15",
     "@lezer/highlight": "1.2.1",
     "@monaco-editor/loader": "^1.5.0",
     "@radix-ui/react-alert-dialog": "^1.1.6",

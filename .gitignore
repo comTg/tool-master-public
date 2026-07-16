@@ -26,6 +26,9 @@
 /public/workbox-*.js.map
 /public/fallback-*.js
 
+# ffmpeg.wasm core assets (copied from node_modules before dev/build)
+/public/noprecache/ffmpeg/
+
 # production
 /build
 

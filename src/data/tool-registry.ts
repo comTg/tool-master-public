@@ -95,6 +95,8 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "markdown-converter": { width: 960, height: 640 },
   "csv-json-converter": { width: 1020, height: 700 },
   "table-cleaner": { width: 1080, height: 720 },
+  // FFmpeg Core、Worker 与虚拟文件系统占用较高，保持 iframe 隔离且不注册组件加载器。
+  "video-to-audio": { width: 980, height: 720 },
   "pdf-watermark": { width: 880, height: 660 },
   "batch-image-converter": { width: 980, height: 700 },
   "file-duplicates": { width: 900, height: 680 },
