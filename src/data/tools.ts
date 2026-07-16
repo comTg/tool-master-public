@@ -1,5 +1,7 @@
 import {
   ALargeSmall,
+  Archive,
+  Braces,
   Brush,
   Calculator,
   CalendarClock,
@@ -37,6 +39,7 @@ import {
   Regex,
   Ruler,
   ScanSearch,
+  ScanText,
   Scissors,
   Spline,
   Stamp,
@@ -68,6 +71,14 @@ export const ToolApp = [
         href: "/tool/json-formatter",
         bgColor: "bg-amber-50",
         iconColor: "text-amber-600",
+      },
+      {
+        title: "JSON 类型生成",
+        description: "从 JSON 推导 TypeScript interface/type，合并对象数组，本地处理不上传",
+        icon: Braces,
+        href: "/tool/json-type-generator",
+        bgColor: "bg-violet-50",
+        iconColor: "text-violet-600",
       },
       {
         title: "文本编解码",
@@ -237,6 +248,22 @@ export const ToolApp = [
         iconColor: "text-blue-600",
       },
       {
+        title: "本地 OCR 图片转文字",
+        description: "浏览器本地识别图片中的文字，图片不上传，首次使用会下载语言数据",
+        icon: ScanText,
+        href: "/tool/local-ocr",
+        bgColor: "bg-orange-50",
+        iconColor: "text-orange-600",
+      },
+      {
+        title: "ZIP 压缩 / 解压",
+        description: "创建 ZIP、查看目录并选择性提取，全程浏览器本地处理不上传",
+        icon: Archive,
+        href: "/tool/zip-tool",
+        bgColor: "bg-slate-50",
+        iconColor: "text-slate-600",
+      },
+      {
         title: "笔记列表",
         description: "支持记录笔记，展示笔记列表",
         icon: FileText,
@@ -300,6 +327,14 @@ export const ToolApp = [
         href: "/tool/batch-image-converter",
         bgColor: "bg-blue-50",
         iconColor: "text-blue-600",
+      },
+      {
+        title: "证件照排版",
+        description: "一寸、二寸等规格排版到 A4 纸，纯浏览器本地生成不上传",
+        icon: FileImage,
+        href: "/tool/id-photo-layout",
+        bgColor: "bg-pink-50",
+        iconColor: "text-pink-600",
       },
       {
         title: "图片智能分割",
