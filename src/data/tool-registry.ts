@@ -104,6 +104,7 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "local-ocr": { width: 920, height: 700 },
   // FFmpeg Core、Worker 与虚拟文件系统占用较高，保持 iframe 隔离且不注册组件加载器。
   "video-to-audio": { width: 980, height: 720 },
+  "video-transcoder": { width: 980, height: 720 },
   "pdf-watermark": { width: 880, height: 660 },
   "batch-image-converter": { width: 980, height: 700 },
   "id-photo-layout": { width: 980, height: 720 },

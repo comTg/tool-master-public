@@ -34,6 +34,7 @@ import {
   Link2,
   ListTodo,
   MapPinned,
+  MonitorPlay,
   Palette,
   QrCode,
   Regex,
@@ -391,6 +392,14 @@ export const ToolApp = [
     id: "media",
     icon: Clapperboard,
     list: [
+      {
+        title: "视频转码播放",
+        description: "将浏览器无法播放的视频转为 H.264/AAC MP4 并在线播放，纯浏览器本地处理不上传",
+        icon: MonitorPlay,
+        href: "/tool/video-transcoder",
+        bgColor: "bg-violet-50",
+        iconColor: "text-violet-600",
+      },
       {
         title: "视频提取音频",
         description: "从视频无损抽取原音轨，或转为 MP3、M4A、WAV，纯浏览器本地处理不上传",
