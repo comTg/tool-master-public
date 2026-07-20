@@ -69,6 +69,7 @@
     "dexie": "^4.0.11",
     "dexie-react-hooks": "^1.1.7",
     "exifr": "^7.1.3",
+    "fflate": "^0.8.3",
     "file-saver": "^2.0.5",
     "framer-motion": "^12.6.3",
     "gif.js": "^0.2.0",

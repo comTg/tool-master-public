@@ -12,6 +12,7 @@ import {
   Code2,
   Contrast,
   Copy,
+  FileArchive,
   FileAudio,
   FileCode2,
   FileCog,
@@ -263,6 +264,14 @@ export const ToolApp = [
         href: "/tool/zip-tool",
         bgColor: "bg-slate-50",
         iconColor: "text-slate-600",
+      },
+      {
+        title: "Word / Office 文档压缩",
+        description: "压缩 docx/xlsx/pptx 内的照片大幅缩小体积，文字排版不变，可处理超大文档，全程本地不上传",
+        icon: FileArchive,
+        href: "/tool/docx-compressor",
+        bgColor: "bg-indigo-50",
+        iconColor: "text-indigo-600",
       },
       {
         title: "笔记列表",
