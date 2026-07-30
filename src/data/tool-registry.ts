@@ -105,6 +105,7 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   // FFmpeg Core、Worker 与虚拟文件系统占用较高，保持 iframe 隔离且不注册组件加载器。
   "video-to-audio": { width: 980, height: 720 },
   "video-transcoder": { width: 980, height: 720 },
+  "video-compare": { width: 1060, height: 760 },
   // 处理超大 Office 文档（可能 1GB+），使用 iframe 隔离内存，不注册组件加载器。
   "docx-compressor": { width: 920, height: 720 },
   // 依赖 document 级 paste 监听，保持 iframe 隔离，避免抢走工作台内其他窗口的粘贴事件。

@@ -32,6 +32,7 @@ import {
   Keyboard,
   Landmark,
   Languages,
+  Layers,
   LayoutDashboard,
   Link2,
   ListTodo,
@@ -417,6 +418,14 @@ export const ToolApp = [
         href: "/tool/video-transcoder",
         bgColor: "bg-violet-50",
         iconColor: "text-violet-600",
+      },
+      {
+        title: "多视频对比播放",
+        description: "多个视频横向或纵向同步播放对比，并可合成为一个 MP4，纯浏览器本地处理不上传",
+        icon: Layers,
+        href: "/tool/video-compare",
+        bgColor: "bg-indigo-50",
+        iconColor: "text-indigo-600",
       },
       {
         title: "视频提取音频",
