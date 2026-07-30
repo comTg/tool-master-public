@@ -107,6 +107,8 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "video-transcoder": { width: 980, height: 720 },
   // 处理超大 Office 文档（可能 1GB+），使用 iframe 隔离内存，不注册组件加载器。
   "docx-compressor": { width: 920, height: 720 },
+  // 依赖 document 级 paste 监听，保持 iframe 隔离，避免抢走工作台内其他窗口的粘贴事件。
+  "clipboard-image": { width: 900, height: 680 },
   "pdf-watermark": { width: 880, height: 660 },
   "batch-image-converter": { width: 980, height: 700 },
   "id-photo-layout": { width: 980, height: 720 },

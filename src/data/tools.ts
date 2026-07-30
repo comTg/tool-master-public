@@ -7,6 +7,7 @@ import {
   CalendarClock,
   CalendarDays,
   Clapperboard,
+  ClipboardPaste,
   Clock,
   Code,
   Code2,
@@ -288,6 +289,14 @@ export const ToolApp = [
     id: "image",
     icon: FileImage,
     list: [
+      {
+        title: "剪贴板图片暂存",
+        description: "Ctrl+V 粘贴截图后显示成图片，可下载或拖进不支持粘贴的软件，纯浏览器本地处理不上传",
+        icon: ClipboardPaste,
+        href: "/tool/clipboard-image",
+        bgColor: "bg-violet-50",
+        iconColor: "text-violet-600",
+      },
       {
         title: "Webp转换",
         description: "支持Webp转换为Gif,Jpg,Png等格式",
