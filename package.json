@@ -100,7 +100,9 @@
     "react-syntax-highlighter": "^15.6.1",
     "remark-gfm": "^4.0.1",
     "sharp": "^0.33.5",
+    "smol-toml": "^1.7.1",
     "sonner": "^2.0.3",
+    "sql-formatter": "^15.8.2",
     "tailwind-merge": "^3.1.0",
     "tailwindcss-animate": "^1.0.7",
     "tesseract.js": "^7.0.0",
@@ -110,6 +112,7 @@
     "vtracer": "file:./vtrace/pkg",
     "web-push": "^3.6.7",
     "xlsx": "^0.18.5",
+    "yaml": "^2.9.0",
     "zustand": "^5.0.3"
   },
   "packageManager": "pnpm@9.5.0",

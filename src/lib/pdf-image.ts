@@ -21,22 +21,28 @@ export interface RenderOptions {
   format: ImageFormat
   dpi: number // 72 / 150 / 300
   quality?: number // JPEG 质量 0-1
+  pageNumbers?: number[] // 只渲染指定的 1 基页码；省略表示全部页面
   onProgress?: (done: number, total: number) => void
 }
 
 /** 将 PDF 每页渲染为图片。注意：getDocument 会转移传入的 ArrayBuffer，调用方应传独立副本。 */
 export async function renderPdfToImages(
   bytes: ArrayBuffer,
-  { format, dpi, quality = 0.92, onProgress }: RenderOptions,
+  { format, dpi, quality = 0.92, pageNumbers, onProgress }: RenderOptions,
 ): Promise<RenderedPage[]> {
   const pdfjs = await getPdfjs()
   const loadingTask = pdfjs.getDocument({ data: bytes })
   const doc = await loadingTask.promise
   const pages: RenderedPage[] = []
   const pad = String(doc.numPages).length
+  // 默认整本渲染；传了 pageNumbers 就只渲染这几页（例如只对扫描页做 OCR，不必整本重绘）
+  const targets =
+    pageNumbers && pageNumbers.length > 0
+      ? pageNumbers.filter((page) => page >= 1 && page <= doc.numPages)
+      : Array.from({ length: doc.numPages }, (_, index) => index + 1)
 
   try {
-    for (let i = 1; i <= doc.numPages; i++) {
+    for (const [order, i] of targets.entries()) {
       const page = await doc.getPage(i)
       try {
         const base = page.getViewport({ scale: 1 })
@@ -78,7 +84,7 @@ export async function renderPdfToImages(
       } finally {
         page.cleanup()
       }
-      onProgress?.(i, doc.numPages)
+      onProgress?.(order + 1, targets.length)
     }
   } finally {
     void doc.cleanup()

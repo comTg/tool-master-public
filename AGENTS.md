@@ -2,6 +2,8 @@
 
 面向在本仓库工作的 AI 助手与协作者的工程规范。**新增/修改工具前请先读本文件。**
 
+> 待开发工具的排期与逐个实施方案见 [TOOLS_ROADMAP.md](TOOLS_ROADMAP.md)。
+
 ## 项目定位
 
 `tool-master` 是一个 **隐私优先、纯浏览器本地处理** 的在线工具箱（Next.js 15 App Router + React 19 + Tailwind v4）。核心理念：
