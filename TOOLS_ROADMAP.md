@@ -295,60 +295,92 @@
 
 ---
 
-## 四、第三批 P2 · 本地化与差异化
+## 四、第三批 P2 · 本地化与差异化 ✅ 已完成
+
+> **落地补充**（与原方案的差异，都是实现中发现的必要调整）：
+>
+> 1. 新依赖只装了 `jsbarcode` `mammoth` `heic-to` 三个，与方案一致。
+> 2. **`tsconfig.json` 的 `target` 从 ES2017 提到 ES2020**——程序员计算器全程用 `BigInt`，
+>    而 BigInt 字面量（`1n`）在 ES2017 目标下过不了类型检查。只影响 `tsc` 校验，
+>    Next 的 SWC 按 browserslist 决定实际降级目标，产物不受影响。
+> 3. **heic-to 不进 webpack 包**：它把 libheif 的 WASM 内联进了一个 2.9MB 的 JS，
+>    `import()` 会生成同等大小的 chunk 并被 next-pwa 写进预缓存清单。改为
+>    [scripts/copy-heic-assets.mjs](scripts/copy-heic-assets.mjs) 落盘到
+>    `public/noprecache/heic-to/1.5.2/`，运行时用 `<script>` 按需加载 IIFE 构建，与 ffmpeg core 同一套路。
+>    配套改动：`package.json` 新增 `assets` 脚本统一跑两个复制脚本；`next.config.js` 的强缓存头
+>    从 `/noprecache/ffmpeg/:path*` 放宽到 `/noprecache/:path*`；`.gitignore` 忽略新落盘目录。
+> 4. **HEIC 没有复用 `browser-image-transformer`**：那个模块入口是 `File` 且内部用 `<img>` 解码，
+>    而浏览器不认 HEIC，复用就得先编码成 PNG 再喂回去（1200 万像素照片会多出几十 MB 中间产物）。
+>    改成 `ImageBitmap → canvas → toBlob`，一次解码一次编码。
+> 5. **EXIF「保留」是自己写的**：`exifr` 只能读不能写，canvas 重绘必然丢元数据。
+>    因此在 `heic.ts` 里实现了一个最小 Exif APP1 写入器（大端 TIFF + IFD0 + Exif IFD + 可选 GPS IFD），
+>    已用 exifr 做过往返校验（拍摄时间 / 机型 / 镜头 / 曝光参数 / GPS 都能读回）。
+> 6. docx→Markdown 的 HTML→MD 转换**自己写**，没有引 `turndown`：需要控制中文文本的转义力度
+>    （turndown 会把中文里出现的 `_` `*` 全部转义，读起来很脏）。
+> 7. 公众号排版的样式内联必须**显式归零 background / padding**：宿主页面的全局样式
+>    （本仓库 `globals.css` 就有一条 `pre { background: black }`）会盖掉没写进 `style` 属性的属性，
+>    否则浅色主题的预览会出现深色代码块。
 
 ### 3.1 HEIC 转换 `heic-converter`
 
-| 项 | 成本 `M` · 新依赖 `heic-to` 或 `libheif-js`（WASM） · 分类 图片处理 · 渲染 iframe |
+| 项 | 成本 `M` · 新依赖 `heic-to`（libheif WASM） · 分类 图片处理 · 渲染 iframe |
 | --- |
 
-- [ ] 选型验证：先在一个临时页面确认 iPhone 实拍 HEIC（含 HDR、Live Photo 静帧）能解码
-- [ ] `src/lib/heic.ts`：解码 → ImageBitmap → 复用 [browser-image-transformer.ts](src/lib/browser-image-transformer.ts) 输出 JPEG/PNG/WebP
-- [ ] 批量 + ZIP 打包（复用 `jszip`）+ EXIF 保留选项（复用 `exifr`）
-- [ ] 注册 + 移动端自测
+- [x] 选型验证：`heic-to` 1.5.2（libheif 1.22.2），IIFE 构建暴露全局 `HeicTo`，支持 `type: "bitmap"` 直出 ImageBitmap
+- [x] `src/lib/heic.ts`：解码 → ImageBitmap → canvas 输出 JPEG/PNG/WebP，含最长边限制与 JPEG 白底铺垫
+- [x] 批量 + ZIP 打包（复用 `jszip`，同名文件自动加序号）+ EXIF 保留选项（`exifr` 读 + 自写 APP1 段，GPS 默认不写）
+- [x] 注册 + 移动端自测
 
-**风险**：WASM 体积可能上百 KB 到 MB 级，必须动态 import 且放 `public/noprecache/` 避免进 PWA 预缓存（参考 ffmpeg 的处理方式）。部分 HEIC 变体（HEIF 序列、10bit）可能解不出，需要 try/catch 后逐个报错而不是整批失败。
+**风险**：WASM 体积可能上百 KB 到 MB 级，必须动态 import 且放 `public/noprecache/` 避免进 PWA 预缓存（参考 ffmpeg 的处理方式）。部分 HEIC 变体（HEIF 序列、10bit）可能解不出来，需要 try/catch 后逐个报错而不是整批失败。
+
+**落地做法**：解码串行执行（并发只会更容易 OOM）；单张失败只标红该行并给出原因，不影响同批其他照片；`ImageBitmap` 在 `finally` 里 `close()`（4800 万像素照片解码后接近 200MB）。
 
 ---
 
 ### 3.2 Markdown → 微信公众号排版 `md-to-wechat`
 
-| 项 | 成本 `M` · 新依赖 无（`react-markdown` / `remark-gfm` 已装） · 分类 文本与文档 · 渲染 component |
+| 项 | 成本 `M` · 新依赖 无（`react-markdown` / `remark-gfm` / `highlight.js` 已装） · 分类 文本与文档 · 渲染 component |
 | --- |
 
-- [ ] `src/lib/wechat-style.ts`：把 Markdown 渲染结果的所有样式**内联到 `style` 属性**（公众号编辑器会剥离 `<style>` 和 class）
-- [ ] 2~3 套内置主题（默认 / 极简 / 深色代码块）
-- [ ] 「复制为富文本」按钮：写入剪贴板时同时提供 `text/html` 和 `text/plain`
-- [ ] 代码块处理：用 `highlight.js`（已装）着色后同样内联化
-- [ ] 注册 + 移动端自测
+- [x] `src/lib/wechat-style.ts`：把 Markdown 渲染结果的所有样式**内联到 `style` 属性**（公众号编辑器会剥离 `<style>` 和 class）
+- [x] 3 套内置主题（默认微信绿 / 极简黑白灰 / 深色代码块）+ 可调正文字号
+- [x] 「复制为富文本」按钮：`ClipboardItem` 同时写入 `text/html` 与 `text/plain`，不支持时回退到选区 + `execCommand`
+- [x] 代码块处理：`highlight.js/lib/common` 着色后把 token 颜色逐个内联到 span 上
+- [x] 注册 + 移动端自测
 
 **要点**：可考虑扩展现有 [markdown-converter](src/app/tool/markdown-converter/)，但公众号的样式内联逻辑较重，**建议独立成新工具**，避免把原工具复杂化。图片无法内联（公众号需另行上传），要明确提示。
+
+**落地做法**：任务列表的 `<input type=checkbox>` 会被公众号丢掉，替换成 ☑ / ☐ 字符；外链会被剥掉可点击性，故可选在链接后补一段 URL 文本；`<pre>` 外再套一层 `<section>` 承载背景与横向滚动（公众号里只有 section 上的 `overflow-x` 生效）；检测到图片时按数量给出「需在编辑器里逐张重新上传」的提示。
 
 ---
 
 ### 3.3 docx → Markdown / HTML `docx-to-markdown`
 
-| 项 | 成本 `S~M` · 新依赖 `pnpm add -w mammoth` · 分类 文本与文档 · 渲染 iframe（大文档） |
+| 项 | 成本 `S~M` · 新依赖 `mammoth` · 分类 文本与文档 · 渲染 iframe（大文档） |
 | --- |
 
-- [ ] `src/lib/docx-convert.ts`：mammoth 转 HTML → 转 Markdown（`turndown`，或手写精简转换）
-- [ ] 图片处理：内嵌图片导出为 ZIP 附件 或 转 Data URL 内联，二选一
-- [ ] 注册 + 移动端自测
+- [x] `src/lib/docx-convert.ts`：mammoth 转 HTML → 自写精简转换器转 Markdown（标题 / 列表含嵌套 / GFM 表格 / 引用 / 代码块 / 行内样式）
+- [x] 图片处理：三选一——抽成 ZIP 附件（`images/`）、转 Data URL 内联、或直接丢弃
+- [x] 注册 + 移动端自测
 
-**要点**：和已有的 [docx-compressor](src/app/tool/docx-compressor/)（只压缩不转换）互补，两者都读 docx，**可复用其 zip 解包逻辑**。mammoth 忽略样式只保留语义结构，复杂排版会丢失，UI 需说明。
+**要点**：和已有的 [docx-compressor](src/app/tool/docx-compressor/)（只压缩不转换）互补，两者都读 docx。mammoth 忽略样式只保留语义结构，复杂排版会丢失，UI 需说明。
+
+**落地做法**：补了中文 Word / WPS 的样式名映射（`标题 1`~`标题 6`、`副标题`、`引用`），否则中文环境创建的文档标题会全部退化成普通段落；老版 `.doc` 与加密文档会在 zip 解包阶段失败，已把报错翻译成「请先用 Word 另存为 .docx」；mammoth 的告警原样透出，便于判断丢了什么。
 
 ---
 
 ### 3.4 条形码生成 `barcode-generator`
 
-| 项 | 成本 `S` · 新依赖 `pnpm add -w jsbarcode` · 分类 图片处理 · 渲染 component |
+| 项 | 成本 `S` · 新依赖 `jsbarcode` · 分类 图片处理 · 渲染 component |
 | --- |
 
-- [ ] `src/lib/barcode.ts`：Code128 / EAN-13 / EAN-8 / UPC / Code39 / ITF，含校验位计算与输入合法性校验
-- [ ] UI：文本输入 + 码制选择 + 尺寸/边距/是否显示文字 + 批量（CSV 导入 → ZIP 下载，照抄 [qr-code](src/app/tool/qr-code/) 的批量流程）
-- [ ] 注册 + 移动端自测
+- [x] `src/lib/barcode.ts`：Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF / ITF-14，含 GS1 mod-10 校验位计算与输入合法性校验
+- [x] UI：文本输入 + 码制选择 + 条宽/高度/边距/字号/配色 + 批量（CSV 导入 → ZIP 下载，照抄 [qr-code](src/app/tool/qr-code/) 的批量流程）
+- [x] 注册 + 移动端自测
 
 **要点**：QR（二维码）已有，这里补的是一维码。EAN-13 必须校验 13 位数字且自动算校验位，输入非法要即时报错而不是生成一个扫不出来的码。
+
+**落地做法**：数字类码制会先去掉空格与连字符（用户常从单据上照抄带分隔符的号码）；只给数据位则自动补校验位并提示，给了校验位则核对、不一致直接拒绝生成；预览用 SVG（可无损缩放），导出提供 2x / 4x PNG 与矢量 SVG；批量时逐行校验，不合规的行单独列出而不是整批失败。**注意** JsBarcode 写的 `width`/`height` 属性带 `px` 单位，转 `viewBox` 前必须剥掉单位，否则 SVG 无法自适应缩放。
 
 ---
 
@@ -357,11 +389,13 @@
 | 项 | 成本 `M` · 新依赖 无 · 分类 实用工具 · 渲染 component |
 | --- |
 
-- [ ] `src/lib/income-tax.ts`：综合所得累计预扣预缴（逐月）、年终奖单独计税 vs 并入综合所得对比、专项附加扣除、社保公积金基数
-- [ ] UI：月薪 + 各项扣除 → 12 个月逐月明细表 + 全年汇总；年终奖对比给出「哪种更省」结论
-- [ ] 注册 + 移动端自测（表格 `overflow-x-auto`）
+- [x] `src/lib/income-tax.ts`：综合所得累计预扣预缴（逐月）、年终奖单独计税 vs 并入综合所得对比、专项附加扣除、社保公积金基数
+- [x] UI：月薪 + 各项扣除 → 12 个月逐月明细表 + 全年汇总；年终奖对比给出「哪种更省」结论
+- [x] 注册 + 移动端自测（表格 `overflow-x-auto`）
 
 **要点**：延续 [mortgage-calculator](src/app/tool/mortgage-calculator/) 的中国本地化路线，逻辑放 `src/lib/` 纯函数便于验算。**税率表和起征点作为常量集中定义并注明适用年度**，政策变动时只改一处。页面标注「结果仅供参考，以税务机关计算为准」。
+
+**落地做法**：额外做了**年终奖雷区提示**——单独计税查表用 `bonus/12` 但计税用全额，导致每档临界点之上有一段「多发反而到手更少」的区间（如 36000~38566 元），落在区间内会提示建议数额。社保基数按上下限封顶，否则高薪场景会算出明显偏高的扣除额。逐月与雷区结果已用 node 脚本对照税率表验算过。
 
 ---
 
@@ -370,11 +404,13 @@
 | 项 | 成本 `S` · 新依赖 无 · 分类 开发工具 · 渲染 component |
 | --- |
 
-- [ ] `src/lib/radix.ts`：2/8/10/16 进制互转（`BigInt`）、位运算（AND/OR/XOR/NOT/移位）、有符号/无符号、8/16/32/64 位宽、补码显示
-- [ ] UI：四进制同步输入框 + 位图可视化（逐位点击翻转）+ 位运算面板
-- [ ] 注册 + 移动端自测
+- [x] `src/lib/radix.ts`：2/8/10/16 进制互转（`BigInt`）、位运算（AND/OR/XOR/NOT/SHL/SHR/SAR）、有符号/无符号、8/16/32/64 位宽、补码显示
+- [x] UI：四进制同步输入框 + 位图可视化（逐位点击翻转）+ 位运算面板 + 运算历史
+- [x] 注册 + 移动端自测
 
 **要点**：现有 [calculator](src/app/tool/calculator/)（科学计算）和 [unit-converter](src/app/tool/unit-converter/) 都覆盖不到这个场景。全程用 `BigInt` 避免 32 位以上精度丢失；溢出时按选定位宽截断并高亮提示。
+
+**落地做法**：内部状态只存**原始位模式**，有符号只是同一份位的另一种读法，切换有符号不改变位；输入容忍 `0x`/`0o`/`0b` 前缀与空格下划线分组；移位量按位宽取模（对齐 x86/JS 语义）；`SAR` 用有符号值移位以补符号位。
 
 ---
 
@@ -383,12 +419,14 @@
 | 项 | 成本 `M` · 新依赖 无（`getDisplayMedia` + `MediaRecorder`） · 分类 音视频处理 · 渲染 iframe（需独立 window 与媒体流） |
 | --- |
 
-- [ ] `src/lib/recorder.ts`：流获取、编码器能力探测（`MediaRecorder.isTypeSupported`）、分片收集
-- [ ] UI：录屏 / 录窗口 / 录标签页 + 麦克风/系统音混音开关 + 计时 + 暂停/继续 + 预览 + 下载
-- [ ] 与 [video-transcoder](src/app/tool/video-transcoder/) 联动：录出的 WebM 可一键跳转转 MP4
-- [ ] 注册 + 移动端自测（移动端不支持 `getDisplayMedia`，应降级为「仅录音」并明确提示）
+- [x] `src/lib/recorder.ts`：流获取、编码器能力探测（`MediaRecorder.isTypeSupported` 链式回退）、分片收集、多路音频混流
+- [x] UI：录屏 / 录窗口 / 录标签页 + 麦克风/系统音混音开关 + 帧率与码率 + 计时 + 暂停/继续 + 预览 + 下载
+- [x] 与 [video-transcoder](src/app/tool/video-transcoder/) 联动：录出的 WebM 可一键下载并跳转转 MP4
+- [x] 注册 + 移动端自测（移动端不支持 `getDisplayMedia`，自动降级为「仅录音」并明确提示）
 
 **风险**：`getDisplayMedia` 需要 HTTPS 或 localhost；不同浏览器支持的 mimeType 不同（Chrome 偏好 `video/webm;codecs=vp9`），必须做能力探测链式回退。长时间录制的数据要分片存起来，不要全堆在内存。
+
+**落地做法**：两路以上音频先用 `AudioContext` 的 `MediaStreamDestination` 混成一路（MediaRecorder 只录第一条音轨）；监听视频轨的 `ended` 事件，用户点浏览器原生「停止共享」时自动收尾保存；`recorder.start(1000)` 每秒切片，累计超 800MB 时提示分段保存（浏览器无法真正落盘，这一点在 UI 里如实说明）；组件卸载时 `dispose()` 释放采集，否则地址栏的「正在共享」会一直挂着。
 
 ---
 
@@ -445,9 +483,9 @@
 | --- | --- | --- | --- | --- |
 | P0 | 视频裁剪、视频转 GIF、字幕工具、PDF 内容提取 | 无 | S+S/M+S+M | ✅ 已完成 |
 | P1 | 数据格式转换、SQL 格式化、XML 工具、图片打码、图片转 Data URL、Mock 数据 | `yaml` `smol-toml` `sql-formatter` | 4S + 2M | ✅ 已完成 |
-| P2 | HEIC、MD→公众号、docx→MD、条形码、个税、程序员计算器、录屏 | `heic-to` `mammoth` `jsbarcode` | 2S + 5M | 待开始 |
+| P2 | HEIC、MD→公众号、docx→MD、条形码、个税、程序员计算器、录屏 | `heic-to` `mammoth` `jsbarcode` | 2S + 5M | ✅ 已完成 |
 | P3 | 图片去背景、字体子集化 | `onnxruntime-web` `opentype.js` | 2L | 待开始 |
 
-**下一步**：P2 的 7 个工具（下一批起点建议 **程序员计算器 / 条形码**，成本最低且不引入 WASM 风险）。
+**下一步**：P3 的 2 个工具。两项都必须**先做可行性验证页**再排期：图片去背景要先确认 onnxruntime-web 的 WebGPU/WASM 后端能跑通量化模型并测出真实耗时；字体子集化要先确认所选库能正确重建 CJK 字体的 `cmap`/`glyf`。也可以先插入第六节的平台级改进（全局命令面板、收藏/最近使用）——63+ 工具规模下这两项的收益可能高于再加工具。
 
 **推进节奏**：每批次内的工具可并行开发（互不依赖），但**一个批次全部合并后再开下一批**，避免多个未完成分支同时堆积。P3 两项在开工前必须先做可行性验证页。

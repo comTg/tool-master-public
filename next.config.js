@@ -89,7 +89,9 @@ const nextConfig = {
         ],
       },
       {
-        source: '/noprecache/ffmpeg/:path*',
+        // 版本化目录下的大体积运行时（ffmpeg core、heic-to/libheif）长期强缓存，
+        // 且刻意放在 noprecache 下以排除出 PWA 预缓存清单。
+        source: '/noprecache/:path*',
         headers: [
           {
             key: 'Cache-Control',

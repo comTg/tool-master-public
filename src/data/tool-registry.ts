@@ -35,6 +35,7 @@ const COMPONENT_LOADERS: Record<
 > = {
   calculator: () => import("@/app/tool/calculator/page"),
   "mortgage-calculator": () => import("@/app/tool/mortgage-calculator/page"),
+  "income-tax-calculator": () => import("@/app/tool/income-tax-calculator/page"),
   "color-converter": () => import("@/app/tool/color-converter/page"),
   "color-accessibility": () => import("@/app/tool/color-accessibility/page"),
   "timestamp-converter": () => import("@/app/tool/timestamp-converter/page"),
@@ -58,7 +59,9 @@ const COMPONENT_LOADERS: Record<
   "sql-formatter": () => import("@/app/tool/sql-formatter/page"),
   "xml-tool": () => import("@/app/tool/xml-tool/page"),
   "mock-data-generator": () => import("@/app/tool/mock-data-generator/page"),
+  "radix-calculator": () => import("@/app/tool/radix-calculator/page"),
   "markdown-converter": () => import("@/app/tool/markdown-converter/page"),
+  "md-to-wechat": () => import("@/app/tool/md-to-wechat/page"),
   "csv-json-converter": () => import("@/app/tool/csv-json-converter/page"),
   "table-cleaner": () => import("@/app/tool/table-cleaner/page"),
   "zip-tool": () => import("@/app/tool/zip-tool/page"),
@@ -71,6 +74,7 @@ const COMPONENT_LOADERS: Record<
   "note-list": () => import("@/app/tool/note-list/page"),
   "world-clock": () => import("@/app/tool/world-clock/page"),
   "qr-code": () => import("@/app/tool/qr-code/page"),
+  "barcode-generator": () => import("@/app/tool/barcode-generator/page"),
   "webp-converter": () => import("@/app/tool/webp-converter/page"),
   "svg-png-converter": () => import("@/app/tool/svg-png-converter/page"),
   "image-adjuster": () => import("@/app/tool/image-adjuster/page"),
@@ -103,12 +107,14 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "pdf-organizer": { width: 980, height: 700 },
   "pdf-image": { width: 900, height: 660 },
   "markdown-converter": { width: 960, height: 640 },
+  "md-to-wechat": { width: 1060, height: 740 },
   "csv-json-converter": { width: 1020, height: 700 },
   "json-type-generator": { width: 980, height: 700 },
   "data-format-converter": { width: 1020, height: 700 },
   "sql-formatter": { width: 1020, height: 700 },
   "xml-tool": { width: 1020, height: 700 },
   "mock-data-generator": { width: 1040, height: 720 },
+  "radix-calculator": { width: 900, height: 720 },
   "table-cleaner": { width: 1080, height: 720 },
   "zip-tool": { width: 940, height: 680 },
   "subtitle-tool": { width: 980, height: 700 },
@@ -122,15 +128,22 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "video-compare": { width: 1060, height: 760 },
   "video-trim": { width: 980, height: 720 },
   "video-to-gif": { width: 980, height: 720 },
+  // 需要独立 window 承载 getDisplayMedia 媒体流与 MediaRecorder，保持 iframe 隔离。
+  "screen-recorder": { width: 900, height: 700 },
   // 处理超大 Office 文档（可能 1GB+），使用 iframe 隔离内存，不注册组件加载器。
   "docx-compressor": { width: 920, height: 720 },
+  // mammoth 会把整个 docx 读进内存解析，同样保持 iframe 隔离。
+  "docx-to-markdown": { width: 960, height: 720 },
   // 依赖 document 级 paste 监听，保持 iframe 隔离，避免抢走工作台内其他窗口的粘贴事件。
   "clipboard-image": { width: 900, height: 680 },
   "pdf-watermark": { width: 880, height: 660 },
   "batch-image-converter": { width: 980, height: 700 },
+  // libheif WASM 解码 + 大图 ImageBitmap 占内存较高，保持 iframe 隔离且不注册组件加载器。
+  "heic-converter": { width: 980, height: 720 },
   "id-photo-layout": { width: 980, height: 720 },
   "file-duplicates": { width: 900, height: 680 },
   calculator: { width: 640, height: 620 },
+  "income-tax-calculator": { width: 1060, height: 740 },
   "image-compress": { width: 460, height: 660 },
   "image-watermark": { width: 1020, height: 700 },
   "image-stitcher": { width: 1020, height: 700 },
@@ -141,6 +154,7 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "password-generator": { width: 960, height: 700 },
   "color-accessibility": { width: 960, height: 680 },
   "qr-code": { width: 1020, height: 720 },
+  "barcode-generator": { width: 1000, height: 720 },
 };
 
 function toId(href: string): string {

@@ -1,6 +1,8 @@
 import {
   ALargeSmall,
   Archive,
+  Barcode,
+  Binary,
   Braces,
   Brush,
   Calculator,
@@ -42,6 +44,7 @@ import {
   ListTodo,
   MapPinned,
   MonitorPlay,
+  Newspaper,
   Palette,
   QrCode,
   Regex,
@@ -53,6 +56,7 @@ import {
   Stamp,
   Table,
   User,
+  Video,
   Wrench,
 } from "lucide-react";
 
@@ -120,6 +124,14 @@ export const ToolApp = [
         href: "/tool/data-format-converter",
         bgColor: "bg-emerald-50",
         iconColor: "text-emerald-600",
+      },
+      {
+        title: "程序员计算器",
+        description: "2/8/10/16 进制同步互转、位运算与补码位图，BigInt 计算不丢精度，纯本地不上传",
+        icon: Binary,
+        href: "/tool/radix-calculator",
+        bgColor: "bg-slate-50",
+        iconColor: "text-slate-600",
       },
       {
         title: "文本编解码",
@@ -207,6 +219,14 @@ export const ToolApp = [
         href: "/tool/markdown-converter",
         bgColor: "bg-slate-50",
         iconColor: "text-slate-600",
+      },
+      {
+        title: "Markdown 转公众号排版",
+        description: "Markdown 一键排成微信公众号样式，样式全部内联可直接粘贴不掉格式，纯浏览器本地处理不上传",
+        icon: Newspaper,
+        href: "/tool/md-to-wechat",
+        bgColor: "bg-green-50",
+        iconColor: "text-green-600",
       },
       {
         title: "CSV / JSON 转换",
@@ -321,6 +341,14 @@ export const ToolApp = [
         iconColor: "text-slate-600",
       },
       {
+        title: "Word 转 Markdown / HTML",
+        description: "docx 提取标题、列表、表格与图片转成 Markdown 或 HTML，纯浏览器本地处理不上传",
+        icon: FileType2,
+        href: "/tool/docx-to-markdown",
+        bgColor: "bg-sky-50",
+        iconColor: "text-sky-600",
+      },
+      {
         title: "Word / Office 文档压缩",
         description: "压缩 docx/xlsx/pptx 内的照片大幅缩小体积，文字排版不变，可处理超大文档，全程本地不上传",
         icon: FileArchive,
@@ -368,6 +396,14 @@ export const ToolApp = [
         iconColor: "text-slate-600",
       },
       {
+        title: "HEIC 转换",
+        description: "iPhone 的 HEIC / HEIF 批量转 JPEG / PNG / WebP，可保留拍摄时间，纯浏览器本地处理不上传",
+        icon: Images,
+        href: "/tool/heic-converter",
+        bgColor: "bg-orange-50",
+        iconColor: "text-orange-600",
+      },
+      {
         title: "Webp转换",
         description: "支持Webp转换为Gif,Jpg,Png等格式",
         icon: Images,
@@ -382,6 +418,14 @@ export const ToolApp = [
         href: "/tool/qr-code",
         bgColor: "bg-sky-50",
         iconColor: "text-sky-600",
+      },
+      {
+        title: "条形码生成",
+        description: "Code128 / EAN-13 / UPC / Code39 / ITF 一维码，自动算校验位并支持 CSV 批量，纯浏览器本地生成不上传",
+        icon: Barcode,
+        href: "/tool/barcode-generator",
+        bgColor: "bg-emerald-50",
+        iconColor: "text-emerald-600",
       },
       {
         title: "SVG转换",
@@ -513,6 +557,14 @@ export const ToolApp = [
         iconColor: "text-amber-600",
       },
       {
+        title: "本地录屏 / 录音",
+        description: "录制屏幕、窗口或标签页并可混入麦克风与系统声音，录完直接下载，全程本地不上传",
+        icon: Video,
+        href: "/tool/screen-recorder",
+        bgColor: "bg-rose-50",
+        iconColor: "text-rose-600",
+      },
+      {
         title: "视频提取音频",
         description: "从视频无损抽取原音轨，或转为 MP3、M4A、WAV，纯浏览器本地处理不上传",
         icon: FileAudio,
@@ -612,6 +664,14 @@ export const ToolApp = [
         href: "/tool/mortgage-calculator",
         bgColor: "bg-amber-50",
         iconColor: "text-amber-600",
+      },
+      {
+        title: "个税 / 年终奖计算器",
+        description: "按累计预扣预缴逐月算工资个税，对比年终奖单独计税与并入综合所得哪种更省，纯本地计算不上传",
+        icon: Landmark,
+        href: "/tool/income-tax-calculator",
+        bgColor: "bg-rose-50",
+        iconColor: "text-rose-600",
       },
       {
         title: "世界时间",

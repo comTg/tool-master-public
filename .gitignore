@@ -29,6 +29,9 @@
 # ffmpeg.wasm core assets (copied from node_modules before dev/build)
 /public/noprecache/ffmpeg/
 
+# heic-to (libheif wasm) runtime, copied from node_modules before dev/build
+/public/noprecache/heic-to/
+
 # production
 /build
 
