@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { recordToolUse } from "@/lib/recent-tools";
 
 interface IframeLauncherProps {
   href: string;
@@ -21,7 +22,12 @@ export function IframeLauncher({ href, width, height, title, children }: IframeL
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          // 这类工具是纯静态页(如 /image-compress/index.html)，不经过 /tool 路由，
+          // 记录只能在打开弹窗时补上。
+          recordToolUse(href);
+          setOpen(true);
+        }}
         className="block w-full text-left"
         aria-label={`打开${title || "工具"}`}
       >

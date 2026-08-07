@@ -6,6 +6,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { generateId } from "@/lib/utils";
+import { getTool } from "@/data/tool-registry";
+import { recordToolUse } from "@/lib/recent-tools";
 
 export interface WinBox {
   x: number;
@@ -57,6 +59,10 @@ export const useWorkspace = create<WorkspaceStore>()(
 
       openTool: (toolId, defaultSize) => {
         const state = get();
+        // 记入「最近使用」。component 模式的工具不走路由，只能在这里记；
+        // iframe 模式的工具会在其 /tool/<id>?bare=1 文档内重复记一次，去重后不影响结果。
+        const href = getTool(toolId)?.href;
+        if (href) recordToolUse(href);
         // 去重：同一工具已开则取消最小化并聚焦。
         const existing = state.windows.find((w) => w.toolId === toolId);
         if (existing) {

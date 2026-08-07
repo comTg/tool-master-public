@@ -3,6 +3,7 @@ import HomeHero from "@/components/home/HomeHero";
 import HomeTools from "@/components/home/HomeTools";
 import HomeFeatures from "@/components/home/HomeFeatures";
 import HomeFooter from "@/components/home/HomeFooter";
+import RecentTools from "@/components/tool/RecentTools";
 import { PageCursor } from "@/components/page-cursor";
 
 export default function Home() {
@@ -11,6 +12,11 @@ export default function Home() {
       <HomeHeader />
       <main>
         <HomeHero />
+        {/* 最近使用：无记录时自身不渲染，不占位 */}
+        <RecentTools
+          className="mx-auto max-w-[1200px] px-4 pt-12"
+          headingClassName="text-2xl font-bold"
+        />
         <HomeTools />
         <HomeFeatures />
       </main>
