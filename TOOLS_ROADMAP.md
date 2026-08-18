@@ -439,18 +439,32 @@
 | 项 | 成本 `L` · 新依赖 `onnxruntime-web` + 模型文件 · 分类 图片处理 · 渲染 iframe |
 | --- |
 
-- [ ] 选型验证：RMBG-1.4 或 U²-Net，比较模型体积（量化后）、推理耗时、WebGPU/WASM 后端可用性
-- [ ] 模型托管：放 `public/noprecache/models/`，**首次使用时下载 + 进度条 + 缓存到 Cache Storage**，复用 [local-ocr](src/app/tool/local-ocr/) 已建立的「首次下载语言包」交互范式（用户已被教育过）
-- [ ] `src/lib/bg-removal.ts`：预处理（resize/normalize）→ 推理 → alpha mask → 后处理（边缘羽化）→ 合成透明 PNG
-- [ ] UI：前后对比滑块 + 背景替换（透明/纯色/自定义图）+ 批量
-- [ ] 注册 + 移动端自测
+- [x] 选型验证（onnxruntime-web + WASM 单线程实测）：
 
-**风险**
-- 模型几十 MB，**必须**排除在 PWA 预缓存之外，并明确告知下载体积。
-- 优先 WebGPU 后端，不可用时回退 WASM（慢很多）；推理前给出预计耗时。
-- 移动端内存受限，需限制输入分辨率上限。
+  | 模型 | 许可 | 体积 | 输入 | 单张耗时 | 结论 |
+  | --- | --- | --- | --- | --- | --- |
+  | RMBG-1.4 int8 | 非商用 | 42MB | 1024² | ~8s | **采用**：毛发、镂空最干净 |
+  | MODNet int8 | Apache-2.0 | 6MB | 512² | ~1.2s | **采用**：人像档，发丝边缘最好 |
+  | U²-Netp | Apache-2.0 | 4.4MB | 320² | ~1.5s | 备选：轮廓正确但偏糊 |
+  | BiRefNet_lite fp16 | MIT | 109MB | 1024² | 跑不起来 | 放弃：fp16 缺 CPU kernel，WebGPU-only |
 
-**建议**：作为独立批次单独开发，先做一个最小验证页确认推理跑得通再投入 UI。
+- [x] 模型托管：`public/noprecache/models/`（构建前由 `scripts/fetch-bg-models.mjs` 从 HF 拉取，不进 git），
+      运行时下载 + 进度条 + 缓存到 Cache Storage，并提供「清理已缓存模型」入口
+- [x] `src/lib/bg-removal.ts`：预处理（resize/normalize）→ 推理 → alpha mask → 后处理（羽化 / 收缩扩张）→ 合成透明 PNG；
+      推理在 `public/bg-removal-worker.mjs`（模块 Worker）里跑，主线程不冻结
+- [x] UI：前后对比滑块 + 背景替换（透明/纯色/自定义图）+ PNG / WebP 导出（默认 PNG）
+- [x] 注册 + 移动端自测（360px 无横向溢出，端到端跑通粘贴 → 推理 → 导出）
+- [ ] 批量处理（当前只支持单张，按需再加）
+
+**踩过的坑**
+- `ort.webgpu.bundle.min.mjs` **仍会**按 `wasmPaths` 去取 `ort-wasm-simd-threaded.jsep.mjs`，
+  少复制这个文件时 ORT 既不报错也不 reject，界面会永远卡在「初始化」——引擎里因此加了初始化 / 推理超时。
+- Next 的 webpack 没开 `outputModule`，`new Worker(new URL(...), { type: "module" })` 会被编译成经典 Worker，
+  动态 `import()` 加载 ORT 不可靠；改为 `public/` 下手写 ESM Worker。
+- 站点未开 COOP/COEP（开了会影响工作台 iframe 与外链嵌入），WASM 只能单线程，这是回退路径慢的根因。
+
+**未完成的验证**：真实 GPU 上的 WebGPU 耗时。代码路径已在软件光栅（SwiftShader）下验证可跑通并产出等价 mask，
+但没有真机 GPU 数据；等有条件时在带独显/核显的浏览器里测一次并把 `BG_MODELS.wasmHint` 旁边补上 WebGPU 的预期耗时。
 
 ---
 
@@ -484,8 +498,8 @@
 | P0 | 视频裁剪、视频转 GIF、字幕工具、PDF 内容提取 | 无 | S+S/M+S+M | ✅ 已完成 |
 | P1 | 数据格式转换、SQL 格式化、XML 工具、图片打码、图片转 Data URL、Mock 数据 | `yaml` `smol-toml` `sql-formatter` | 4S + 2M | ✅ 已完成 |
 | P2 | HEIC、MD→公众号、docx→MD、条形码、个税、程序员计算器、录屏 | `heic-to` `mammoth` `jsbarcode` | 2S + 5M | ✅ 已完成 |
-| P3 | 图片去背景、字体子集化 | `onnxruntime-web` `opentype.js` | 2L | 待开始 |
+| P3 | 图片去背景 ✅、字体子集化 | `onnxruntime-web` `opentype.js` | 2L | 进行中（去背景已完成） |
 
-**下一步**：P3 的 2 个工具。两项都必须**先做可行性验证页**再排期：图片去背景要先确认 onnxruntime-web 的 WebGPU/WASM 后端能跑通量化模型并测出真实耗时；字体子集化要先确认所选库能正确重建 CJK 字体的 `cmap`/`glyf`。也可以先插入第六节的平台级改进（全局命令面板、收藏/最近使用）——63+ 工具规模下这两项的收益可能高于再加工具。
+**下一步**：P3 只剩字体子集化，开工前仍需先确认所选库能正确重建 CJK 字体的 `cmap`/`glyf`。也可以先插入第六节的平台级改进（全局命令面板、收藏/最近使用）——63+ 工具规模下这两项的收益可能高于再加工具。
 
 **推进节奏**：每批次内的工具可并行开发（互不依赖），但**一个批次全部合并后再开下一批**，避免多个未完成分支同时堆积。P3 两项在开工前必须先做可行性验证页。

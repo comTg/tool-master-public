@@ -17,6 +17,7 @@ import {
   Contrast,
   Copy,
   Database,
+  Eraser,
   EyeOff,
   FileArchive,
   FileAudio,
@@ -371,6 +372,14 @@ export const ToolApp = [
     id: "image",
     icon: FileImage,
     list: [
+      {
+        title: "图片去背景",
+        description: "本地 AI 抠图，粘贴 / 拖拽 / 选择图片一键消除背景，导出透明 PNG / WebP，纯浏览器本地处理不上传",
+        icon: Eraser,
+        href: "/tool/image-bg-removal",
+        bgColor: "bg-emerald-50",
+        iconColor: "text-emerald-600",
+      },
       {
         title: "剪贴板图片暂存",
         description: "Ctrl+V 粘贴截图后显示成图片，可下载或拖进不支持粘贴的软件，纯浏览器本地处理不上传",
