@@ -939,3 +939,154 @@ hr {
 .dark .diff-viewer .tok-invalid {
   color: #ff7b72;
 }
+
+/* ==========================================================================
+   首页天空背景（SkyScene）
+   ========================================================================== */
+
+/* --- 配色作用域 ---
+   天空场景 fixed 铺满整页后，首页内容需要整体切换成「浅色文字 + 玻璃卡片」。
+   这里通过重定义主题 token 实现：本项目的 @theme inline 让 bg-card /
+   border-border / text-muted-foreground 等工具类直接读取这些变量，
+   因此 AppItem、HomeTools、RecentTools 等共享组件一行都不用改，
+   工具页也完全不受影响。
+   CSS 变量的直接声明优先于从 html.dark 继承的值，所以不必和 .dark 抢优先级。 */
+.sky-surface {
+  --background: oklch(0.14 0.03 258 / 55%);
+  --foreground: oklch(0.99 0.005 250);
+  --card: oklch(1 0 0 / 9%);
+  --card-foreground: oklch(0.99 0.005 250);
+  --popover: oklch(0.2 0.03 260 / 94%);
+  --popover-foreground: oklch(0.99 0.005 250);
+  /* 浅天蓝：HomeFeatures 的 bg-primary/10 + text-primary 在深色玻璃上正好 */
+  --primary: oklch(0.86 0.095 233);
+  --primary-foreground: oklch(0.18 0.03 258);
+  --secondary: oklch(1 0 0 / 12%);
+  --secondary-foreground: oklch(0.99 0.005 250);
+  --muted: oklch(1 0 0 / 12%);
+  --muted-foreground: oklch(0.99 0.005 250 / 68%);
+  --accent: oklch(1 0 0 / 16%);
+  --accent-foreground: oklch(0.99 0.005 250);
+  --border: oklch(1 0 0 / 16%);
+  --input: oklch(1 0 0 / 18%);
+  --ring: oklch(1 0 0 / 45%);
+
+  /* 必须显式设 color：重定义 --foreground 只影响用到 text-foreground 的元素，
+     而页头 Logo 文字等靠的是从 body 继承的颜色，而 body 在本作用域之外，
+     不设这一行它们会保持深色，在天空背景上完全看不见。 */
+  color: var(--foreground);
+}
+
+/* 给所有读取 --card 的卡片补上背景模糊，让它们成为真正的玻璃。
+   直接命中工具类是为了避开修改 AppItem 等共享组件（改了会波及工具页）。 */
+.sky-surface .bg-card {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* --- 场景图层 --- */
+.sky-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.sky-cloud {
+  filter: blur(16px);
+}
+
+/* 波光路径的梯形：上窄下宽，模拟向观察者展开的反射带 */
+.sky-glitter {
+  clip-path: polygon(44% 0, 56% 0, 104% 100%, -4% 100%);
+}
+
+@keyframes sky-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.sky-fade-in {
+  animation: sky-fade-in 0.7s ease-out both;
+}
+
+@keyframes sky-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.sky-twinkle {
+  animation-name: sky-twinkle;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes sky-drift {
+  from {
+    transform: translateX(-14vw);
+  }
+  to {
+    transform: translateX(114vw);
+  }
+}
+.sky-drift {
+  animation-name: sky-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes sky-shimmer-a {
+  from {
+    background-position-y: 0;
+  }
+  to {
+    background-position-y: -64px;
+  }
+}
+.sky-shimmer-a {
+  animation: sky-shimmer-a 5.5s linear infinite;
+}
+
+@keyframes sky-shimmer-b {
+  from {
+    background-position-y: 0;
+  }
+  to {
+    background-position-y: -110px;
+  }
+}
+.sky-shimmer-b {
+  animation: sky-shimmer-b 9s linear infinite;
+}
+
+@keyframes sky-swell {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-25px);
+  }
+}
+.sky-swell {
+  animation-name: sky-swell;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* 双保险：即使组件层的 useReducedMotion 失效，也不留任何持续动效 */
+@media (prefers-reduced-motion: reduce) {
+  .sky-twinkle,
+  .sky-drift,
+  .sky-shimmer-a,
+  .sky-shimmer-b,
+  .sky-swell,
+  .sky-fade-in {
+    animation: none !important;
+  }
+}

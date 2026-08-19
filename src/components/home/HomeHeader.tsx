@@ -26,7 +26,9 @@ export default function HomeHeader() {
                 <GoDashboard type="tool">
                   <Button
                     type="submit"
-                    className="bg-primary cursor-pointer hover:opacity-90 text-white h-8 text-sm px-4"
+                    // 首页在 .sky-surface 作用域内，--primary 是浅天蓝，
+                    // 文字必须用 primary-foreground（深色）而非 text-white，否则看不见。
+                    className="bg-primary cursor-pointer hover:opacity-90 text-primary-foreground h-8 text-sm px-4"
                   >
                     Tools
                   </Button>
