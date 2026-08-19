@@ -995,9 +995,69 @@ hr {
   filter: blur(16px);
 }
 
-/* 波光路径的梯形：上窄下宽，模拟向观察者展开的反射带 */
-.sky-glitter {
-  clip-path: polygon(44% 0, 56% 0, 104% 100%, -4% 100%);
+/* 粼光碎光片的闪烁。
+   分成 6 组共用动画而非每片一条：几百个元素各起一条动画对合成器不友好，
+   而随机性已经由碎光片自身的位置/尺寸/基础亮度提供了。
+   周期取互不成整数比的值，避免整片水面出现肉眼可见的同步呼吸。 */
+@keyframes sky-glint {
+  0%,
+  100% {
+    opacity: 0.18;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.sky-glint-0,
+.sky-glint-1,
+.sky-glint-2,
+.sky-glint-3,
+.sky-glint-4,
+.sky-glint-5 {
+  animation-name: sky-glint;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+.sky-glint-0 {
+  animation-duration: 1.3s;
+  animation-delay: -0.2s;
+}
+.sky-glint-1 {
+  animation-duration: 1.9s;
+  animation-delay: -0.9s;
+}
+.sky-glint-2 {
+  animation-duration: 2.5s;
+  animation-delay: -1.4s;
+}
+.sky-glint-3 {
+  animation-duration: 3.1s;
+  animation-delay: -2.1s;
+}
+.sky-glint-4 {
+  animation-duration: 3.9s;
+  animation-delay: -2.7s;
+}
+.sky-glint-5 {
+  animation-duration: 4.7s;
+  animation-delay: -3.3s;
+}
+
+/* 每行碎光片的横向摇摆。用 alternate 往复而非单向平移：
+   单向会让碎光片漂出自己所在的亮度包络，也会重新引入空间周期。 */
+@keyframes sky-glint-sway {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--sway, -3px));
+  }
+}
+.sky-glint-sway {
+  animation-name: sky-glint-sway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
 }
 
 @keyframes sky-fade-in {
@@ -1041,30 +1101,6 @@ hr {
   animation-iteration-count: infinite;
 }
 
-@keyframes sky-shimmer-a {
-  from {
-    background-position-y: 0;
-  }
-  to {
-    background-position-y: -64px;
-  }
-}
-.sky-shimmer-a {
-  animation: sky-shimmer-a 5.5s linear infinite;
-}
-
-@keyframes sky-shimmer-b {
-  from {
-    background-position-y: 0;
-  }
-  to {
-    background-position-y: -110px;
-  }
-}
-.sky-shimmer-b {
-  animation: sky-shimmer-b 9s linear infinite;
-}
-
 @keyframes sky-swell {
   from {
     transform: translateX(0);
@@ -1083,10 +1119,10 @@ hr {
 @media (prefers-reduced-motion: reduce) {
   .sky-twinkle,
   .sky-drift,
-  .sky-shimmer-a,
-  .sky-shimmer-b,
   .sky-swell,
-  .sky-fade-in {
+  .sky-fade-in,
+  .sky-glint-sway,
+  [class^="sky-glint-"] {
     animation: none !important;
   }
 }

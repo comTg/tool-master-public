@@ -1,12 +1,14 @@
 "use client";
-// 海面图层：水体渐变 + 地平线亮线 + 天体倒影 + 波光路径 + 波纹。
+// 海面图层：水体渐变 + 地平线亮线 + 天体倒影 + 粼光 + 波纹。
 //
-// 波光路径是这个场景的灵魂：一条从天体正下方向观察者展开的梯形亮带，
-// 由 clip-path 定形、repeating-linear-gradient 画出细碎反光、
-// 再用一个随太阳高度移动的椭圆遮罩控制"最亮处在哪"——
-// 太阳低时是贴地平线的细长倒影带，太阳高时是近岸一大片粼光。
+// 粼光是这个场景的灵魂，也是最容易露怯的一层：碎光片的位置/尺寸/亮度由
+// lib/sea-glints.ts 生成（透视行距 + 随机分布 + 随高度角变化的形状），
+// 这里只负责把它们画成 SVG 并挂上闪烁与摇摆动画。
+// 太阳低时是贴地平线的细长反射带，太阳高时是观察者附近一片散乱亮斑。
 
+import { buildSeaGlints } from "@/lib/sea-glints";
 import { HORIZON_PCT, type SkyRender } from "@/lib/sky-scene";
+import { useMemo } from "react";
 
 /** 波纹行的 y 坐标（占海面高度 %）。越大越靠近观察者 */
 const WAVE_ROWS = [3, 7, 12, 18, 25, 33, 42, 52, 64, 78, 93];
@@ -58,6 +60,18 @@ export default function Ocean({ sea, quality, animate }: OceanProps) {
   // lite 档只画间隔行，节点数与描边数量直接减半
   const waves = quality === "full" ? WAVES : WAVES.filter((_, i) => i % 2 === 0);
 
+  const glintRows = useMemo(
+    () =>
+      buildSeaGlints({
+        centerX: sea.glitter.xPct,
+        highFactor: sea.glitter.highFactor,
+        opacity: sea.glitter.opacity,
+        quality,
+        animate,
+      }),
+    [sea.glitter.xPct, sea.glitter.highFactor, sea.glitter.opacity, quality, animate],
+  );
+
   return (
     <div
       className="pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden"
@@ -76,31 +90,47 @@ export default function Ocean({ sea, quality, animate }: OceanProps) {
         }}
       />
 
-      {/* 波光路径：两层不同频率叠加，制造错动的碎光感 */}
-      <div
-        className="absolute inset-y-0 w-[52%] -translate-x-1/2 mix-blend-screen"
-        style={{ left: `${sea.glitter.xPct}%`, opacity: sea.glitter.opacity }}
-      >
-        {sea.glitter.layers.map((layer, i) => (
-          <div
-            key={layer.key}
-            className={[
-              "sky-glitter absolute inset-0",
-              i === 0 ? "blur-[0.7px]" : "blur-[2.2px]",
-              animate ? (i === 0 ? "sky-shimmer-a" : "sky-shimmer-b") : "",
-            ].join(" ")}
-            style={{
-              background: layer.background,
-              opacity: layer.opacity,
-              maskImage: sea.glitter.mask,
-              WebkitMaskImage: sea.glitter.mask,
-              // mask 是两层渐变，取交集而非默认的叠加
-              maskComposite: "intersect",
-              WebkitMaskComposite: "source-in",
-            }}
-          />
-        ))}
-      </div>
+      {/* 粼光：离散碎光片。逐片闪烁 + 每行往复摇摆，
+          形状（横向铺开、纵向亮度包络）已在 buildSeaGlints 里按高度角算好 */}
+      {glintRows.length > 0 && (
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full blur-[0.4px] mix-blend-screen"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          fill={sea.glitter.color}
+        >
+          {glintRows.map((row) => (
+            <g
+              key={row.id}
+              className={animate ? "sky-glint-sway" : undefined}
+              style={
+                animate
+                  ? ({
+                      "--sway": `${row.sway.toFixed(2)}px`,
+                      animationDuration: `${row.duration.toFixed(1)}s`,
+                      animationDelay: `${row.delay.toFixed(1)}s`,
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              {row.glints.map((g) => (
+                <rect
+                  key={g.id}
+                  x={g.x - g.width / 2}
+                  y={g.y - g.height / 2}
+                  width={g.width}
+                  height={g.height}
+                  rx={g.height / 2}
+                  // 基础亮度用 fill-opacity，CSS 动画改的是 opacity，两者相乘
+                  fillOpacity={g.opacity}
+                  className={animate ? `sky-glint-${g.group}` : undefined}
+                />
+              ))}
+            </g>
+          ))}
+        </svg>
+      )}
 
       {/* 波纹：远处细密、近处粗疏，速度分层 */}
       <svg

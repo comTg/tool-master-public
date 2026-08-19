@@ -313,14 +313,16 @@ export interface SkyRender {
     horizonLine: string;
     /** 天体在水面的倒影 */
     reflect: { opacity: number; xPct: number; gradient: string };
-    /** 波光路径 */
+    /** 海面粼光。具体碎光片由 lib/sea-glints.ts 按这些参数生成 */
     glitter: {
+      /** 反射带中心的横向位置，即天体的 xPct */
       xPct: number;
+      /** 整体强度 */
       opacity: number;
-      /** 两层不同频率的亮带，制造错动感 */
-      layers: { key: string; background: string; opacity: number }[];
-      /** 遮罩：镜面反射点随太阳升高向观察者靠近 */
-      mask: string;
+      /** 天体接近天顶的程度，决定反射区的宽窄与最亮处的位置 */
+      highFactor: number;
+      /** 碎光片颜色 */
+      color: string;
     };
     /** 波纹描边色 */
     waveStroke: string;
@@ -364,9 +366,6 @@ export function computeSkyRender({ sun, moon, moonPhase, latitude }: SkyRenderIn
 
   const glitterVisible = projected.onScreen && active.altitude > -0.5;
   const glitterOpacity = glitterVisible ? Math.min(0.95, lightIntensity * (0.45 + 0.55 * lowFactor)) : 0;
-  const maskW = 34 + 30 * highFactor;
-  const maskH = 108 - 36 * highFactor;
-  const maskY = -4 + 56 * highFactor;
 
   const scrimAlpha = 0.14 + 0.26 * palette.intensity;
 
@@ -417,23 +416,8 @@ export function computeSkyRender({ sun, moon, moonPhase, latitude }: SkyRenderIn
       glitter: {
         xPct: projected.xPct,
         opacity: glitterOpacity,
-        layers: [
-          {
-            key: "fine",
-            background: `repeating-linear-gradient(to bottom, ${withAlpha(lightColor, 0.9)} 0 1.6px, transparent 1.6px 6px)`,
-            opacity: 1,
-          },
-          {
-            key: "coarse",
-            background: `repeating-linear-gradient(to bottom, ${withAlpha(lightColor, 0.9)} 0 2.6px, transparent 2.6px 11px)`,
-            opacity: 0.6,
-          },
-        ],
-        // 两层遮罩求交（见 Ocean 的 maskComposite）：
-        //   1. 椭圆——控制"最亮处在哪"，随太阳升高向观察者移动
-        //   2. 横向渐隐——把 clip-path 梯形的硬直边化掉，
-        //      否则高日角时整条亮带会读成一条边缘锐利的"跑道"而不是水面粼光
-        mask: `radial-gradient(ellipse ${maskW.toFixed(0)}% ${maskH.toFixed(0)}% at 50% ${maskY.toFixed(0)}%, #000 0%, rgba(0,0,0,.5) 42%, transparent 100%), linear-gradient(to right, transparent 0%, #000 24%, #000 76%, transparent 100%)`,
+        highFactor,
+        color: lightColor,
       },
 
       waveStroke: withAlpha(mixColor(palette.seaNear, lightColor, 0.55), 0.35 + 0.65 * lightIntensity),
