@@ -21,6 +21,12 @@ export interface CelestialSnapshot {
   moon: HorizontalCoords;
   moonPhase: MoonPhase;
   location: ViewerLocation;
+  /**
+   * 本地时钟，小时的小数形式（13.5 = 13:30）。
+   * 太阳高度角描述的是「天亮不亮」，而有些效果跟的是人的作息——
+   * 城市窗户在 22 点和在 4 点同样是深夜，亮灯数却差着一个量级。
+   */
+  localHour: number;
 }
 
 function snapshot(): CelestialSnapshot {
@@ -31,6 +37,7 @@ function snapshot(): CelestialSnapshot {
     moon: getMoonPosition(now, location),
     moonPhase: getMoonPhase(now),
     location,
+    localHour: now.getHours() + now.getMinutes() / 60,
   };
 }
 
@@ -73,7 +80,7 @@ export function useCelestial(): CelestialSnapshot | null {
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
-      stop();
+      stopTimer();
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);

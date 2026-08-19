@@ -4,6 +4,10 @@
 // 一套屏幕投影公式。所有输出都是纯数据（颜色字符串、百分比、透明度），
 // 组件只负责把它们塞进 style，因此配色调整不需要碰任何 JSX。
 //
+// 作用范围只到「地平线以上」：天空、星空、云、天体、雾霭。地平线以下的地表
+// （海面 / 雪山 / 草原 / 城市……）由 lib/scenes.ts 注册、各自的场景组件渲染，
+// 它们从这里拿到 palette 与 light 两块通用输入自行推导配色。
+//
 // 纯函数模块：无 React、无 DOM、不读当前时间。
 
 import type { HorizontalCoords, MoonPhase } from "./celestial";
@@ -32,10 +36,13 @@ interface SkyKeyframe {
   mid: string;
   /** 地平线色 */
   horizon: string;
-  /** 近地平线海水色 */
-  seaNear: string;
-  /** 深水色 */
-  seaDeep: string;
+  /**
+   * 地表基色·远端（贴着地平线那一侧）。受大气透视影响，天然偏亮偏灰。
+   * 各场景在此基础上着色：海面几乎原样用，雪原推向白，草原推向绿。
+   */
+  groundFar: string;
+  /** 地表基色·近端（画面底部，靠近观察者）。更暗更饱和 */
+  groundNear: string;
   /** 主光源色 */
   light: string;
   /** 光照强度 0~1 */
@@ -50,8 +57,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#02040d",
     mid: "#04081a",
     horizon: "#070d20",
-    seaNear: "#050b18",
-    seaDeep: "#01030a",
+    groundFar: "#050b18",
+    groundNear: "#01030a",
     light: "#9fb6ff",
     intensity: 0.09,
     stars: 1,
@@ -61,8 +68,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#03061a",
     mid: "#050c23",
     horizon: "#0a1330",
-    seaNear: "#071023",
-    seaDeep: "#01040e",
+    groundFar: "#071023",
+    groundNear: "#01040e",
     light: "#a3b8ff",
     intensity: 0.11,
     stars: 1,
@@ -72,8 +79,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#061029",
     mid: "#0b1b3e",
     horizon: "#17274f",
-    seaNear: "#0b1830",
-    seaDeep: "#020715",
+    groundFar: "#0b1830",
+    groundNear: "#020715",
     light: "#a8bcff",
     intensity: 0.17,
     stars: 0.86,
@@ -83,8 +90,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#122a55",
     mid: "#2c3668",
     horizon: "#5d4470",
-    seaNear: "#13213c",
-    seaDeep: "#04101f",
+    groundFar: "#13213c",
+    groundNear: "#04101f",
     light: "#d29ac2",
     intensity: 0.3,
     stars: 0.44,
@@ -94,8 +101,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#1d3f72",
     mid: "#4d4680",
     horizon: "#a85f6a",
-    seaNear: "#1e2d49",
-    seaDeep: "#071a2c",
+    groundFar: "#1e2d49",
+    groundNear: "#071a2c",
     light: "#ff9a8a",
     intensity: 0.45,
     stars: 0.17,
@@ -105,8 +112,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#28558f",
     mid: "#7a6493",
     horizon: "#ef8259",
-    seaNear: "#2b3b53",
-    seaDeep: "#0a2438",
+    groundFar: "#2b3b53",
+    groundNear: "#0a2438",
     light: "#ff9c5e",
     intensity: 0.62,
     stars: 0.04,
@@ -116,8 +123,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#31699f",
     mid: "#7c9cbd",
     horizon: "#ffb271",
-    seaNear: "#3f5a72",
-    seaDeep: "#0d3350",
+    groundFar: "#3f5a72",
+    groundNear: "#0d3350",
     light: "#ffbd7a",
     intensity: 0.78,
     stars: 0,
@@ -127,8 +134,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#2d76b6",
     mid: "#84b1d6",
     horizon: "#ffd6a3",
-    seaNear: "#5b87a6",
-    seaDeep: "#0f4468",
+    groundFar: "#5b87a6",
+    groundNear: "#0f4468",
     light: "#ffe0b0",
     intensity: 0.9,
     stars: 0,
@@ -138,8 +145,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#2270c6",
     mid: "#72a9dc",
     horizon: "#d3e6f6",
-    seaNear: "#6ea8cc",
-    seaDeep: "#0c4d7c",
+    groundFar: "#6ea8cc",
+    groundNear: "#0c4d7c",
     light: "#fff6e6",
     intensity: 0.97,
     stars: 0,
@@ -149,8 +156,8 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
     zenith: "#1462c8",
     mid: "#4f9ee0",
     horizon: "#c3e2f8",
-    seaNear: "#79b6d8",
-    seaDeep: "#0a5486",
+    groundFar: "#79b6d8",
+    groundNear: "#0a5486",
     light: "#ffffff",
     intensity: 1,
     stars: 0,
@@ -197,8 +204,8 @@ export interface SkyPalette {
   zenith: string;
   mid: string;
   horizon: string;
-  seaNear: string;
-  seaDeep: string;
+  groundFar: string;
+  groundNear: string;
   light: string;
   intensity: number;
   stars: number;
@@ -216,8 +223,8 @@ export function samplePalette(sunAltitude: number): SkyPalette {
     zenith: mixColor(lo.zenith, hi.zenith, t),
     mid: mixColor(lo.mid, hi.mid, t),
     horizon: mixColor(lo.horizon, hi.horizon, t),
-    seaNear: mixColor(lo.seaNear, hi.seaNear, t),
-    seaDeep: mixColor(lo.seaDeep, hi.seaDeep, t),
+    groundFar: mixColor(lo.groundFar, hi.groundFar, t),
+    groundNear: mixColor(lo.groundNear, hi.groundNear, t),
     light: mixColor(lo.light, hi.light, t),
     intensity: lo.intensity + (hi.intensity - lo.intensity) * t,
     stars: lo.stars + (hi.stars - lo.stars) * t,
@@ -307,26 +314,35 @@ export interface SkyRender {
     /** 月相；kind 为 sun 时为 null */
     phase: MoonPhase | null;
   };
-  sea: {
-    gradient: string;
-    /** 地平线亮线颜色 */
-    horizonLine: string;
-    /** 天体在水面的倒影 */
-    reflect: { opacity: number; xPct: number; gradient: string };
-    /** 海面粼光。具体碎光片由 lib/sea-glints.ts 按这些参数生成 */
-    glitter: {
-      /** 反射带中心的横向位置，即天体的 xPct */
-      xPct: number;
-      /** 整体强度 */
-      opacity: number;
-      /** 天体接近天顶的程度，决定反射区的宽窄与最亮处的位置 */
-      highFactor: number;
-      /** 碎光片颜色 */
-      color: string;
-    };
-    /** 波纹描边色 */
-    waveStroke: string;
+  /**
+   * 主光源的通用描述。地表场景需要的一切"打光信息"都在这里，
+   * 这样任意场景都不必自己重算「白天用太阳、夜里用月亮」那套切换逻辑。
+   */
+  light: {
+    /** 光源是月亮时为 true */
+    isMoon: boolean;
+    /** 光色 */
+    color: string;
+    /** 光照强度 0~1。夜间为月光强度，只取决于月相 */
+    intensity: number;
+    /** 光源横向位置（%）。地表用它决定受光面在左还是在右 */
+    xPct: number;
+    /** 光源高度角（度） */
+    altitude: number;
+    /** 光源是否在画面内 */
+    onScreen: boolean;
+    /** 贴地平线的程度 0~1。用于逆光、长投影、金色边缘 */
+    lowFactor: number;
+    /** 接近天顶的程度 0~1。用于顶光、短投影 */
+    highFactor: number;
   };
+  /**
+   * 太阳高度角（度）。注意它和 light.altitude 不是一回事——夜里主光源是月亮，
+   * 而"天黑到什么程度"始终只由太阳决定。
+   */
+  sunAltitude: number;
+  /** 本地时钟，小时的小数形式（13.5 = 13:30）。城市窗户点亮率这类"按作息"的效果要用 */
+  localHour: number;
   /** Hero 文案遮罩强度 */
   scrimAlpha: number;
 }
@@ -336,9 +352,11 @@ export interface SkyRenderInput {
   moon: HorizontalCoords;
   moonPhase: MoonPhase;
   latitude: number;
+  /** 本地时钟小时的小数形式 */
+  localHour: number;
 }
 
-export function computeSkyRender({ sun, moon, moonPhase, latitude }: SkyRenderInput): SkyRender {
+export function computeSkyRender({ sun, moon, moonPhase, latitude, localHour }: SkyRenderInput): SkyRender {
   const palette = samplePalette(sun.altitude);
 
   // 夜间且月亮升起时，主光源切换到月亮
@@ -363,9 +381,6 @@ export function computeSkyRender({ sun, moon, moonPhase, latitude }: SkyRenderIn
 
   const cloudLit = mixColor(palette.horizon, "#ffffff", clamp01(palette.intensity * 0.85));
   const cloudShade = mixColor(palette.zenith, cloudLit, 0.35);
-
-  const glitterVisible = projected.onScreen && active.altitude > -0.5;
-  const glitterOpacity = glitterVisible ? Math.min(0.95, lightIntensity * (0.45 + 0.55 * lowFactor)) : 0;
 
   const scrimAlpha = 0.14 + 0.26 * palette.intensity;
 
@@ -401,27 +416,19 @@ export function computeSkyRender({ sun, moon, moonPhase, latitude }: SkyRenderIn
       phase: useMoon ? moonPhase : null,
     },
 
-    sea: {
-      gradient: `linear-gradient(to bottom, ${mixColor(palette.horizon, palette.seaNear, 0.55)} 0%, ${palette.seaNear} 16%, ${mixColor(palette.seaNear, palette.seaDeep, 0.6)} 52%, ${palette.seaDeep} 100%)`,
-
-      horizonLine: withAlpha(mixColor(palette.horizon, "#ffffff", 0.35), 0.5 + 0.35 * palette.intensity),
-
-      reflect: {
-        // 镜面倒影只在天体贴近地平线时出现
-        opacity: projected.onScreen && active.altitude > -1.5 && active.altitude < 14 ? 0.55 * lightIntensity : 0,
-        xPct: projected.xPct,
-        gradient: `radial-gradient(ellipse 55% 100% at 50% 0%, ${withAlpha(lightColor, 0.95)} 0%, ${withAlpha(lightColor, 0.35)} 40%, transparent 78%)`,
-      },
-
-      glitter: {
-        xPct: projected.xPct,
-        opacity: glitterOpacity,
-        highFactor,
-        color: lightColor,
-      },
-
-      waveStroke: withAlpha(mixColor(palette.seaNear, lightColor, 0.55), 0.35 + 0.65 * lightIntensity),
+    light: {
+      isMoon: useMoon,
+      color: lightColor,
+      intensity: lightIntensity,
+      xPct: projected.xPct,
+      altitude: active.altitude,
+      onScreen: projected.onScreen,
+      lowFactor,
+      highFactor,
     },
+
+    sunAltitude: sun.altitude,
+    localHour,
 
     scrimAlpha,
   };
@@ -434,5 +441,5 @@ export function computeSkyRender({ sun, moon, moonPhase, latitude }: SkyRenderIn
  */
 export const FALLBACK_SKY_GRADIENT = (() => {
   const p = samplePalette(-4);
-  return `linear-gradient(to bottom, ${p.zenith} 0%, ${p.mid} ${Math.round(HORIZON_PCT * 0.58)}%, ${p.horizon} ${HORIZON_PCT}%, ${p.seaDeep} 100%)`;
+  return `linear-gradient(to bottom, ${p.zenith} 0%, ${p.mid} ${Math.round(HORIZON_PCT * 0.58)}%, ${p.horizon} ${HORIZON_PCT}%, ${p.groundNear} 100%)`;
 })();

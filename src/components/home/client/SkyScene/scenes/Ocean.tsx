@@ -1,5 +1,5 @@
 "use client";
-// 海面图层：水体渐变 + 地平线亮线 + 天体倒影 + 粼光 + 波纹。
+// 大海：水体渐变 + 地平线亮线 + 天体倒影 + 粼光 + 波纹。
 //
 // 粼光是这个场景的灵魂，也是最容易露怯的一层：碎光片的位置/尺寸/亮度由
 // lib/sea-glints.ts 生成（透视行距 + 随机分布 + 随高度角变化的形状），
@@ -7,8 +7,8 @@
 // 太阳低时是贴地平线的细长反射带，太阳高时是观察者附近一片散乱亮斑。
 
 import { buildSeaGlints } from "@/lib/sea-glints";
-import { HORIZON_PCT, type SkyRender } from "@/lib/sky-scene";
 import { useMemo } from "react";
+import { HORIZON_PCT, type SceneProps, mixColor, withAlpha } from "./_shared";
 
 /** 波纹行的 y 坐标（占海面高度 %）。越大越靠近观察者 */
 const WAVE_ROWS = [3, 7, 12, 18, 25, 33, 42, 52, 64, 78, 93];
@@ -50,26 +50,35 @@ const WAVES: WaveRow[] = WAVE_ROWS.map((y, i) => {
   };
 });
 
-interface OceanProps {
-  sea: SkyRender["sea"];
-  quality: "full" | "lite";
-  animate: boolean;
-}
+export default function Ocean({ render, quality, animate }: SceneProps) {
+  const { palette, light } = render;
 
-export default function Ocean({ sea, quality, animate }: OceanProps) {
   // lite 档只画间隔行，节点数与描边数量直接减半
   const waves = quality === "full" ? WAVES : WAVES.filter((_, i) => i % 2 === 0);
+
+  const sea = useMemo(() => {
+    const glitterVisible = light.onScreen && light.altitude > -0.5;
+    return {
+      gradient: `linear-gradient(to bottom, ${mixColor(palette.horizon, palette.groundFar, 0.55)} 0%, ${palette.groundFar} 16%, ${mixColor(palette.groundFar, palette.groundNear, 0.6)} 52%, ${palette.groundNear} 100%)`,
+      horizonLine: withAlpha(mixColor(palette.horizon, "#ffffff", 0.35), 0.5 + 0.35 * palette.intensity),
+      // 镜面倒影只在天体贴近地平线时出现
+      reflectOpacity: light.onScreen && light.altitude > -1.5 && light.altitude < 14 ? 0.55 * light.intensity : 0,
+      reflectGradient: `radial-gradient(ellipse 55% 100% at 50% 0%, ${withAlpha(light.color, 0.95)} 0%, ${withAlpha(light.color, 0.35)} 40%, transparent 78%)`,
+      glitterOpacity: glitterVisible ? Math.min(0.95, light.intensity * (0.45 + 0.55 * light.lowFactor)) : 0,
+      waveStroke: withAlpha(mixColor(palette.groundFar, light.color, 0.55), 0.35 + 0.65 * light.intensity),
+    };
+  }, [palette, light]);
 
   const glintRows = useMemo(
     () =>
       buildSeaGlints({
-        centerX: sea.glitter.xPct,
-        highFactor: sea.glitter.highFactor,
-        opacity: sea.glitter.opacity,
+        centerX: light.xPct,
+        highFactor: light.highFactor,
+        opacity: sea.glitterOpacity,
         quality,
         animate,
       }),
-    [sea.glitter.xPct, sea.glitter.highFactor, sea.glitter.opacity, quality, animate],
+    [light.xPct, light.highFactor, sea.glitterOpacity, quality, animate],
   );
 
   return (
@@ -84,9 +93,9 @@ export default function Ocean({ sea, quality, animate }: OceanProps) {
       <div
         className="absolute top-0 h-[26%] w-[16%] -translate-x-1/2 blur-[3px] mix-blend-screen"
         style={{
-          left: `${sea.reflect.xPct}%`,
-          opacity: sea.reflect.opacity,
-          background: sea.reflect.gradient,
+          left: `${light.xPct}%`,
+          opacity: sea.reflectOpacity,
+          background: sea.reflectGradient,
         }}
       />
 
@@ -98,7 +107,7 @@ export default function Ocean({ sea, quality, animate }: OceanProps) {
           className="absolute inset-0 h-full w-full blur-[0.4px] mix-blend-screen"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
-          fill={sea.glitter.color}
+          fill={light.color}
         >
           {glintRows.map((row) => (
             <g

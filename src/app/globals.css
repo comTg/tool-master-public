@@ -1115,6 +1115,147 @@ hr {
   animation-iteration-count: infinite;
 }
 
+/* --- 各地表场景的专属动效 ---
+   全部只改 transform / opacity，避免触发布局与重绘。 */
+
+/* 极光帘幕：整条缓慢横移并被拉伸。极光的形变周期以分钟计，
+   所以这里的时长取到几十秒——快一点点就会读成"发光的窗帘在抖"。 */
+@keyframes sky-aurora {
+  0% {
+    transform: translateX(-3%) scaleX(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateX(4%) scaleX(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-3%) scaleX(1);
+    opacity: 0.55;
+  }
+}
+.sky-aurora {
+  animation-name: sky-aurora;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* 萤火虫：飘一小段的同时明灭。两者同一条曲线，所以亮的时候正好在上升 */
+@keyframes sky-firefly {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  50% {
+    transform: translate(9px, -14px);
+    opacity: 0.35;
+  }
+  75% {
+    opacity: 0.8;
+  }
+}
+.sky-firefly {
+  animation-name: sky-firefly;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* 草浪：整组草叶一起倾倒。用 skewX 而不是逐叶旋转——一片草被风压过去时
+   是同向倾斜的，而且一次 skew 顶几十次 rotate 的开销。
+   transform-box: fill-box 让 transform-origin 落在这组草自己的包围盒上。 */
+@keyframes sky-grass-sway {
+  from {
+    transform: skewX(-2.2deg);
+  }
+  to {
+    transform: skewX(3.4deg);
+  }
+}
+.sky-grass-sway {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation-name: sky-grass-sway;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+}
+
+/* 丁达尔光束：只呼吸，不移动。光束的位置由云缝/树冠决定，是不动的，
+   变的是空气里悬浮物的浓度，表现出来就是明暗起伏。 */
+@keyframes sky-ray {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.sky-ray {
+  animation-name: sky-ray;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+}
+
+/* 航空障碍灯：短亮长灭，接近真实的闪光节奏 */
+@keyframes sky-beacon {
+  0%,
+  62%,
+  100% {
+    opacity: 0.06;
+  }
+  70%,
+  84% {
+    opacity: 1;
+  }
+}
+.sky-beacon {
+  animation-name: sky-beacon;
+  animation-duration: 3.6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* 沙漠热浪：贴地那条亮带的浓淡起伏 */
+@keyframes sky-heat {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translateY(-0.4%) scaleY(1.25);
+    opacity: 1;
+  }
+}
+.sky-heat {
+  animation-name: sky-heat;
+  animation-duration: 7s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* 云海漂移：往复而非单向。云顶的扇贝路径不可平铺，单向平移到头会露出接缝 */
+@keyframes sky-cloud-drift {
+  from {
+    transform: translateX(-1.6%);
+  }
+  to {
+    transform: translateX(1.6%);
+  }
+}
+.sky-cloud-drift {
+  animation-name: sky-cloud-drift;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+}
+
 /* 双保险：即使组件层的 useReducedMotion 失效，也不留任何持续动效 */
 @media (prefers-reduced-motion: reduce) {
   .sky-twinkle,
@@ -1122,6 +1263,13 @@ hr {
   .sky-swell,
   .sky-fade-in,
   .sky-glint-sway,
+  .sky-aurora,
+  .sky-firefly,
+  .sky-grass-sway,
+  .sky-ray,
+  .sky-beacon,
+  .sky-heat,
+  .sky-cloud-drift,
   [class^="sky-glint-"] {
     animation: none !important;
   }
