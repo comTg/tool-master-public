@@ -79,9 +79,10 @@ export default function SnowMountain({ render, quality }: SceneProps) {
       /**
        * 日照金山的强度。以太阳高度角 2° 为中心的三角窗，跨度 ±9°：
        * 高于 11° 阳光已经变白且能照满山体，低于 -7° 山已经全黑。
-       * 月光不触发——月光是冷的，染出来的"金山"只会像调色出了错。
+       * 月光不触发——月光是冷的，染出来的"金山"只会像调色出了错；
+       * 但要按 moonWeight 渐隐而不是布尔关断，否则日月交接的那一帧金山会整片消失。
        */
-      alpen: light.isMoon ? 0 : Math.max(0, 1 - Math.abs(light.altitude - 2) / 9),
+      alpen: (1 - light.moonWeight) * Math.max(0, 1 - Math.abs(light.altitude - 2) / 9),
       rockLit: litSurface("#4e5262", light, palette.zenith, 0.95),
       rockShade: litSurface("#232a3d", light, palette.zenith, 0.7),
       snow: litSurface("#f4f8ff", light, palette.zenith, 1.35),

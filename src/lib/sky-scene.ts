@@ -165,6 +165,14 @@ const SKY_KEYFRAMES: SkyKeyframe[] = [
 ];
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+/** 平滑阶跃。用在日月交接的两端，避免线性插值在区间端点留下可见的折角 */
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
+
+/** 主光源身份 */
+export type CelestialKind = "sun" | "moon";
+
+/** 月光色。月面反射的日光偏冷，且人眼在暗视觉下更蓝 */
+const MOONLIGHT = "#dce6ff";
 
 function hexToRgb(hex: string): [number, number, number] {
   return [
@@ -231,6 +239,11 @@ export function samplePalette(sunAltitude: number): SkyPalette {
   };
 }
 
+/** 时刻 → HH:MM。拖拽提示与「回到现在」胶囊共用一套格式 */
+export function formatClock(at: Date): string {
+  return `${at.getHours().toString().padStart(2, "0")}:${at.getMinutes().toString().padStart(2, "0")}`;
+}
+
 /** 昼夜阶段的中文描述，用于无障碍标签 */
 export function describePhase(sunAltitude: number): string {
   if (sunAltitude >= 6) return "白天";
@@ -280,6 +293,38 @@ export function projectCelestial(
 // 汇总：一次算出所有图层的渲染参数
 // ---------------------------------------------------------------------------
 
+/** 单个天体（太阳或月亮）的渲染参数 */
+export interface CelestialBodyRender {
+  kind: CelestialKind;
+  /**
+   * 图层整体不透明度 0~1。
+   *
+   * 这个字段取代了原先的 visible 布尔量，也是"日月无缝切换"的一半实现：
+   * 太阳和月亮现在**同时常驻**渲染树，各自按自己的高度角淡入淡出，
+   * 于是「白天画太阳、夜里画月亮」不再是某一帧的切换动作——
+   * 黄昏时两者本来就该同时挂在天上，这也正是真实天空的样子。
+   */
+  opacity: number;
+  xPct: number;
+  yPct: number;
+  /**
+   * 圆盘直径的 CSS 长度。用 min(vh, vw) 而非纯 vh：
+   * 尺寸只按高度算的话，窄高屏（手机竖屏）上天体会占到近半个屏宽，
+   * 而同样的值在桌面宽屏上只占十分之一，观感完全不是一回事。
+   */
+  sizeCss: string;
+  /** 光晕直径的 CSS 长度，同上 */
+  glowCss: string;
+  /** 圆盘渐变（月亮走 SVG 月面渐变，不用这个） */
+  discGradient: string;
+  /** 圆盘外发光 */
+  discShadow: string;
+  /** 光晕渐变 */
+  glowGradient: string;
+  /** 月相；kind 为 sun 时为 null */
+  phase: MoonPhase | null;
+}
+
 export interface SkyRender {
   palette: SkyPalette;
   phaseLabel: string;
@@ -291,42 +336,29 @@ export interface SkyRender {
   starOpacity: number;
   /** 云层透明度与配色 */
   cloud: { opacity: number; lit: string; shade: string };
-  /** 主光源（太阳或月亮） */
-  body: {
-    kind: "sun" | "moon";
-    visible: boolean;
-    xPct: number;
-    yPct: number;
-    /**
-     * 圆盘直径的 CSS 长度。用 min(vh, vw) 而非纯 vh：
-     * 尺寸只按高度算的话，窄高屏（手机竖屏）上天体会占到近半个屏宽，
-     * 而同样的值在桌面宽屏上只占十分之一，观感完全不是一回事。
-     */
-    sizeCss: string;
-    /** 光晕直径的 CSS 长度，同上 */
-    glowCss: string;
-    /** 圆盘渐变 */
-    discGradient: string;
-    /** 圆盘外发光 */
-    discShadow: string;
-    /** 光晕渐变 */
-    glowGradient: string;
-    /** 月相；kind 为 sun 时为 null */
-    phase: MoonPhase | null;
-  };
+  /** 太阳与月亮各一份，两者都渲染，靠各自的 opacity 决定看不看得见 */
+  bodies: { sun: CelestialBodyRender; moon: CelestialBodyRender };
   /**
    * 主光源的通用描述。地表场景需要的一切"打光信息"都在这里，
    * 这样任意场景都不必自己重算「白天用太阳、夜里用月亮」那套切换逻辑。
+   *
+   * 注意这里是**太阳与月亮的加权混合**，不是二选一，见 moonWeight。
    */
   light: {
-    /** 光源是月亮时为 true */
-    isMoon: boolean;
+    /**
+     * 月亮在主光源里的占比 0~1。0 = 纯日光/星光，1 = 纯月光。
+     * 需要"只有太阳才有"的效果（云隙光、日照金山）请乘 (1 - moonWeight) 而不是
+     * 写 if，否则又会把这条平滑曲线打回布尔跳变。
+     */
+    moonWeight: number;
     /** 光色 */
     color: string;
-    /** 光照强度 0~1。夜间为月光强度，只取决于月相 */
+    /** 光照强度 0~1 */
     intensity: number;
     /** 光源横向位置（%）。地表用它决定受光面在左还是在右 */
     xPct: number;
+    /** 光源纵向位置（%，相对视口）。云隙光、丁达尔光这类"从光源射出"的效果要用 */
+    yPct: number;
     /** 光源高度角（度） */
     altitude: number;
     /** 光源是否在画面内 */
@@ -356,28 +388,101 @@ export interface SkyRenderInput {
   localHour: number;
 }
 
+interface BodyInput {
+  kind: CelestialKind;
+  altitude: number;
+  projected: ReturnType<typeof projectCelestial>;
+  opacity: number;
+  /** 圆盘与光晕的主色 */
+  tint: string;
+  /** 光晕浓度 0~1 */
+  glowStrength: number;
+  phase: MoonPhase | null;
+}
+
+function buildBody({ kind, altitude, projected, opacity, tint, glowStrength, phase }: BodyInput): CelestialBodyRender {
+  const isMoon = kind === "moon";
+  // 贴地平线：更大、更暖、光晕更散
+  const lowFactor = clamp01((8 - altitude) / 12);
+
+  const sizeVh = BODY_BASE_VH * BODY_SCALE * (1 + 0.45 * lowFactor) * (isMoon ? 0.86 : 1);
+  const glowVh = sizeVh * (isMoon ? 4.6 : 6.8) * (1 + 0.6 * lowFactor);
+
+  return {
+    kind,
+    // 方位角跑出视场时直接判 0：此时天体在观察者背后，画在边缘反而是错的
+    opacity: projected.onScreen ? clamp01(opacity) : 0,
+    xPct: projected.xPct,
+    yPct: projected.yPct,
+    // 宽度上限按 1.4 倍换算：在 16:10 及更宽的屏幕上不触发，只约束竖屏手机
+    sizeCss: `min(${sizeVh.toFixed(2)}vh, ${(sizeVh * 1.4).toFixed(2)}vw)`,
+    glowCss: `min(${glowVh.toFixed(2)}vh, ${(glowVh * 1.4).toFixed(2)}vw)`,
+    discGradient: `radial-gradient(circle, #fffef8 0%, #fffdf2 34%, ${mixColor("#fff8e0", tint, 0.55)} 68%, ${tint} 100%)`,
+    discShadow: `0 0 ${(sizeVh * 0.9).toFixed(2)}vh ${(sizeVh * 0.3).toFixed(2)}vh ${withAlpha(tint, 0.45 + 0.2 * lowFactor)}`,
+    glowGradient: `radial-gradient(circle, ${withAlpha(tint, 0.55 * glowStrength)} 0%, ${withAlpha(tint, 0.16 * glowStrength)} 38%, transparent 70%)`,
+    phase,
+  };
+}
+
 export function computeSkyRender({ sun, moon, moonPhase, latitude, localHour }: SkyRenderInput): SkyRender {
   const palette = samplePalette(sun.altitude);
 
-  // 夜间且月亮升起时，主光源切换到月亮
-  const useMoon = sun.altitude < -4 && moon.altitude > -3;
-  const active = useMoon ? moon : sun;
-  const projected = projectCelestial(active, latitude);
+  const sunProj = projectCelestial(sun, latitude);
+  const moonProj = projectCelestial(moon, latitude);
 
-  const lightColor = useMoon ? "#dce6ff" : palette.light;
-  // 月光强度只取决于月相，满月约为白昼的 1/3 亮度感
-  const lightIntensity = useMoon ? 0.06 + 0.34 * moonPhase.fraction : palette.intensity;
+  // 月亮自身的亮度：只取决于月相，满月约为白昼的 1/3 亮度感
+  const moonGlow = 0.06 + 0.34 * moonPhase.fraction;
+  // 作为主光源时再兜一层底：新月不该比纯星光更暗，否则满天星的夜里升起一轮新月画面反而黑下去
+  const moonIntensity = Math.max(palette.intensity, moonGlow);
 
-  // 贴地平线：更大、更暖、光晕更散
-  const lowFactor = clamp01((8 - active.altitude) / 12);
+  /**
+   * 月亮在主光源里的占比。「无缝切换」的另一半实现就在这一行。
+   *
+   * 原先是 `sun.altitude < -4 && moon.altitude > -3` 一个布尔量，翻转的那一帧
+   * 光色、光强、受光方向会同时瞬变：静态看是每天两次突兀的跳变，拖拽时更明显——
+   * 手一抖整片地表的受光面就翻到另一边。改成两条平滑曲线相乘之后，
+   * 日月的交接被摊开到「太阳 -1°~-9°」这段暮光里完成，任何时刻都只有一个连续的插值结果。
+   *
+   * 两个因子各管一件事：太阳落得够低（天暗下来了），且月亮确实升起来了（有月光可用）。
+   */
+  const moonWeight = smoothstep(clamp01((-sun.altitude - 1) / 8)) * smoothstep(clamp01((moon.altitude + 2) / 5));
+
+  const lightColor = mixColor(palette.light, MOONLIGHT, moonWeight);
+  const lightIntensity = palette.intensity + (moonIntensity - palette.intensity) * moonWeight;
+  // 受光方向同样插值。日落与月升常在画面两侧，这条插值就是地表高光横扫过去的过程
+  const rawLightXPct = sunProj.xPct + (moonProj.xPct - sunProj.xPct) * moonWeight;
+  const lightYPct = sunProj.yPct + (moonProj.yPct - sunProj.yPct) * moonWeight;
+  const lightAltitude = sun.altitude + (moon.altitude - sun.altitude) * moonWeight;
+
+  /**
+   * 光的"方向性"。光源沉到 -12° 以下时把横向位置收回画面正中，也就是取消左右偏向。
+   *
+   * 这修的是一处真实的跳变：光源转到观察者背后（方位角掠过正北）时，
+   * projectCelestial 的 xPct 会被钳在画面边缘，从 96 一步翻到 4。当地时间午夜前后
+   * 必然发生一次，地表的受光面会瞬间镜像翻面。原先它藏在"反正没人盯着午夜看"里，
+   * 现在天体可以拖，一拖就能撞上。
+   *
+   * 收向中心而不是想办法插值过去，是因为这个位置本就没有方向可言：
+   * 太阳在地平线下 40° 时地面上剩的只有天光和星光，是纯环境光，
+   * 让它不偏不倚才是对的，顺带把不连续点抹平。
+   */
+  const directional = smoothstep(clamp01((lightAltitude + 12) / 10));
+  const lightXPct = 50 + (rawLightXPct - 50) * directional;
+
+  const lowFactor = clamp01((8 - lightAltitude) / 12);
   // 接近天顶：波光从贴地平线的倒影带变成近岸大片粼光
-  const highFactor = clamp01(active.altitude / 60);
+  const highFactor = clamp01(lightAltitude / 60);
 
-  const sizeVh = BODY_BASE_VH * BODY_SCALE * (1 + 0.45 * lowFactor) * (useMoon ? 0.86 : 1);
-  const glowVh = sizeVh * (useMoon ? 4.6 : 6.8) * (1 + 0.6 * lowFactor);
-  // 宽度上限按 1.4 倍换算：在 16:10 及更宽的屏幕上不触发，只约束竖屏手机
-  const sizeCss = `min(${sizeVh.toFixed(2)}vh, ${(sizeVh * 1.4).toFixed(2)}vw)`;
-  const glowCss = `min(${glowVh.toFixed(2)}vh, ${(glowVh * 1.4).toFixed(2)}vw)`;
+  // 太阳沉到 -8° 以下整层不再渲染：圆盘早被地表挡住了，但光晕直径可达 180vh，
+  // 中心沉到画面下方时顶部仍会探进天空，午夜会出现一团不该有的光。
+  // 留下 -2°~-8° 这段淡出，是为了保住"日落沉入海面"被逐渐遮挡的过程。
+  const sunOpacity = clamp01((sun.altitude + 8) / 6);
+
+  // 月亮白天并不是看不见，只是被天光冲淡成一枚淡白圆盘。照这条曲线渲染，
+  // 「白天的淡月」到「夜里的明月」是连续变化的，拖拽穿过黄昏时不会有天体凭空出现。
+  // 白天那一档压到 0.12：再高一点，一枚一百多像素的灰月牙压在首屏标题后面，
+  // 读起来不像月亮，像画面上有块擦不掉的脏东西。
+  const moonOpacity = clamp01((moon.altitude + 3) / 4) * (0.12 + 0.88 * smoothstep(clamp01((-sun.altitude - 1) / 8)));
 
   const cloudLit = mixColor(palette.horizon, "#ffffff", clamp01(palette.intensity * 0.85));
   const cloudShade = mixColor(palette.zenith, cloudLit, 0.35);
@@ -400,29 +505,37 @@ export function computeSkyRender({ sun, moon, moonPhase, latitude, localHour }: 
       shade: cloudShade,
     },
 
-    body: {
-      kind: useMoon ? "moon" : "sun",
-      // 高度角低于 -8° 就整体不渲染。圆盘本来会被海面遮住，但光晕直径可达 180vh，
-      // 中心沉到画面下方时顶部仍会探进天空，导致午夜出现一团不该有的光。
-      // 保留 -8~0° 这一段，是为了留住"日落沉入海面"被逐渐遮挡的过程。
-      visible: projected.onScreen && active.altitude > -8,
-      xPct: projected.xPct,
-      yPct: projected.yPct,
-      sizeCss,
-      glowCss,
-      discGradient: `radial-gradient(circle, #fffef8 0%, #fffdf2 34%, ${mixColor("#fff8e0", palette.light, 0.55)} 68%, ${palette.light} 100%)`,
-      discShadow: `0 0 ${(sizeVh * 0.9).toFixed(2)}vh ${(sizeVh * 0.3).toFixed(2)}vh ${withAlpha(palette.light, 0.45 + 0.2 * lowFactor)}`,
-      glowGradient: `radial-gradient(circle, ${withAlpha(lightColor, 0.55 * lightIntensity)} 0%, ${withAlpha(lightColor, 0.16 * lightIntensity)} 38%, transparent 70%)`,
-      phase: useMoon ? moonPhase : null,
+    bodies: {
+      sun: buildBody({
+        kind: "sun",
+        altitude: sun.altitude,
+        projected: sunProj,
+        opacity: sunOpacity,
+        tint: palette.light,
+        glowStrength: palette.intensity,
+        phase: null,
+      }),
+      moon: buildBody({
+        kind: "moon",
+        altitude: moon.altitude,
+        projected: moonProj,
+        opacity: moonOpacity,
+        tint: MOONLIGHT,
+        // 用 moonGlow 而不是 moonIntensity：后者在白天被 palette.intensity 顶到 1，
+        // 会给正午那枚淡月套上一圈满月的光晕
+        glowStrength: moonGlow,
+        phase: moonPhase,
+      }),
     },
 
     light: {
-      isMoon: useMoon,
+      moonWeight,
       color: lightColor,
       intensity: lightIntensity,
-      xPct: projected.xPct,
-      altitude: active.altitude,
-      onScreen: projected.onScreen,
+      xPct: lightXPct,
+      yPct: lightYPct,
+      altitude: lightAltitude,
+      onScreen: moonWeight > 0.5 ? moonProj.onScreen : sunProj.onScreen,
       lowFactor,
       highFactor,
     },

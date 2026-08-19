@@ -84,7 +84,7 @@ const SHAFTS = (() => {
 })();
 
 export default function CloudSea({ render, quality, animate }: SceneProps) {
-  const { palette, light, body } = render;
+  const { palette, light } = render;
 
   const tone = useMemo(() => {
     const bias = lightBias(light);
@@ -98,10 +98,15 @@ export default function CloudSea({ render, quality, animate }: SceneProps) {
     };
   }, [palette, light]);
 
-  // 破云：太阳露头、角度不高、且在画面内时才成立
+  // 破云：太阳露头、角度不高、且在画面内时才成立。
+  // 乘 (1 - moonWeight) 而不是写 !isMoon——月光穿不出这种光柱，但"日光让位给月光"
+  // 是一段渐变，写成布尔判断会让光柱在暮光里某一帧整条消失
   const shaft =
-    light.onScreen && !light.isMoon && light.altitude > -2 && light.altitude < 18
-      ? Math.min(1, (light.altitude + 2) / 7) * (1 - Math.max(0, light.altitude - 9) / 9) * light.intensity
+    light.onScreen && light.altitude > -2 && light.altitude < 18
+      ? Math.min(1, (light.altitude + 2) / 7) *
+        (1 - Math.max(0, light.altitude - 9) / 9) *
+        light.intensity *
+        (1 - light.moonWeight)
       : 0;
 
   return (
@@ -180,7 +185,7 @@ export default function CloudSea({ render, quality, animate }: SceneProps) {
               className="absolute"
               style={{
                 left: `${light.xPct}%`,
-                top: `${((body.yPct - row.topPct) / (100 - row.topPct)) * 100}%`,
+                top: `${((light.yPct - row.topPct) / (100 - row.topPct)) * 100}%`,
                 opacity: shaft * 0.62,
               }}
             >

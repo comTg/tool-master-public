@@ -105,7 +105,7 @@ const RAYS = (() => {
 })();
 
 export default function Forest({ render, quality, animate }: SceneProps) {
-  const { palette, light, body } = render;
+  const { palette, light } = render;
 
   const tone = useMemo(
     () => ({
@@ -119,10 +119,14 @@ export default function Forest({ render, quality, animate }: SceneProps) {
 
   // 雾在晨昏最浓、正午散尽；夜里虽然也有雾，但没有光照亮它，所以要乘上天光强度
   const mist = (0.25 + 0.75 * light.lowFactor) * (0.28 + 0.72 * palette.intensity);
-  // 丁达尔光要的是"光穿过有悬浮物的空气"，条件苛刻：太阳露头、角度不高、且天够亮
+  // 丁达尔光要的是"光穿过有悬浮物的空气"，条件苛刻：太阳露头、角度不高、且天够亮。
+  // (1 - moonWeight) 把"换成月光"这件事摊成渐变，否则暮光里光柱会突然断掉
   const rayStrength =
-    light.onScreen && !light.isMoon && light.altitude > -1 && light.altitude < 22
-      ? Math.min(1, (light.altitude + 1) / 8) * (1 - Math.max(0, light.altitude - 12) / 10) * light.intensity
+    light.onScreen && light.altitude > -1 && light.altitude < 22
+      ? Math.min(1, (light.altitude + 1) / 8) *
+        (1 - Math.max(0, light.altitude - 12) / 10) *
+        light.intensity *
+        (1 - light.moonWeight)
       : 0;
 
   return (
@@ -172,9 +176,9 @@ export default function Forest({ render, quality, animate }: SceneProps) {
             <div
               className="absolute"
               style={{
-                // body.yPct 是相对整个视口的，这里换算到本 band 的局部坐标
+                // light.yPct 是相对整个视口的，这里换算到本 band 的局部坐标
                 left: `${light.xPct}%`,
-                top: `${((body.yPct - row.topPct) / (100 - row.topPct)) * 100}%`,
+                top: `${((light.yPct - row.topPct) / (100 - row.topPct)) * 100}%`,
                 opacity: rayStrength * 0.5,
               }}
             >

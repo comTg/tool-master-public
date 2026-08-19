@@ -53,16 +53,28 @@ interface StarsProps {
   quality: "full" | "lite";
   /** 尊重 prefers-reduced-motion：关掉闪烁 */
   animate: boolean;
+  /**
+   * 关掉淡入淡出过渡。那 1s 的 transition 是给"每分钟走一步"设计的，
+   * 拖拽天体时 opacity 逐帧在变，过渡只会让星空一直追着旧值慢半拍。
+   */
+  instant?: boolean;
 }
 
-export default function Stars({ opacity, quality, animate }: StarsProps) {
+export default function Stars({ opacity, quality, animate, instant = false }: StarsProps) {
   const stars = useMemo(() => (quality === "full" ? STARS : STARS.slice(0, STAR_COUNT / 2)), [quality]);
 
   // 完全看不见时直接不挂载，省掉几百个节点的样式计算
   if (opacity <= 0.01) return null;
 
   return (
-    <div className="pointer-events-none absolute inset-0 transition-opacity duration-1000" style={{ opacity }}>
+    <div
+      className={
+        instant
+          ? "pointer-events-none absolute inset-0"
+          : "pointer-events-none absolute inset-0 transition-opacity duration-1000"
+      }
+      style={{ opacity }}
+    >
       {quality === "full" && (
         <div className="absolute -left-[10%] top-[2%] h-[46%] w-[120%] -rotate-[16deg] blur-[14px] [background:radial-gradient(ellipse_46%_30%_at_50%_50%,rgba(190,206,255,.2),rgba(160,180,255,.07)_55%,transparent_78%)]" />
       )}
