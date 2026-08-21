@@ -20,6 +20,7 @@
 | `onnxruntime-web` | 1.22.0 | MIT | <https://github.com/microsoft/onnxruntime> |
 | BRIA RMBG-1.4（`rmbg-1.4-int8.onnx`） | 1.4 | bria-rmbg-1.4，**仅限非商业用途** | <https://huggingface.co/briaai/RMBG-1.4> |
 | MODNet（`modnet-int8.onnx`） | Xenova ONNX 导出版 | Apache-2.0 | <https://huggingface.co/Xenova/modnet> |
+| MI-GAN（`migan-pipeline-v2.onnx`，图片去水印） | pipeline v2，论文一作 ONNX 导出版 | MIT | <https://github.com/Picsart-AI-Research/MI-GAN> · <https://huggingface.co/andraniksargsyan/migan> |
 
 > ⚠️ **RMBG-1.4 的许可仅覆盖非商业用途**（许可全文见 <https://bria.ai/bria-huggingface-model-license-agreement/>）。
 > 若本站将来引入广告、付费或其他商业化形式，必须改为向 BRIA 购买商业授权，或把「通用 · 高精度」档换成许可宽松的替代模型

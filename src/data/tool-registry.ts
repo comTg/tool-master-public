@@ -139,6 +139,8 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   // 同样依赖 document 级 paste 监听，且会拉起 ORT 推理 Worker（WASM/WebGPU）与几十 MB 模型，
   // 保持 iframe 隔离且不注册组件加载器。
   "image-bg-removal": { width: 1060, height: 760 },
+  // 同 image-bg-removal：paste 监听 + ORT Worker + 28MB 模型，iframe 隔离
+  "image-watermark-remover": { width: 1080, height: 760 },
   "pdf-watermark": { width: 880, height: 660 },
   "batch-image-converter": { width: 980, height: 700 },
   // libheif WASM 解码 + 大图 ImageBitmap 占内存较高，保持 iframe 隔离且不注册组件加载器。

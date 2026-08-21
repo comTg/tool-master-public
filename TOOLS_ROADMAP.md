@@ -468,6 +468,37 @@
 
 ---
 
+### 4.1.1 图片去水印（本地 AI inpainting）`image-watermark-remover`
+
+去背景的同族工具：涂抹 → AI 修复填充（inpainting），复用同一套 ORT 基础设施与 `noprecache` 模型托管。
+
+| 项 | 成本 `L` · 无新依赖（复用 `onnxruntime-web`）· 分类 图片处理 · 渲染 iframe |
+| --- |
+
+- [x] 选型：**MI-GAN pipeline v2**（MIT，28MB，`andraniksargsyan/migan`，论文一作导出）。
+      对比项：LaMa 效果更强但 fp32 约 200MB 且含 FFT 算子（浏览器兼容未知）；OpenCV.js Telea 只 8MB 但纹理区域糊成一团，配不上「智能」。
+      pipeline v2 把 crop-around-mask、512² 缩放、归一化、贴回混合全部编进 ONNX 图内——JS 只喂
+      `image [1,3,H,W]` + `mask [1,1,H,W]` 两个 **uint8** 张量（无归一化、动态宽高），拿回原尺寸修复图。
+- [x] 四件套照抄 bg-removal：`src/lib/inpaint{,-engine,-runtime}.ts` + `public/inpaint-worker.mjs`；
+      模型缓存独立桶 `inpaint-models-v1`（与抠图互不影响「清理缓存」）；ORT 常量从 `bg-removal.ts` 导入不复制。
+- [x] 涂抹交互照抄 image-mosaic 的 Pointer 骨架（capture / 坐标换算 / touch-none），笔迹命令栈撤销；
+      新写的部分：持久半透明蒙层（两层 canvas 叠放）+ 跨修复的 PNG Blob 快照栈（桌面 10 层 / 移动 4 层，附带笔迹供回退后重试）。
+- [x] 注册 + 移动端自测（360px 无横向溢出，触屏涂抹可用）
+
+**踩过的坑**
+- MI-GAN 的 mask 语义与直觉相反：**255 = 保留、0 = 修复**。翻转只做在 `overlayToMaskTensor` 一处，UI 全程「涂了 = 要修」。
+- React 提交 canvas 的 `width`/`height` 属性会清空画布：loadFile 里不能直接画，decode 后存 `pendingBitmapRef`，
+  由 `useEffect([source])` 在属性提交后再 `drawImage`。
+- 蒙层笔迹必须画**不透明色**、半透明靠 canvas 元素的 `opacity`：rgba 笔色在线段接头 / 自交处会 alpha 叠加出深斑，
+  且阈值二值化会被搅浑。
+- 推理中换图（粘贴 / 拖入）必须用 `workingRef` 同步闸拦住，否则修复结果会 `putImageData` 到已换掉的画布上
+  （bg-removal 的 paste 监听至今没有这道闸，属于同类隐患）。
+
+**未完成的验证**：真实 GPU 上的 WebGPU 对 pipeline 内动态形状算子（Resize/Slice/ScatterND）的覆盖与耗时；
+建会话失败会自动回退 WASM，功能不受影响。若实测 WebGPU 无加速，把默认后端改成 WASM 即可。
+
+---
+
 ### 4.2 中文字体子集化 `font-subset`
 
 | 项 | 成本 `L` · 新依赖 `opentype.js` 或 `harfbuzzjs` · 分类 设计与颜色 · 渲染 iframe |
@@ -498,7 +529,7 @@
 | P0 | 视频裁剪、视频转 GIF、字幕工具、PDF 内容提取 | 无 | S+S/M+S+M | ✅ 已完成 |
 | P1 | 数据格式转换、SQL 格式化、XML 工具、图片打码、图片转 Data URL、Mock 数据 | `yaml` `smol-toml` `sql-formatter` | 4S + 2M | ✅ 已完成 |
 | P2 | HEIC、MD→公众号、docx→MD、条形码、个税、程序员计算器、录屏 | `heic-to` `mammoth` `jsbarcode` | 2S + 5M | ✅ 已完成 |
-| P3 | 图片去背景 ✅、字体子集化 | `onnxruntime-web` `opentype.js` | 2L | 进行中（去背景已完成） |
+| P3 | 图片去背景 ✅、图片去水印 ✅、字体子集化 | `onnxruntime-web` `opentype.js` | 3L | 进行中（去背景、去水印已完成） |
 
 **下一步**：P3 只剩字体子集化，开工前仍需先确认所选库能正确重建 CJK 字体的 `cmap`/`glyf`。也可以先插入第六节的平台级改进（全局命令面板、收藏/最近使用）——63+ 工具规模下这两项的收益可能高于再加工具。
 

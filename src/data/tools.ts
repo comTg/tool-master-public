@@ -58,6 +58,7 @@ import {
   Table,
   User,
   Video,
+  Wand2,
   Wrench,
 } from "lucide-react";
 
@@ -381,6 +382,14 @@ export const ToolApp = [
         iconColor: "text-emerald-600",
       },
       {
+        title: "图片去水印",
+        description: "涂抹水印、文字、杂物，本地 AI 修复填充可迭代多次，纯浏览器本地处理不上传",
+        icon: Wand2,
+        href: "/tool/image-watermark-remover",
+        bgColor: "bg-violet-50",
+        iconColor: "text-violet-600",
+      },
+      {
         title: "剪贴板图片暂存",
         description: "Ctrl+V 粘贴截图后显示成图片，可下载或拖进不支持粘贴的软件，纯浏览器本地处理不上传",
         icon: ClipboardPaste,
@@ -430,7 +439,8 @@ export const ToolApp = [
       },
       {
         title: "条形码生成",
-        description: "Code128 / EAN-13 / UPC / Code39 / ITF 一维码，自动算校验位并支持 CSV 批量，纯浏览器本地生成不上传",
+        description:
+          "Code128 / EAN-13 / UPC / Code39 / ITF 一维码，自动算校验位并支持 CSV 批量，纯浏览器本地生成不上传",
         icon: Barcode,
         href: "/tool/barcode-generator",
         bgColor: "bg-emerald-50",
