@@ -171,6 +171,36 @@ const smoothstep = (t: number) => t * t * (3 - 2 * t);
 /** 主光源身份 */
 export type CelestialKind = "sun" | "moon";
 
+/**
+ * 天体图层不透明度低于这个值就视为「抓不到」：拖拽手柄不再渲染（见 CelestialHandles），
+ * 搁浅救援也以它判断"松手后是否还有东西可抓"（见 celestial-drag.ts）。
+ * 阈值要低于白天淡月的那一档（moonLayerOpacity 里的 0.12），否则大白天抓不到月亮。
+ */
+export const HANDLE_MIN_OPACITY = 0.05;
+
+/**
+ * 太阳图层的不透明度。
+ *
+ * 沉到 -8° 以下整层不再渲染：圆盘早被地表挡住了，但光晕直径可达 180vh，
+ * 中心沉到画面下方时顶部仍会探进天空，午夜会出现一团不该有的光。
+ * 留下 -2°~-8° 这段淡出，是为了保住"日落沉入海面"被逐渐遮挡的过程。
+ */
+export function sunLayerOpacity(sunAltitude: number): number {
+  return clamp01((sunAltitude + 8) / 6);
+}
+
+/**
+ * 月亮图层的不透明度。
+ *
+ * 月亮白天并不是看不见，只是被天光冲淡成一枚淡白圆盘。照这条曲线渲染，
+ * 「白天的淡月」到「夜里的明月」是连续变化的，拖拽穿过黄昏时不会有天体凭空出现。
+ * 白天那一档压到 0.12：再高一点，一枚一百多像素的灰月牙压在首屏标题后面，
+ * 读起来不像月亮，像画面上有块擦不掉的脏东西。
+ */
+export function moonLayerOpacity(moonAltitude: number, sunAltitude: number): number {
+  return clamp01((moonAltitude + 3) / 4) * (0.12 + 0.88 * smoothstep(clamp01((-sunAltitude - 1) / 8)));
+}
+
 /** 月光色。月面反射的日光偏冷，且人眼在暗视觉下更蓝 */
 const MOONLIGHT = "#dce6ff";
 
@@ -473,16 +503,10 @@ export function computeSkyRender({ sun, moon, moonPhase, latitude, localHour }: 
   // 接近天顶：波光从贴地平线的倒影带变成近岸大片粼光
   const highFactor = clamp01(lightAltitude / 60);
 
-  // 太阳沉到 -8° 以下整层不再渲染：圆盘早被地表挡住了，但光晕直径可达 180vh，
-  // 中心沉到画面下方时顶部仍会探进天空，午夜会出现一团不该有的光。
-  // 留下 -2°~-8° 这段淡出，是为了保住"日落沉入海面"被逐渐遮挡的过程。
-  const sunOpacity = clamp01((sun.altitude + 8) / 6);
-
-  // 月亮白天并不是看不见，只是被天光冲淡成一枚淡白圆盘。照这条曲线渲染，
-  // 「白天的淡月」到「夜里的明月」是连续变化的，拖拽穿过黄昏时不会有天体凭空出现。
-  // 白天那一档压到 0.12：再高一点，一枚一百多像素的灰月牙压在首屏标题后面，
-  // 读起来不像月亮，像画面上有块擦不掉的脏东西。
-  const moonOpacity = clamp01((moon.altitude + 3) / 4) * (0.12 + 0.88 * smoothstep(clamp01((-sun.altitude - 1) / 8)));
+  // 两条淡入淡出曲线抽成了导出函数：拖拽层要用同一条曲线判断"手柄还在不在"，
+  // 搁浅救援（celestial-drag.ts）也要用它判断松手后天上是否还有东西可抓
+  const sunOpacity = sunLayerOpacity(sun.altitude);
+  const moonOpacity = moonLayerOpacity(moon.altitude, sun.altitude);
 
   const cloudLit = mixColor(palette.horizon, "#ffffff", clamp01(palette.intensity * 0.85));
   const cloudShade = mixColor(palette.zenith, cloudLit, 0.35);

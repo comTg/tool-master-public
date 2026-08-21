@@ -1,5 +1,11 @@
 "use client";
-// 右下角的场景控制区：背景切换胶囊 + 拖过天体之后才出现的「回到现在」胶囊。
+// 右下角的场景控制区：背景切换胶囊 + 常驻的时间胶囊。
+//
+// 时间胶囊的左段是时间滑块（TimeScrubber，可横向拖动、可方向键微调），实时模式下
+// 显示当前时刻、跟着分钟走字，一拖就停到手动时刻；此时右段追加「回到现在」。
+// 常驻而不是拖过天体才出现，是因为它是整个时间玩法的兜底入口——天体手柄在
+// "深夜且月亮未升"时有天然死区，如果访客恰好在那种时刻打开页面，天上空无一物，
+// 没有这枚滑块就永远进不了手动模式。
 //
 // 交互上只有三件事要做对：
 //   1. 默认是随机的，所以列表里必须有「随机」这一项，让用户能主动放弃锁定，
@@ -10,17 +16,24 @@
 //      各自定位的话，背景列表展开时会盖住时间胶囊。
 
 import { SCENES, type SceneId } from "@/lib/scenes";
+import { formatClock } from "@/lib/sky-scene";
 import { cn } from "@/lib/utils";
 import { Check, Images, RotateCcw, Shuffle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import TimeScrubber from "./TimeScrubber";
 
 interface SceneSwitcherProps {
   current: SceneId | null;
   locked: boolean;
   onSelect: (id: SceneId) => void;
   onShuffle: () => void;
-  /** 手动拖出来的时刻（HH:MM）；跟随实时时为 null，此时不显示时间胶囊 */
-  manualClock: string | null;
+  /** 当前快照的时刻。挂载前为 null，此时先不渲染时间胶囊（与天空层同步出现） */
+  at: Date | null;
+  /** 是否停在手动时刻上。决定「回到现在」段是否出现 */
+  manual: boolean;
+  onScrubTime: (at: Date) => void;
+  /** 滑块拖动起止，转发给场景层关长时过渡 */
+  onScrubbingChange: (scrubbing: boolean) => void;
   onResetTime: () => void;
 }
 
@@ -29,7 +42,10 @@ export default function SceneSwitcher({
   locked,
   onSelect,
   onShuffle,
-  manualClock,
+  at,
+  manual,
+  onScrubTime,
+  onScrubbingChange,
   onResetTime,
 }: SceneSwitcherProps) {
   const [open, setOpen] = useState(false);
@@ -102,17 +118,24 @@ export default function SceneSwitcher({
       )}
 
       <div className="flex items-center gap-2">
-        {manualClock && (
-          <button
-            type="button"
-            onClick={onResetTime}
-            aria-label={`天色已停在 ${manualClock}，点此回到当前时间`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/35 px-3 py-1.5 text-xs text-white/85 shadow-lg shadow-black/25 backdrop-blur transition hover:bg-black/55 hover:text-white"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span className="tabular-nums">{manualClock}</span>
-            <span className="text-white/55">回到现在</span>
-          </button>
+        {at && (
+          <div className="flex items-stretch overflow-hidden rounded-full border border-white/25 bg-black/35 text-xs text-white/85 shadow-lg shadow-black/25 backdrop-blur">
+            <TimeScrubber at={at} onScrub={onScrubTime} onScrubbingChange={onScrubbingChange} />
+            {manual && (
+              <>
+                <span aria-hidden className="my-1.5 w-px bg-white/20" />
+                <button
+                  type="button"
+                  onClick={onResetTime}
+                  aria-label={`天色已停在 ${formatClock(at)}，点此回到当前时间`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-white/60 transition hover:bg-black/55 hover:text-white"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  回到现在
+                </button>
+              </>
+            )}
+          </div>
         )}
 
         <button

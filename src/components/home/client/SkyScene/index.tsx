@@ -11,6 +11,11 @@
 //
 // 天体可以拖：手柄在 CelestialHandles（独立的 z-20 图层，原因见那个文件），
 // 拖动改的是"虚拟时刻"，整份快照跟着重算，因此光影一路同步更新。
+// 两道兜底保证拖拽永远有下一步：
+//   - 松手防搁浅：在"太阳月亮都不在天上"的时刻松手，时间会自动滑回最近的
+//     有天体时刻，天体像是浮回了地平线（见 onCelestialDragEnd）。
+//   - 时间胶囊滑块：右下角常驻一枚不依赖天体的时间控制器（实时走字，一拖即停），
+//     无月深夜打开页面也有入口，想停在星空下就用它进去、用它出来（见 TimeScrubber）。
 //
 // 工程约束：
 //   - 水合安全：首帧渲染兜底渐变（见 FALLBACK_SKY_GRADIENT），挂载后再淡入真实天色。
@@ -21,14 +26,18 @@
 
 import { useCelestial, useSkyQuality } from "@/hooks/use-celestial";
 import { useScene } from "@/hooks/use-scene";
-import { FALLBACK_SKY_GRADIENT, HORIZON_PCT, computeSkyRender, formatClock } from "@/lib/sky-scene";
+import { findRescueTime, isStrandedAt } from "@/lib/celestial-drag";
+import { FALLBACK_SKY_GRADIENT, HORIZON_PCT, computeSkyRender } from "@/lib/sky-scene";
 import { useReducedMotion } from "framer-motion";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CelestialBody from "./CelestialBody";
 import CelestialHandles from "./CelestialHandles";
 import SceneSwitcher from "./SceneSwitcher";
 import Stars from "./Stars";
 import { SCENE_COMPONENTS } from "./scenes";
+
+/** 搁浅救援的「浮回」动画时长。够短，不抢戏；够长，看得出天体是滑回去而不是闪现 */
+const RESCUE_GLIDE_MS = 600;
 
 /** 云的布局 */
 const CLOUDS = [
@@ -50,7 +59,92 @@ export default function SkyScene() {
   // 拖拽期间要把长时的 opacity 过渡关掉。那些 1s 的 transition 是给"每分钟走一步"
   // 设计的，逐帧改值时它们会一直在追旧值，星空和云会糊成一团慢半拍的残影
   const [dragging, setDragging] = useState(false);
-  const onDragChange = useCallback((next: boolean) => setDragging(next), []);
+  // 「浮回」动画进行中。同样逐帧改时间，所以和 dragging 并联决定 instant 模式
+  const [rescuing, setRescuing] = useState(false);
+  const rescueFrameRef = useRef(0);
+
+  const cancelRescue = useCallback(() => {
+    if (rescueFrameRef.current) {
+      cancelAnimationFrame(rescueFrameRef.current);
+      rescueFrameRef.current = 0;
+    }
+    setRescuing(false);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (rescueFrameRef.current) cancelAnimationFrame(rescueFrameRef.current);
+    },
+    [],
+  );
+
+  const onDragChange = useCallback(
+    (next: boolean) => {
+      // 手一按到天体（或胶囊滑块）上就接管时间，浮回动画立刻让位
+      if (next) cancelRescue();
+      setDragging(next);
+    },
+    [cancelRescue],
+  );
+
+  // 一切主动改时间的入口（天体拖拽、胶囊滑块、回到现在）都先打断浮回，
+  // 否则救援的 rAF 循环会和用户抢着写时间
+  const scrub = useCallback(
+    (next: Date) => {
+      cancelRescue();
+      scrubTo(next);
+    },
+    [cancelRescue, scrubTo],
+  );
+  const reset = useCallback(() => {
+    cancelRescue();
+    resetToNow();
+  }, [cancelRescue, resetToNow]);
+
+  // 快照每次滚动时间都会换新对象，但 location 按时区缓存、身份稳定，
+  // 拿它当依赖不会让回调每帧重建
+  const location = snapshot?.location ?? null;
+
+  /**
+   * 松手防搁浅。在"太阳月亮都已淡出"的时刻结束拖拽（比如把太阳拽进海里深处，
+   * 而月亮恰好也没升起），两枚手柄会双双消失，拖拽就此断头。这里把时间用一段
+   * 短促的滑行送回最近的"天上有天体"的时刻——天体是浮回地平线的，不是闪现的，
+   * 用户能看懂发生了什么。滑行期间任何主动操作（scrub / reset / 再次按下）都会打断它。
+   */
+  const onCelestialDragEnd = useCallback(
+    (endAt: Date) => {
+      if (!location || !isStrandedAt(endAt, location)) return;
+      const target = findRescueTime(endAt, location);
+      if (!target) return;
+
+      // 减少动效偏好下不演滑行，直接落到目标时刻
+      if (reduceMotion) {
+        scrubTo(target);
+        return;
+      }
+
+      cancelRescue();
+      setRescuing(true);
+      const fromMs = endAt.valueOf();
+      const deltaMs = target.valueOf() - fromMs;
+      const startedAt = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - startedAt) / RESCUE_GLIDE_MS);
+        const eased = 1 - (1 - t) ** 3;
+        scrubTo(new Date(fromMs + deltaMs * eased));
+        if (t < 1) {
+          rescueFrameRef.current = requestAnimationFrame(step);
+        } else {
+          rescueFrameRef.current = 0;
+          setRescuing(false);
+        }
+      };
+      rescueFrameRef.current = requestAnimationFrame(step);
+    },
+    [location, reduceMotion, scrubTo, cancelRescue],
+  );
+
+  const scrubLive = dragging || rescuing;
 
   const render = useMemo(
     () =>
@@ -84,7 +178,7 @@ export default function SkyScene() {
             {/* 天空 */}
             <div className="absolute inset-0" style={{ background: render.skyGradient }} />
 
-            <Stars opacity={render.starOpacity} quality={quality} animate={animate} instant={dragging} />
+            <Stars opacity={render.starOpacity} quality={quality} animate={animate} instant={scrubLive} />
 
             {/* 首屏文案遮罩：强度跟随光照，保证白字在正午与深夜都过对比度。
                 必须画在天体「之下」——压在太阳上面会把正午的白色圆盘染成灰土色，
@@ -105,7 +199,7 @@ export default function SkyScene() {
             {/* 云：底面受光色由主光源决定，缓慢横向漂移 */}
             {showClouds && (
               <div
-                className={dragging ? "absolute inset-0" : "absolute inset-0 transition-opacity duration-1000"}
+                className={scrubLive ? "absolute inset-0" : "absolute inset-0 transition-opacity duration-1000"}
                 style={{ opacity: render.cloud.opacity }}
               >
                 {CLOUDS.map(({ id, left, top, h }, i) => (
@@ -141,8 +235,9 @@ export default function SkyScene() {
           bodies={render.bodies}
           at={snapshot.at}
           location={snapshot.location}
-          onScrub={scrubTo}
+          onScrub={scrub}
           onDragChange={onDragChange}
+          onDragEnd={onCelestialDragEnd}
         />
       )}
 
@@ -151,8 +246,11 @@ export default function SkyScene() {
         locked={locked}
         onSelect={select}
         onShuffle={shuffle}
-        manualClock={manual && snapshot ? formatClock(snapshot.at) : null}
-        onResetTime={resetToNow}
+        at={snapshot?.at ?? null}
+        manual={manual}
+        onScrubTime={scrub}
+        onScrubbingChange={onDragChange}
+        onResetTime={reset}
       />
     </>
   );

@@ -10,11 +10,22 @@
 // 方位角折算，解析逆变换分支多、且在极区退化；而 celestial.ts 里一次位置计算只有
 // 几十次三角运算，一帧里跑两百次也远低于一次 React 重渲染的成本，不值得为此增加复杂度。
 //
+// 除了「屏幕点 → 时刻」的反解，这里还有它的兜底：isStrandedAt / findRescueTime。
+// 固定轨道语义有一个死角——把太阳拖到地平线下深处、而月亮恰好也不在天上时松手，
+// 画面上就没有任何可抓的东西了。救援函数负责找回最近的"天上有天体"的时刻。
+//
 // 纯函数模块：无 React、无 DOM、不读当前时间。
 
 import { type GeoPoint, getMoonPosition, getSunPosition } from "./celestial";
-import { type CelestialKind, projectCelestial } from "./sky-scene";
+import {
+  type CelestialKind,
+  HANDLE_MIN_OPACITY,
+  moonLayerOpacity,
+  projectCelestial,
+  sunLayerOpacity,
+} from "./sky-scene";
 
+const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 
 /**
@@ -96,4 +107,67 @@ export function solveTimeForScreenPoint({ kind, target, at, around, aspect }: So
 
   // 对齐到整秒：亚秒精度对画面没有任何贡献，但会让 Date 的等值判断永远不成立
   return new Date(Math.round(bestMs / 1000) * 1000);
+}
+
+// ---------------------------------------------------------------------------
+// 搁浅救援
+// ---------------------------------------------------------------------------
+
+/**
+ * 浮回目标的最低高度角（度）。
+ *
+ * 救援找的不是"手柄刚好重新出现"的临界点——那对应不透明度 0.05，肉眼几乎不可见，
+ * 浮回去等于没浮。2° 意味着圆盘上缘明确露出地平线、光晕完整，一眼可见、一抓就中。
+ */
+const RESCUE_MIN_ALT_DEG = 2;
+/** 粗扫步长。5 分钟内天体最多移动约 1.25°，不会整段跳过一次升落 */
+const RESCUE_COARSE_MS = 5 * MINUTE_MS;
+/** 粗扫范围：前后各一天。有人居住的纬度上 24 小时内必有一次日出，扫空只在理论上存在 */
+const RESCUE_RANGE_MS = 24 * HOUR_MS;
+
+/**
+ * 该时刻是否「搁浅」：太阳和月亮都淡出到抓不到，两枚拖拽手柄都不存在。
+ * 判定曲线与渲染层完全同源（sky-scene 的图层不透明度），不会出现"看得见却判没有"。
+ */
+export function isStrandedAt(time: Date, at: GeoPoint): boolean {
+  const sunAlt = getSunPosition(time, at).altitude;
+  const moonAlt = getMoonPosition(time, at).altitude;
+  return sunLayerOpacity(sunAlt) <= HANDLE_MIN_OPACITY && moonLayerOpacity(moonAlt, sunAlt) <= HANDLE_MIN_OPACITY;
+}
+
+/**
+ * 找离 around 最近的「至少一个天体明显在地平线上」的时刻，找不到返回 null。
+ *
+ * 用途：拖拽在搁浅时刻松手后，把时间吸附回去，让刚沉下去的天体（或对面正要升起的
+ * 那一个）浮回地平线——画面上永远留着一个可抓的东西，拖拽永远有下一步。
+ */
+export function findRescueTime(around: Date, at: GeoPoint): Date | null {
+  const visible = (ms: number) => {
+    const d = new Date(ms);
+    return (
+      getSunPosition(d, at).altitude >= RESCUE_MIN_ALT_DEG || getMoonPosition(d, at).altitude >= RESCUE_MIN_ALT_DEG
+    );
+  };
+
+  const base = around.valueOf();
+  const maxSteps = Math.ceil(RESCUE_RANGE_MS / RESCUE_COARSE_MS);
+
+  for (let k = 1; k <= maxSteps; k++) {
+    // 同等距离优先回头（-1 方向）：搁浅多半是"把天体拖下了地平线"，往回浮最符合直觉
+    for (const dir of [-1, 1]) {
+      const ms = base + dir * k * RESCUE_COARSE_MS;
+      if (!visible(ms)) continue;
+      // 在 [上一个不可见样本, 首个可见样本] 之间二分收紧到临界点附近，让吸附距离最小。
+      // 不变量：hi 可见、lo 不可见，对两个方向同样成立
+      let lo = ms - dir * RESCUE_COARSE_MS;
+      let hi = ms;
+      for (let i = 0; i < 8; i++) {
+        const mid = (lo + hi) / 2;
+        if (visible(mid)) hi = mid;
+        else lo = mid;
+      }
+      return new Date(Math.round(hi / 1000) * 1000);
+    }
+  }
+  return null;
 }

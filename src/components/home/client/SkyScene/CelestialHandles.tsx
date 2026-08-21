@@ -16,17 +16,11 @@
 
 import type { GeoPoint } from "@/lib/celestial";
 import { solveTimeForScreenPoint } from "@/lib/celestial-drag";
-import { type CelestialBodyRender, type SkyRender, formatClock } from "@/lib/sky-scene";
+import { type CelestialBodyRender, HANDLE_MIN_OPACITY, type SkyRender, formatClock } from "@/lib/sky-scene";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const MINUTE_MS = 60_000;
 const BODY_NAME = { sun: "太阳", moon: "月亮" } as const;
-
-/**
- * 低于这个不透明度就不给手柄：天体已经淡得看不见了，留个热区在那儿只会误触。
- * 阈值要低于白天淡月的那一档（见 sky-scene 的 moonOpacity），否则大白天抓不到月亮。
- */
-const HANDLE_MIN_OPACITY = 0.05;
 
 interface HandleProps {
   body: CelestialBodyRender;
@@ -35,9 +29,11 @@ interface HandleProps {
   location: GeoPoint;
   onScrub: (at: Date) => void;
   onDragChange: (dragging: boolean) => void;
+  /** 拖拽结束回调，参数是最后一次反解出的时刻。上层用它做「松手防搁浅」 */
+  onDragEnd: (at: Date) => void;
 }
 
-function Handle({ body, at, location, onScrub, onDragChange }: HandleProps) {
+function Handle({ body, at, location, onScrub, onDragChange, onDragEnd }: HandleProps) {
   const [dragging, setDragging] = useState(false);
   // 键盘操作的等价物：焦点在手柄上时不能因为天体淡出就把它卸载，否则用 PageDown
   // 跨过昼夜线的那一刻焦点会掉到 body 上，键盘用户当场失去控制权
@@ -96,16 +92,23 @@ function Handle({ body, at, location, onScrub, onDragChange }: HandleProps) {
 
   const endDrag = () => {
     if (!dragging) return;
+    // 丢掉还没执行的那一帧反解：松手之后再改一次时间，会跟上层的「浮回」动画抢方向盘
+    if (frameRef.current) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = 0;
+      pointRef.current = null;
+    }
     setDragging(false);
     onDragChange(false);
+    onDragEnd(atRef.current);
   };
 
   // 拖拽中即使天体淡出（太阳被拖到地平线以下）也要保持挂载：
   // 元素一卸载就丢掉 pointer capture，手上的拖拽会当场断掉，再也拖不回来。
   //
   // 反过来，松手之后就按可见性收掉手柄，不留隐形热区去挡内容层的点击。
-  // 代价是"深夜且月亮未升"这种没有任何天体可抓的时刻会拖不动——
-  // 那种时候天上确实什么都没有，退出的路子是右下角的「回到现在」。
+  // "松手时太阳月亮都不在天上"的搁浅由上层兜底（onDragEnd → 时间浮回最近的有天体时刻），
+  // 用键盘把时间推进无月深夜再失焦仍会两手空空——那种场景由时间胶囊的滑块兜底。
   if (!dragging && !focused && body.opacity <= HANDLE_MIN_OPACITY) return null;
 
   const clock = formatClock(at);
@@ -186,13 +189,35 @@ interface CelestialHandlesProps {
   location: GeoPoint;
   onScrub: (at: Date) => void;
   onDragChange: (dragging: boolean) => void;
+  onDragEnd: (at: Date) => void;
 }
 
-export default function CelestialHandles({ bodies, at, location, onScrub, onDragChange }: CelestialHandlesProps) {
+export default function CelestialHandles({
+  bodies,
+  at,
+  location,
+  onScrub,
+  onDragChange,
+  onDragEnd,
+}: CelestialHandlesProps) {
   return (
     <div className="pointer-events-none fixed inset-0 z-20">
-      <Handle body={bodies.sun} at={at} location={location} onScrub={onScrub} onDragChange={onDragChange} />
-      <Handle body={bodies.moon} at={at} location={location} onScrub={onScrub} onDragChange={onDragChange} />
+      <Handle
+        body={bodies.sun}
+        at={at}
+        location={location}
+        onScrub={onScrub}
+        onDragChange={onDragChange}
+        onDragEnd={onDragEnd}
+      />
+      <Handle
+        body={bodies.moon}
+        at={at}
+        location={location}
+        onScrub={onScrub}
+        onDragChange={onDragChange}
+        onDragEnd={onDragEnd}
+      />
     </div>
   );
 }
