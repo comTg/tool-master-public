@@ -1,170 +1,175 @@
 "use client";
-// 大海：水体渐变 + 地平线亮线 + 天体倒影 + 粼光 + 波纹。
-//
-// 粼光是这个场景的灵魂，也是最容易露怯的一层：碎光片的位置/尺寸/亮度由
-// lib/sea-glints.ts 生成（透视行距 + 随机分布 + 随高度角变化的形状），
-// 这里只负责把它们画成 SVG 并挂上闪烁与摇摆动画。
-// 太阳低时是贴地平线的细长反射带，太阳高时是观察者附近一片散乱亮斑。
+
+// 大海主体改用透明写实资源；多层纹理视差、波纹与天体反射共同提供真实海浪动感。
 
 import { buildSeaGlints } from "@/lib/sea-glints";
 import { useMemo } from "react";
+import RasterLandscape from "./RasterLandscape";
 import { HORIZON_PCT, type SceneProps, mixColor, withAlpha } from "./_shared";
 
-/** 波纹行的 y 坐标（占海面高度 %）。越大越靠近观察者 */
-const WAVE_ROWS = [3, 7, 12, 18, 25, 33, 42, 52, 64, 78, 93];
+const OCEAN_SRC = "/sky-scenes/ocean.webp";
+const WAVE_ROWS = [4, 9, 15, 23, 33, 45, 59, 74, 91];
 
-interface WaveRow {
-  id: string;
-  d: string;
-  strokeWidth: number;
-  /** 0 = 远处，1 = 近处 */
-  depth: number;
-  duration: number;
-  delay: number;
-}
-
-/** 模块加载时生成一次波纹路径（纯几何，不随时间变化） */
-const WAVES: WaveRow[] = WAVE_ROWS.map((y, i) => {
-  const far = 1 - y / 100;
-  const amplitude = 0.35 + (1 - far) * 2.6;
-  const frequency = 3 + far * 16;
-
-  // 画三段相同波形便于无缝横向平移
+const WAVES = WAVE_ROWS.map((y, index) => {
+  const depth = y / 100;
+  const amplitude = 0.28 + depth * 2.3;
+  const frequency = 17 - depth * 12;
   let d = "";
-  for (let seg = 0; seg < 3; seg++) {
-    const ox = seg * 50 - 25;
-    d += `M${ox} ${y}`;
+
+  // 三段相同曲线允许整组横移而不露出空白边。
+  for (let segment = 0; segment < 3; segment++) {
+    const offsetX = segment * 50 - 25;
+    d += `M${offsetX} ${y}`;
     for (let x = 0; x <= 50; x += 2) {
-      const yy = y + Math.sin((x / 50) * frequency * Math.PI * 2 + i) * amplitude;
-      d += ` L${(ox + x).toFixed(1)} ${yy.toFixed(2)}`;
+      const yy = y + Math.sin((x / 50) * frequency * Math.PI * 2 + index) * amplitude;
+      d += ` L${(offsetX + x).toFixed(1)} ${yy.toFixed(2)}`;
     }
   }
 
   return {
     id: `wave-${y}`,
     d,
-    strokeWidth: 0.5 + (1 - far) * 1.3,
-    depth: 1 - far,
-    duration: 5 + (1 - far) * 16,
-    delay: -i * 1.7,
+    depth,
+    strokeWidth: 0.45 + depth * 1.45,
+    duration: 7 + depth * 15,
+    delay: -index * 1.9,
   };
 });
 
 export default function Ocean({ render, quality, animate }: SceneProps) {
   const { palette, light } = render;
-
-  // lite 档只画间隔行，节点数与描边数量直接减半
-  const waves = quality === "full" ? WAVES : WAVES.filter((_, i) => i % 2 === 0);
-
-  const sea = useMemo(() => {
-    const glitterVisible = light.onScreen && light.altitude > -0.5;
-    return {
-      gradient: `linear-gradient(to bottom, ${mixColor(palette.horizon, palette.groundFar, 0.55)} 0%, ${palette.groundFar} 16%, ${mixColor(palette.groundFar, palette.groundNear, 0.6)} 52%, ${palette.groundNear} 100%)`,
-      horizonLine: withAlpha(mixColor(palette.horizon, "#ffffff", 0.35), 0.5 + 0.35 * palette.intensity),
-      // 镜面倒影只在天体贴近地平线时出现
-      reflectOpacity: light.onScreen && light.altitude > -1.5 && light.altitude < 14 ? 0.55 * light.intensity : 0,
-      reflectGradient: `radial-gradient(ellipse 55% 100% at 50% 0%, ${withAlpha(light.color, 0.95)} 0%, ${withAlpha(light.color, 0.35)} 40%, transparent 78%)`,
-      glitterOpacity: glitterVisible ? Math.min(0.95, light.intensity * (0.45 + 0.55 * light.lowFactor)) : 0,
-      waveStroke: withAlpha(mixColor(palette.groundFar, light.color, 0.55), 0.35 + 0.65 * light.intensity),
-    };
-  }, [palette, light]);
+  const waves = quality === "full" ? WAVES : WAVES.filter((_, index) => index % 2 === 0);
+  const glitterOpacity =
+    light.onScreen && light.altitude > -0.5 ? Math.min(0.9, light.intensity * (0.42 + 0.58 * light.lowFactor)) : 0;
 
   const glintRows = useMemo(
     () =>
       buildSeaGlints({
         centerX: light.xPct,
         highFactor: light.highFactor,
-        opacity: sea.glitterOpacity,
+        opacity: glitterOpacity,
         quality,
         animate,
       }),
-    [light.xPct, light.highFactor, sea.glitterOpacity, quality, animate],
+    [light.xPct, light.highFactor, glitterOpacity, quality, animate],
   );
 
+  const reflectionOpacity = light.onScreen && light.altitude > -1.5 && light.altitude < 16 ? 0.58 * light.intensity : 0;
+  const waveStroke = withAlpha(mixColor(palette.groundFar, light.color, 0.58), 0.42 + 0.5 * light.intensity);
+
   return (
-    <div
-      className="pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden"
-      style={{ top: `${HORIZON_PCT}%`, background: sea.gradient }}
-    >
-      {/* 地平线亮线：一像素，但决定了"海天分界"是否立得住 */}
-      <div className="absolute inset-x-0 top-0 h-px" style={{ background: sea.horizonLine }} />
+    <>
+      <RasterLandscape render={render} src={OCEAN_SRC} exposure={0.98} warmGlow={0.26} />
 
-      {/* 天体在水面的镜面倒影，紧贴地平线 */}
+      {/* 两层同源纹理只在水面下半段轻微错位，模拟近浪滚动与远浪横移。 */}
+      {quality === "full" && animate && (
+        <>
+          <div
+            aria-hidden
+            className="sky-ocean-roll pointer-events-none absolute inset-0 mix-blend-screen"
+            style={{
+              backgroundImage: `url("${OCEAN_SRC}")`,
+              backgroundPosition: "center bottom",
+              backgroundRepeat: "no-repeat",
+              backgroundSize: "cover",
+              filter: `brightness(${(0.28 + light.intensity * 0.72).toFixed(3)})`,
+              opacity: 0.08 + 0.08 * light.intensity,
+              WebkitMaskImage: "linear-gradient(to bottom, transparent 56%, rgba(0,0,0,.35) 68%, #000 100%)",
+              maskImage: "linear-gradient(to bottom, transparent 56%, rgba(0,0,0,.35) 68%, #000 100%)",
+            }}
+          />
+          <div
+            aria-hidden
+            className="sky-ocean-roll sky-ocean-roll-reverse pointer-events-none absolute inset-0 mix-blend-soft-light"
+            style={{
+              backgroundImage: `url("${OCEAN_SRC}")`,
+              backgroundPosition: "center bottom",
+              backgroundRepeat: "no-repeat",
+              backgroundSize: "cover",
+              opacity: 0.11,
+              WebkitMaskImage: "linear-gradient(to bottom, transparent 68%, #000 88%)",
+              maskImage: "linear-gradient(to bottom, transparent 68%, #000 88%)",
+            }}
+          />
+        </>
+      )}
+
       <div
-        className="absolute top-0 h-[26%] w-[16%] -translate-x-1/2 blur-[3px] mix-blend-screen"
-        style={{
-          left: `${light.xPct}%`,
-          opacity: sea.reflectOpacity,
-          background: sea.reflectGradient,
-        }}
-      />
+        className="pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden"
+        style={{ top: `${HORIZON_PCT}%` }}
+      >
+        <div
+          className="absolute top-0 h-[34%] w-[18%] -translate-x-1/2 blur-[4px] mix-blend-screen"
+          style={{
+            left: `${light.xPct}%`,
+            opacity: reflectionOpacity,
+            background: `radial-gradient(ellipse 55% 100% at 50% 0%, ${withAlpha(light.color, 0.95)} 0%, ${withAlpha(light.color, 0.3)} 42%, transparent 80%)`,
+          }}
+        />
 
-      {/* 粼光：离散碎光片。逐片闪烁 + 每行往复摇摆，
-          形状（横向铺开、纵向亮度包络）已在 buildSeaGlints 里按高度角算好 */}
-      {glintRows.length > 0 && (
+        {glintRows.length > 0 && (
+          <svg
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full blur-[0.35px] mix-blend-screen"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            fill={light.color}
+          >
+            {glintRows.map((row) => (
+              <g
+                key={row.id}
+                className={animate ? "sky-glint-sway" : undefined}
+                style={
+                  animate
+                    ? ({
+                        "--sway": `${row.sway.toFixed(2)}px`,
+                        animationDuration: `${row.duration.toFixed(1)}s`,
+                        animationDelay: `${row.delay.toFixed(1)}s`,
+                      } as React.CSSProperties)
+                    : undefined
+                }
+              >
+                {row.glints.map((glint) => (
+                  <rect
+                    key={glint.id}
+                    x={glint.x - glint.width / 2}
+                    y={glint.y - glint.height / 2}
+                    width={glint.width}
+                    height={glint.height}
+                    rx={glint.height / 2}
+                    fillOpacity={glint.opacity}
+                    className={animate ? `sky-glint-${glint.group}` : undefined}
+                  />
+                ))}
+              </g>
+            ))}
+          </svg>
+        )}
+
         <svg
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full blur-[0.4px] mix-blend-screen"
+          className="absolute inset-0 h-full w-full"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
-          fill={light.color}
         >
-          {glintRows.map((row) => (
+          {waves.map((wave) => (
             <g
-              key={row.id}
-              className={animate ? "sky-glint-sway" : undefined}
-              style={
-                animate
-                  ? ({
-                      "--sway": `${row.sway.toFixed(2)}px`,
-                      animationDuration: `${row.duration.toFixed(1)}s`,
-                      animationDelay: `${row.delay.toFixed(1)}s`,
-                    } as React.CSSProperties)
-                  : undefined
-              }
+              key={wave.id}
+              className={animate ? "sky-swell" : undefined}
+              style={animate ? { animationDuration: `${wave.duration}s`, animationDelay: `${wave.delay}s` } : undefined}
             >
-              {row.glints.map((g) => (
-                <rect
-                  key={g.id}
-                  x={g.x - g.width / 2}
-                  y={g.y - g.height / 2}
-                  width={g.width}
-                  height={g.height}
-                  rx={g.height / 2}
-                  // 基础亮度用 fill-opacity，CSS 动画改的是 opacity，两者相乘
-                  fillOpacity={g.opacity}
-                  className={animate ? `sky-glint-${g.group}` : undefined}
-                />
-              ))}
+              <path
+                d={wave.d}
+                fill="none"
+                stroke={waveStroke}
+                strokeWidth={wave.strokeWidth}
+                strokeOpacity={0.07 + 0.24 * wave.depth}
+                vectorEffect="non-scaling-stroke"
+              />
             </g>
           ))}
         </svg>
-      )}
-
-      {/* 波纹：远处细密、近处粗疏，速度分层 */}
-      <svg
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-      >
-        {waves.map((w) => (
-          <g
-            key={w.id}
-            className={animate ? "sky-swell" : undefined}
-            style={animate ? { animationDuration: `${w.duration}s`, animationDelay: `${w.delay}s` } : undefined}
-          >
-            <path
-              d={w.d}
-              fill="none"
-              stroke={sea.waveStroke}
-              strokeWidth={w.strokeWidth}
-              strokeOpacity={0.06 + 0.2 * w.depth}
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
-        ))}
-      </svg>
-    </div>
+      </div>
+    </>
   );
 }
