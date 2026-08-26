@@ -1,7 +1,7 @@
 "use client";
 // 首页全局背景：fixed 铺满视口，随用户所在位置的当地时间实时呈现太阳/月亮的
-// 真实位置与对应的天光配色。天空与动态效果由 CSS/SVG 渲染；八种地表场景统一
-// 使用项目内自带的透明 WebP 美术资源，保留实时天色、天体遮挡与各自专属动效。
+// 真实位置与对应的天光配色。天空与八种地表场景统一使用原创 2.5D 方块 SVG，
+// 保留实时天色、天体遮挡与各自专属动效，在任意分辨率下都保持硬朗清晰。
 //
 // 图层顺序（由后到前，即 DOM 顺序）：
 //   天空渐变 → 星空/银河 → 文案遮罩 → 月亮 → 太阳 → 云 → 地平线雾霭 → 地表场景
@@ -42,12 +42,11 @@ const RESCUE_GLIDE_MS = 600;
 
 /** 云的布局 */
 const CLOUDS = [
-  { id: "c1", left: 8, top: 26, h: 7 },
-  { id: "c2", left: 22, top: 15, h: 10 },
-  { id: "c3", left: 38, top: 30, h: 6 },
-  { id: "c4", left: 58, top: 20, h: 9 },
-  { id: "c5", left: 76, top: 28, h: 7 },
-  { id: "c6", left: 90, top: 13, h: 11 },
+  { id: "c1", left: 7, top: 25, h: 6 },
+  { id: "c2", left: 23, top: 14, h: 8 },
+  { id: "c3", left: 42, top: 29, h: 5 },
+  { id: "c4", left: 66, top: 19, h: 7 },
+  { id: "c5", left: 88, top: 12, h: 8 },
 ];
 
 export default function SkyScene() {
@@ -204,21 +203,28 @@ export default function SkyScene() {
                 style={{ opacity: render.cloud.opacity }}
               >
                 {CLOUDS.map(({ id, left, top, h }, i) => (
-                  <div
+                  <svg
                     key={id}
-                    className={
-                      animate ? "sky-cloud sky-drift absolute rounded-full" : "sky-cloud absolute rounded-full"
-                    }
+                    aria-hidden="true"
+                    className={animate ? "sky-cloud sky-drift absolute" : "sky-cloud absolute"}
+                    viewBox="0 0 40 16"
+                    preserveAspectRatio="none"
+                    shapeRendering="crispEdges"
                     style={{
                       left: `${left}%`,
                       top: `${top}%`,
-                      width: `${h * 3.6}vh`,
-                      height: `${h * 0.62}vh`,
-                      background: `radial-gradient(ellipse at 50% 62%, ${render.cloud.lit} 0%, ${render.cloud.shade} 58%, transparent 74%)`,
+                      width: `${h * 4.2}vh`,
+                      height: `${h * 1.35}vh`,
                       animationDuration: animate ? `${90 + i * 24}s` : undefined,
                       animationDelay: animate ? `${-i * 31}s` : undefined,
                     }}
-                  />
+                  >
+                    {/* 亮顶面 + 蓝灰正面 + 右侧阴影，与地表方块共用同一光影语言。 */}
+                    <path fill={render.cloud.shade} d="M1 10H6V7H12V4H18V2H25V5H31V7H37V10H40V16H1Z" />
+                    <path fill={render.cloud.lit} d="M1 8H6V5H12V2H18V0H25V3H31V5H37V8H32L29 11H8L4 9Z" />
+                    <path fill={render.cloud.shade} opacity={0.58} d="M29 11L32 8H40V14L37 16H30Z" />
+                    <path fill={render.cloud.lit} opacity={0.45} d="M8 5H13V3H20V5H25V7H16V6H8Z" />
+                  </svg>
                 ))}
               </div>
             )}

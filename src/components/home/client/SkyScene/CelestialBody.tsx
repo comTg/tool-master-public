@@ -12,9 +12,6 @@
 
 import type { CelestialBodyRender } from "@/lib/sky-scene";
 
-// SVG 视图里月球的半径。取值必须等于 viewBox 半宽（50），
-// 否则圆盘只占容器的一部分，月亮的实际视觉直径就会小于 sizeCss，
-// 与太阳圆盘（div 宽度即直径）不是一个基准。
 const MOON_R = 50;
 
 interface CelestialBodyProps {

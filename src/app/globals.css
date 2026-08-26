@@ -992,7 +992,7 @@ hr {
 }
 
 .sky-cloud {
-  filter: blur(16px);
+  image-rendering: pixelated;
 }
 
 /* 粼光碎光片的闪烁。
@@ -1072,25 +1072,6 @@ hr {
   animation: sky-fade-in 0.7s ease-out both;
 }
 
-/* 透明写实地表在窄屏用独立取景点；蒙版必须与底图完全同位，
-   否则昼夜染色会在轮廓边缘露出一圈错位色。 */
-.sky-raster-image {
-  background-position: var(--sky-art-mobile-position, center bottom);
-}
-.sky-raster-mask {
-  -webkit-mask-position: var(--sky-art-mobile-position, center bottom);
-  mask-position: var(--sky-art-mobile-position, center bottom);
-}
-@media (min-width: 768px) {
-  .sky-raster-image {
-    background-position: center bottom;
-  }
-  .sky-raster-mask {
-    -webkit-mask-position: center bottom;
-    mask-position: center bottom;
-  }
-}
-
 @keyframes sky-twinkle {
   0%,
   100% {
@@ -1116,7 +1097,7 @@ hr {
 }
 .sky-drift {
   animation-name: sky-drift;
-  animation-timing-function: linear;
+  animation-timing-function: steps(80, end);
   animation-iteration-count: infinite;
 }
 
@@ -1134,39 +1115,88 @@ hr {
   animation-iteration-count: infinite;
 }
 
-/* 写实海面纹理的两层低幅视差：上下位移模拟浪峰起伏，横向位移模拟涌浪推进。
-   scale 留出安全边，避免移动时在视口边缘露出透明缝。 */
-@keyframes sky-ocean-roll {
-  0%,
-  100% {
-    transform: translate3d(-1.2%, 0.35%, 0) scale(1.04);
+/* 像素场景的位移都按整格跳变，避免 SVG 色块在半像素位置产生柔边。 */
+@keyframes sky-pixel-wave {
+  from {
+    transform: translateX(0);
   }
-  50% {
-    transform: translate3d(1.25%, -0.45%, 0) scale(1.055);
+  to {
+    transform: translateX(-48px);
   }
 }
-.sky-ocean-roll {
-  animation: sky-ocean-roll 11s ease-in-out infinite;
-  will-change: transform;
+.sky-pixel-wave {
+  animation-name: sky-pixel-wave;
+  animation-timing-function: steps(6, end);
+  animation-iteration-count: infinite;
 }
-.sky-ocean-roll-reverse {
-  animation-duration: 17s;
+.sky-pixel-wave-reverse {
   animation-direction: reverse;
 }
 
-/* 只摆动贴近镜头的草层。幅度控制在 1 度左右，避免整张照片像纸片一样倾倒。 */
-@keyframes sky-grass-photo-breeze {
-  from {
-    transform: skewX(-0.8deg) translateX(-0.25%);
+@keyframes sky-pixel-glint {
+  0%,
+  100% {
+    transform: translateX(-2px);
+    opacity: 0.62;
   }
-  to {
-    transform: skewX(1.1deg) translateX(0.35%);
+  50% {
+    transform: translateX(2px);
+    opacity: 1;
   }
 }
-.sky-grass-photo-breeze {
+.sky-pixel-glint {
+  animation: sky-pixel-glint 3.6s steps(2, end) infinite;
+}
+
+@keyframes sky-pixel-grass {
+  from {
+    transform: skewX(-1.2deg) translateX(-1px);
+  }
+  to {
+    transform: skewX(1.8deg) translateX(1px);
+  }
+}
+.sky-pixel-grass {
   transform-origin: bottom center;
-  animation: sky-grass-photo-breeze 5.8s ease-in-out alternate infinite;
-  will-change: transform;
+  animation: sky-pixel-grass 3.8s steps(2, end) alternate infinite;
+}
+
+@keyframes sky-pixel-cloud {
+  from {
+    transform: translateX(-8px);
+  }
+  to {
+    transform: translateX(8px);
+  }
+}
+.sky-pixel-cloud {
+  animation-name: sky-pixel-cloud;
+  animation-timing-function: steps(4, end);
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+}
+
+@keyframes sky-pixel-aurora {
+  0%,
+  100% {
+    transform: translateX(-8px);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateX(8px);
+    opacity: 1;
+  }
+}
+.sky-pixel-aurora {
+  animation: sky-pixel-aurora 28s steps(4, end) infinite;
+}
+
+/* 纵屏只会看到像素画布中央约四分之一的宽度，高轮廓场景在手机上略微下沉，
+   给标题、说明与按钮留出完整净空；桌面端保持原构图。 */
+@media (max-width: 767px) {
+  .sky-pixel-mobile-lower {
+    transform: translateY(8vh);
+  }
 }
 
 /* --- 各地表场景的专属动效 ---
@@ -1315,8 +1345,11 @@ hr {
   .sky-twinkle,
   .sky-drift,
   .sky-swell,
-  .sky-ocean-roll,
-  .sky-grass-photo-breeze,
+  .sky-pixel-wave,
+  .sky-pixel-glint,
+  .sky-pixel-grass,
+  .sky-pixel-cloud,
+  .sky-pixel-aurora,
   .sky-fade-in,
   .sky-glint-sway,
   .sky-aurora,

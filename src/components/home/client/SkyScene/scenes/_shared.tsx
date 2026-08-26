@@ -5,9 +5,8 @@
 //   1. 用绝对定位铺在 fixed 的场景容器里，自己不假设外层有 overflow。
 //   2. 后画的图层更靠近观察者。近层的地表色更暗更饱和（大气透视更弱），
 //      这是"远近"唯一可靠的视觉线索——别的都能省，这个不能。
-//   3. 地形一律用 viewBox 0 0 100 100 / preserveAspectRatio="none" 的 SVG，
-//      纵向压缩到 [topPct, 100] 这段视口高度；具体物体（树、楼）例外，
-//      它们必须保持宽高比，否则宽屏上会被抻变形。
+//   3. 像素场景统一落在 320 × 180 的整数网格，并以 crispEdges 渲染。
+//      不能给地形图层加模糊滤镜或非整数尺寸，否则方块边缘会重新发虚。
 
 import type { SkyRender } from "@/lib/sky-scene";
 import { HORIZON_PCT, mixColor, withAlpha } from "@/lib/sky-scene";
