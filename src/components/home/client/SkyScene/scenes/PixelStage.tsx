@@ -17,6 +17,8 @@ export default function PixelStage({ children, className = "", style }: PixelSta
   return (
     <svg
       aria-hidden="true"
+      // 节点预算的统一量点：截图脚本按这个属性找场景根，数 querySelectorAll("*").length
+      data-scene-root="pixel"
       className={`pointer-events-none absolute inset-0 h-full w-full ${className}`}
       viewBox="0 0 320 180"
       preserveAspectRatio="xMidYMax slice"
@@ -57,20 +59,9 @@ export function VoxelBlock({ x, y, width, height, depth = 4, top, front, side, c
   );
 }
 
-/**
- * 生成可无缝横移的阶梯波形。首尾各多画一段，动画位移时不会露出空白。
- */
-export function pixelWavePath(y: number, amplitude: number, phase = 0, floor = 180): string {
-  const step = 8;
-  let d = `M-32 ${floor}V${y}`;
-  for (let x = -32; x <= 352; x += step) {
-    const slot = Math.floor((x + 32) / step) + phase;
-    const level = slot % 6;
-    const offset = level === 1 || level === 2 ? -amplitude : level === 4 ? amplitude : 0;
-    d += `H${x + step}V${y + offset}`;
-  }
-  return `${d}V${floor}H-32Z`;
-}
+// pixelWavePath 已随大海迁到体素系统而废弃（唯一调用方是旧版 Ocean）。
+// 它正是方案 §2.3 点名的病根：四条水带共用同一个阶梯轮廓，只靠相位平移区分，
+// 于是整片海是一个母版复制四次，规则阵列感消不掉。新实现见 voxel/VoxelWave.tsx。
 
 /** 阶梯云顶，heights 按 8px 一格循环，可配合整格位移动画。 */
 export function pixelCloudPath(y: number, heights: readonly number[], floor = 180): string {

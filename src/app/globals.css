@@ -11,7 +11,7 @@
     -webkit-appearance: none;
     margin: 0;
   }
-  
+
   .no-spinner {
     -moz-appearance: textfield;
   }
@@ -599,12 +599,14 @@ hr {
 }
 
 /* 增强变化标记的可见度 */
-.cm-merge-a-removed, .cm-merge-b-removed {
+.cm-merge-a-removed,
+.cm-merge-b-removed {
   text-decoration: line-through;
   opacity: 0.7;
 }
 
-.cm-merge-a-inserted, .cm-merge-b-inserted {
+.cm-merge-a-inserted,
+.cm-merge-b-inserted {
   background-color: hsla(var(--success) / 0.15);
   text-decoration: underline;
   text-decoration-color: hsla(var(--success) / 0.5);
@@ -614,7 +616,6 @@ hr {
 #output-svg > path:hover {
   stroke: #ff0;
 }
-
 
 /* 自定义光标样式 */
 .page-cursor {
@@ -645,19 +646,19 @@ hr {
 
 /* ============ 文本对比 DiffViewer（IDEA 风格） ============ */
 .diff-viewer {
-  --diff-del-bg: rgba(229, 83, 75, 0.10);
+  --diff-del-bg: rgba(229, 83, 75, 0.1);
   --diff-del-word: rgba(229, 83, 75, 0.28);
   --diff-ins-bg: rgba(46, 160, 67, 0.12);
-  --diff-ins-word: rgba(46, 160, 67, 0.30);
+  --diff-ins-word: rgba(46, 160, 67, 0.3);
   --diff-gutter-bg: rgba(128, 128, 128, 0.05);
   --diff-filler-bg: rgba(128, 128, 128, 0.045);
 }
 
 .dark .diff-viewer {
   --diff-del-bg: rgba(248, 81, 73, 0.16);
-  --diff-del-word: rgba(248, 81, 73, 0.40);
+  --diff-del-word: rgba(248, 81, 73, 0.4);
   --diff-ins-bg: rgba(63, 185, 80, 0.16);
-  --diff-ins-word: rgba(63, 185, 80, 0.40);
+  --diff-ins-word: rgba(63, 185, 80, 0.4);
   --diff-gutter-bg: rgba(255, 255, 255, 0.03);
   --diff-filler-bg: rgba(255, 255, 255, 0.025);
 }
@@ -666,8 +667,7 @@ hr {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
   width: 100%;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 13px;
   line-height: 20px;
   font-variant-ligatures: none;
@@ -751,11 +751,7 @@ hr {
   background-color: var(--diff-ins-bg);
 }
 .diff-gutter-replace {
-  background-image: linear-gradient(
-    90deg,
-    var(--diff-del-bg),
-    var(--diff-ins-bg)
-  );
+  background-image: linear-gradient(90deg, var(--diff-del-bg), var(--diff-ins-bg));
 }
 
 .diff-arrows {
@@ -774,8 +770,7 @@ hr {
   background-color: var(--background);
   border: 1px solid var(--border);
   cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease,
-    border-color 0.12s ease;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 .diff-arrow:hover {
   color: var(--primary-foreground);
@@ -1340,6 +1335,54 @@ hr {
   animation-iteration-count: infinite;
 }
 
+/* --- 体素场景（scenes/voxel/） --- */
+
+/* 海面深度行的差速漂移。每一行自带 --vox-shift、周期与方向，
+   相邻行取互不成整数比的周期，整片海不会同相位呼吸。
+   用 alternate 往复而不是单向平移：单向跑到头会露出行的边界，
+   而往复本身就是涌浪该有的样子。SVG 里 CSS 的 px 就是用户单位。 */
+@keyframes sky-vox-swell {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--vox-shift, -4px));
+  }
+}
+.sky-vox-swell {
+  animation-name: sky-vox-swell;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* 天体在水面的倒光：只呼吸与轻微横摆，不做位移动画。
+   倒光的位置由光源决定，是不动的，变的是水面把它揉碎的程度。 */
+@keyframes sky-vox-glint {
+  0%,
+  100% {
+    transform: translateX(-1.5px);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translateX(1.5px);
+    opacity: 1;
+  }
+}
+.sky-vox-glint {
+  animation: sky-vox-glint 4.2s ease-in-out infinite;
+}
+
+/* 开发预览 ?freeze=1（见 lib/sky-preview.ts）。
+   波浪、云、星星全是带负延迟的无限动画，不冻结相位两次截图不可能逐像素一致；
+   过渡也要一起停，否则会拍到某条 1s opacity 过渡跑到一半的中间态。
+   挂在 documentElement 上，覆盖天空、地表、手柄、PWA 横幅等所有子树。 */
+[data-sky-freeze="1"] *,
+[data-sky-freeze="1"] *::before,
+[data-sky-freeze="1"] *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
 /* 双保险：即使组件层的 useReducedMotion 失效，也不留任何持续动效 */
 @media (prefers-reduced-motion: reduce) {
   .sky-twinkle,
@@ -1350,6 +1393,8 @@ hr {
   .sky-pixel-grass,
   .sky-pixel-cloud,
   .sky-pixel-aurora,
+  .sky-vox-swell,
+  .sky-vox-glint,
   .sky-fade-in,
   .sky-glint-sway,
   .sky-aurora,

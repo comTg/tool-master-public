@@ -44,7 +44,10 @@ export default function HomeHero() {
         aria-label="滚动到工具列表"
         className="absolute bottom-7 left-1/2 -translate-x-1/2 text-white/70 transition hover:text-white"
       >
-        <ChevronDown className="h-6 w-6 animate-bounce" />
+        {/* motion-reduce 必须显式写：Tailwind 的 animate-bounce 不受
+            globals.css 里那份 prefers-reduced-motion 名单管辖，
+            于是减少动效模式下整页只剩这一枚箭头还在跳 */}
+        <ChevronDown className="h-6 w-6 animate-bounce motion-reduce:animate-none" />
       </a>
     </section>
   );

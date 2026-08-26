@@ -24,11 +24,14 @@
 //   - prefers-reduced-motion 时关掉所有动效，只留静态一帧。
 //   - lite 档（窄屏 / 低核心数）砍掉云、银河与各场景的纯装饰层，星星与波纹减半。
 //   - 页面不可见时定时器停表，见 useCelestial。
+//   - 开发预览：?skyTime=13:53&scene=ocean&freeze=1 锁定时刻、场景与动画相位，
+//     供美术验收截图逐像素比对，生产构建默认失效，见 lib/sky-preview.ts。
 
 import { useCelestial, useSkyQuality } from "@/hooks/use-celestial";
 import { useScene } from "@/hooks/use-scene";
 import { findRescueTime, isStrandedAt } from "@/lib/celestial-drag";
-import { FALLBACK_SKY_GRADIENT, HORIZON_PCT, computeSkyRender } from "@/lib/sky-scene";
+import { type SkyPreview, readSkyPreview } from "@/lib/sky-preview";
+import { FALLBACK_SKY_GRADIENT, HORIZON_PCT, computeSkyRender, formatClock } from "@/lib/sky-scene";
 import { useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CelestialBody from "./CelestialBody";
@@ -49,12 +52,45 @@ const CLOUDS = [
   { id: "c5", left: 88, top: 12, h: 8 },
 ];
 
+/**
+ * 开发预览参数。只在挂载后读一次：查询串是客户端信息，渲染期读会导致水合不一致。
+ * 生产构建里 readSkyPreview 恒返回 null，整条链路自然失效。
+ */
+function useSkyPreview(): SkyPreview | null {
+  const [preview, setPreview] = useState<SkyPreview | null>(null);
+  useEffect(() => {
+    setPreview(readSkyPreview(window.location.search, new Date()));
+  }, []);
+  return preview;
+}
+
 export default function SkyScene() {
   const { snapshot, manual, scrubTo, resetToNow } = useCelestial();
   const quality = useSkyQuality();
   const reduceMotion = useReducedMotion();
-  const { scene, locked, select, shuffle } = useScene();
+  const { scene: chosenScene, locked, select, shuffle } = useScene();
+  const preview = useSkyPreview();
   const animate = !reduceMotion;
+
+  // 预览锁定的场景压过随机/localStorage 的选择，但不写回存储——
+  // 截图跑完之后用户下次打开首页看到的还是他自己选的那个
+  const scene = preview?.scene ?? chosenScene;
+
+  // 预览时刻走的是同一套 scrubTo，因此截图里的光影和手动拖出来的完全一致
+  useEffect(() => {
+    if (preview?.at) scrubTo(preview.at);
+  }, [preview, scrubTo]);
+
+  // 冻结相位挂在 documentElement 上而不是场景容器：星空、云、地表、PWA 横幅
+  // 分散在好几棵树里，只冻结其中一棵，截图照样对不齐
+  useEffect(() => {
+    if (!preview?.freeze) return;
+    const root = document.documentElement;
+    root.dataset.skyFreeze = "1";
+    return () => {
+      delete root.dataset.skyFreeze;
+    };
+  }, [preview]);
 
   // 拖拽期间要把长时的 opacity 过渡关掉。那些 1s 的 transition 是给"每分钟走一步"
   // 设计的，逐帧改值时它们会一直在追旧值，星空和云会糊成一团慢半拍的残影
@@ -170,11 +206,16 @@ export default function SkyScene() {
         aria-hidden
         data-sky-phase={render?.phaseLabel}
         data-sky-scene={scene ?? undefined}
+        // 截图脚本靠这个属性判断「时刻真的落位了」再按快门。挂载后会先闪过一帧
+        // 实时时刻才切到预览时刻，只等 DOM 出现是不够的
+        data-sky-clock={snapshot ? formatClock(snapshot.at) : undefined}
         className="pointer-events-none fixed inset-0 overflow-hidden"
         style={{ background: FALLBACK_SKY_GRADIENT }}
       >
         {render && Scene && (
-          <div className="sky-fade-in absolute inset-0">
+          // 冻结模式下不挂淡入：它是 both 填充的 opacity 动画，被 paused 钉在
+          // 第一帧就等于整个场景不显示
+          <div className={preview?.freeze ? "absolute inset-0" : "sky-fade-in absolute inset-0"}>
             {/* 天空 */}
             <div className="absolute inset-0" style={{ background: render.skyGradient }} />
 
@@ -232,7 +273,7 @@ export default function SkyScene() {
             {/* 地平线雾霭（大气透视）。少了这一层整个场景会立刻塌成廉价渐变 */}
             <div className="absolute inset-0" style={{ background: render.hazeGradient }} />
 
-            <Scene render={render} quality={quality} animate={animate} />
+            <Scene render={render} quality={quality} animate={animate} scrubbing={scrubLive} />
           </div>
         )}
       </div>

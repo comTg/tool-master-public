@@ -19,6 +19,14 @@ export interface SceneProps {
   quality: "full" | "lite";
   /** prefers-reduced-motion 时为 false，此时不得挂任何动画 */
   animate: boolean;
+  /**
+   * 时间正在被逐帧改写（拖天体 / 拖时间胶囊 / 搁浅浮回）。
+   *
+   * 体素场景据此把材质配色量化到 2~5 分钟一档（方案 §5.3）：拖拽时每帧重算一次
+   * 全套材质色，等于每帧让浏览器把整幅画重新上一遍色，2K/4K 下这是掉帧主因。
+   * 天空、雾霭那些是低成本的 div 渐变，不受这个开关影响，仍然逐帧。
+   */
+  scrubbing?: boolean;
 }
 
 /**

@@ -1,0 +1,583 @@
+{
+  "date": "2026-08-25",
+  "timezone": "Asia/Shanghai",
+  "base": "http://127.0.0.1:3100",
+  "metrics": [
+    {
+      "name": "baseline_ocean_1353_2048x1029@1x",
+      "scene": "ocean",
+      "time": "13:53",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "pixel",
+      "nodes": 92,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_ocean_1817_2048x1029@1x",
+      "scene": "ocean",
+      "time": "18:17",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "pixel",
+      "nodes": 92,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_ocean_0000_2048x1029@1x",
+      "scene": "ocean",
+      "time": "00:00",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "pixel",
+      "nodes": 92,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_ocean_0530_2048x1029@1x",
+      "scene": "ocean",
+      "time": "05:30",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "暮光",
+      "clock": "05:30",
+      "stageKind": "pixel",
+      "nodes": 92,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_snow_1353_2048x1029@1x",
+      "scene": "snow",
+      "time": "13:53",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "pixel",
+      "nodes": 32,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_snow_1817_2048x1029@1x",
+      "scene": "snow",
+      "time": "18:17",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "pixel",
+      "nodes": 39,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_snow_0000_2048x1029@1x",
+      "scene": "snow",
+      "time": "00:00",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "pixel",
+      "nodes": 32,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_snow_0530_2048x1029@1x",
+      "scene": "snow",
+      "time": "05:30",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "暮光",
+      "clock": "05:30",
+      "stageKind": "pixel",
+      "nodes": 39,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_glacier_1353_2048x1029@1x",
+      "scene": "glacier",
+      "time": "13:53",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "pixel",
+      "nodes": 38,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_glacier_1817_2048x1029@1x",
+      "scene": "glacier",
+      "time": "18:17",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "pixel",
+      "nodes": 38,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_glacier_0000_2048x1029@1x",
+      "scene": "glacier",
+      "time": "00:00",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "pixel",
+      "nodes": 3,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_glacier_0530_2048x1029@1x",
+      "scene": "glacier",
+      "time": "05:30",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "暮光",
+      "clock": "05:30",
+      "stageKind": "pixel",
+      "nodes": 38,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_grassland_1353_2048x1029@1x",
+      "scene": "grassland",
+      "time": "13:53",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "pixel",
+      "nodes": 163,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_grassland_1817_2048x1029@1x",
+      "scene": "grassland",
+      "time": "18:17",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "pixel",
+      "nodes": 163,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_grassland_0000_2048x1029@1x",
+      "scene": "grassland",
+      "time": "00:00",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "pixel",
+      "nodes": 182,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_grassland_0530_2048x1029@1x",
+      "scene": "grassland",
+      "time": "05:30",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "暮光",
+      "clock": "05:30",
+      "stageKind": "pixel",
+      "nodes": 163,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_desert_1353_2048x1029@1x",
+      "scene": "desert",
+      "time": "13:53",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "pixel",
+      "nodes": 40,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_desert_1817_2048x1029@1x",
+      "scene": "desert",
+      "time": "18:17",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "pixel",
+      "nodes": 36,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_desert_0000_2048x1029@1x",
+      "scene": "desert",
+      "time": "00:00",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "pixel",
+      "nodes": 36,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_desert_0530_2048x1029@1x",
+      "scene": "desert",
+      "time": "05:30",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "暮光",
+      "clock": "05:30",
+      "stageKind": "pixel",
+      "nodes": 36,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_forest_1353_2048x1029@1x",
+      "scene": "forest",
+      "time": "13:53",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "pixel",
+      "nodes": 121,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_forest_1817_2048x1029@1x",
+      "scene": "forest",
+      "time": "18:17",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "pixel",
+      "nodes": 124,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_forest_0000_2048x1029@1x",
+      "scene": "forest",
+      "time": "00:00",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "pixel",
+      "nodes": 140,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_forest_0530_2048x1029@1x",
+      "scene": "forest",
+      "time": "05:30",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "暮光",
+      "clock": "05:30",
+      "stageKind": "pixel",
+      "nodes": 121,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_city_1353_2048x1029@1x",
+      "scene": "city",
+      "time": "13:53",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "pixel",
+      "nodes": 500,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_city_1817_2048x1029@1x",
+      "scene": "city",
+      "time": "18:17",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "pixel",
+      "nodes": 500,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_city_0000_2048x1029@1x",
+      "scene": "city",
+      "time": "00:00",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "pixel",
+      "nodes": 504,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_city_0530_2048x1029@1x",
+      "scene": "city",
+      "time": "05:30",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "暮光",
+      "clock": "05:30",
+      "stageKind": "pixel",
+      "nodes": 504,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_cloudsea_1353_2048x1029@1x",
+      "scene": "cloudsea",
+      "time": "13:53",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "pixel",
+      "nodes": 25,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_cloudsea_1817_2048x1029@1x",
+      "scene": "cloudsea",
+      "time": "18:17",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "pixel",
+      "nodes": 28,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_cloudsea_0000_2048x1029@1x",
+      "scene": "cloudsea",
+      "time": "00:00",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "pixel",
+      "nodes": 25,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "baseline_cloudsea_0530_2048x1029@1x",
+      "scene": "cloudsea",
+      "time": "05:30",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "暮光",
+      "clock": "05:30",
+      "stageKind": "pixel",
+      "nodes": 28,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    }
+  ]
+}

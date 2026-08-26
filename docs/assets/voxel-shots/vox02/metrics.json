@@ -1,0 +1,187 @@
+{
+  "date": "2026-08-25",
+  "timezone": "Asia/Shanghai",
+  "base": "http://127.0.0.1:3100",
+  "metrics": [
+    {
+      "name": "vox02_ocean_1353_2048x1029@1x",
+      "scene": "ocean",
+      "time": "13:53",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "voxel",
+      "nodes": 341,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "vox02_ocean_1817_2048x1029@1x",
+      "scene": "ocean",
+      "time": "18:17",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "voxel",
+      "nodes": 341,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "vox02_ocean_0000_2048x1029@1x",
+      "scene": "ocean",
+      "time": "00:00",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "voxel",
+      "nodes": 341,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "vox02_ocean_0530_2048x1029@1x",
+      "scene": "ocean",
+      "time": "05:30",
+      "viewport": {
+        "width": 2048,
+        "height": 1029,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "暮光",
+      "clock": "05:30",
+      "stageKind": "voxel",
+      "nodes": 341,
+      "scrollWidth": 2048,
+      "clientWidth": 2048,
+      "overflow": false
+    },
+    {
+      "name": "vox02-mobile_ocean_1353_390x844@3x",
+      "scene": "ocean",
+      "time": "13:53",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 3,
+        "mobile": true
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "voxel",
+      "nodes": 464,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflow": false
+    },
+    {
+      "name": "vox02-mobile_ocean_1817_390x844@3x",
+      "scene": "ocean",
+      "time": "18:17",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 3,
+        "mobile": true
+      },
+      "phase": "黄金时刻",
+      "clock": "18:17",
+      "stageKind": "voxel",
+      "nodes": 464,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflow": false
+    },
+    {
+      "name": "vox02-mobile_ocean_0000_390x844@3x",
+      "scene": "ocean",
+      "time": "00:00",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 3,
+        "mobile": true
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "voxel",
+      "nodes": 464,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflow": false
+    },
+    {
+      "name": "vox02-4k_ocean_1353_3840x2160@1x",
+      "scene": "ocean",
+      "time": "13:53",
+      "viewport": {
+        "width": 3840,
+        "height": 2160,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "voxel",
+      "nodes": 346,
+      "scrollWidth": 3840,
+      "clientWidth": 3840,
+      "overflow": false
+    },
+    {
+      "name": "vox02-4k_ocean_0000_3840x2160@1x",
+      "scene": "ocean",
+      "time": "00:00",
+      "viewport": {
+        "width": 3840,
+        "height": 2160,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "夜晚",
+      "clock": "00:00",
+      "stageKind": "voxel",
+      "nodes": 346,
+      "scrollWidth": 3840,
+      "clientWidth": 3840,
+      "overflow": false
+    },
+    {
+      "name": "vox02-ultrawide_ocean_1353_3440x1440@1x",
+      "scene": "ocean",
+      "time": "13:53",
+      "viewport": {
+        "width": 3440,
+        "height": 1440,
+        "dpr": 1,
+        "mobile": false
+      },
+      "phase": "白天",
+      "clock": "13:53",
+      "stageKind": "voxel",
+      "nodes": 348,
+      "scrollWidth": 3440,
+      "clientWidth": 3440,
+      "overflow": false
+    }
+  ]
+}
