@@ -13,6 +13,8 @@
         "dpr": 1,
         "mobile": false
       },
+      "drawCalls": 4,
+      "instances": 23326,
       "phase": "白天",
       "clock": "13:53",
       "stageKind": "webgl",
@@ -31,6 +33,8 @@
         "dpr": 1,
         "mobile": false
       },
+      "drawCalls": 4,
+      "instances": 23326,
       "phase": "黄金时刻",
       "clock": "18:17",
       "stageKind": "webgl",
@@ -49,6 +53,8 @@
         "dpr": 1,
         "mobile": false
       },
+      "drawCalls": 4,
+      "instances": 23326,
       "phase": "夜晚",
       "clock": "00:00",
       "stageKind": "webgl",
@@ -67,6 +73,8 @@
         "dpr": 1,
         "mobile": false
       },
+      "drawCalls": 4,
+      "instances": 23326,
       "phase": "暮光",
       "clock": "05:30",
       "stageKind": "webgl",
@@ -85,6 +93,8 @@
         "dpr": 3,
         "mobile": true
       },
+      "drawCalls": 4,
+      "instances": 2466,
       "phase": "白天",
       "clock": "13:53",
       "stageKind": "webgl",
@@ -103,6 +113,8 @@
         "dpr": 3,
         "mobile": true
       },
+      "drawCalls": 4,
+      "instances": 2466,
       "phase": "黄金时刻",
       "clock": "18:17",
       "stageKind": "webgl",
@@ -121,6 +133,8 @@
         "dpr": 3,
         "mobile": true
       },
+      "drawCalls": 4,
+      "instances": 2466,
       "phase": "夜晚",
       "clock": "00:00",
       "stageKind": "webgl",
@@ -139,6 +153,8 @@
         "dpr": 1,
         "mobile": false
       },
+      "drawCalls": 4,
+      "instances": 21010,
       "phase": "白天",
       "clock": "13:53",
       "stageKind": "webgl",
@@ -157,6 +173,8 @@
         "dpr": 1,
         "mobile": false
       },
+      "drawCalls": 4,
+      "instances": 21010,
       "phase": "夜晚",
       "clock": "00:00",
       "stageKind": "webgl",
@@ -175,6 +193,8 @@
         "dpr": 1,
         "mobile": false
       },
+      "drawCalls": 4,
+      "instances": 27664,
       "phase": "白天",
       "clock": "13:53",
       "stageKind": "webgl",

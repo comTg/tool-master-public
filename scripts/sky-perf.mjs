@@ -12,7 +12,10 @@
 // React 状态更新、CSS 变量下发、浏览器重绘一起算进去。
 
 import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const CHROME = process.env.CHROME_BIN ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -107,11 +110,15 @@ async function main() {
   const steps = Number(args.steps ?? 90);
 
   const port = await freePort();
+  // 独立 profile：不给的话 headless 会去抢用户日常 Chrome 已锁住的默认 profile，
+  // 进程起得来但 Target.createTarget 永不返回（与 sky-shot.mjs 同一个坑）
+  const profileDir = await mkdtemp(join(tmpdir(), "sky-perf-profile-"));
   const child = spawn(
     CHROME,
     [
       "--headless=new",
       `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
       "--remote-allow-origins=*",
       "--hide-scrollbars",
       "--no-first-run",
@@ -233,6 +240,7 @@ async function main() {
   } finally {
     cdp?.close();
     child.kill("SIGKILL");
+    await rm(profileDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 

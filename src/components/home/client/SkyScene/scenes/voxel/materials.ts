@@ -32,6 +32,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   // 冲淡、对比降低，近处更饱和更暗。所以这里不是"四种蓝"，是同一片海的四段距离。
   waterFar: {
     albedo: "#63a9c8",
+    // 中蓝档。C 版实测顶面 #2a92c8、正面 #1a74b6
+    albedo3d: "#136292",
     exposure: 1.1,
     topGain: 0.14,
     sideDrop: 0.2,
@@ -44,6 +46,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     // 兼两个用途：贴着岛屿的浅滩（水浅到透出沙底）和近处被顶光打亮的浪尖。
     // 偏青但不能偏绿——绿多了整片海会读成湖水
     albedo: "#45c3ce",
+    // 亮青档。C 版实测顶面 #67c0dd ~ #76cee5，正面 #1f93a5
+    albedo3d: "#35a8b8",
     exposure: 1.08,
     topGain: 0.18,
     sideDrop: 0.24,
@@ -54,6 +58,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
   water: {
     albedo: "#2f96c6",
+    // 亮蓝档。C 版实测顶面 #3291cb / #4ca4db
+    albedo3d: "#1a74aa",
     exposure: 1.04,
     topGain: 0.2,
     sideDrop: 0.26,
@@ -64,6 +70,9 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
   waterDeep: {
     albedo: "#1a6796",
+    // 浪谷暗蓝。C 版实测最暗处 #0a3860 / #0d4067，那已经叠了逐实例 AO，
+    // 反照率要留出被 AO 再压一道的余量
+    albedo3d: "#12527f",
     exposure: 0.92,
     topGain: 0.22,
     sideDrop: 0.28,
@@ -82,6 +91,11 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
      * 正面留在浅青，侧面是灰青，三面差别一眼可辨。
      */
     albedo: "#dcecec",
+    // C 版实测浪尖顶面 #f9f5e8 ~ #fefef6——是**暖象牙白**不是冷白，
+    // 侧面 #9bb3b2 偏灰青。
+    // 这一档是全场唯一**允许顶面吃到饱和**的材质：参考图上浪尖就是纯白的，
+    // 留余量反而会让白沫读成灰泥。按反推值给会停在 0.87 上不去，所以再抬一档。
+    albedo3d: "#efebdf",
     exposure: 0.92,
     topGain: 0.16,
     sideDrop: 0.24,
@@ -94,6 +108,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   // --- 岩土 ---
   rock: {
     albedo: "#8d7a66",
+    // C 版岛屿最下层是**浅色灰岩台地**（顶面近 #d8cab0），不是褐色岩
+    albedo3d: "#c0b39c",
     exposure: 0.8,
     topGain: 0.18,
     sideDrop: 0.28,
@@ -104,6 +120,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
   rockCool: {
     albedo: "#6e6f78",
+    // C 版岛屿中段那条蓝灰岩带，实测正面 #69858d
+    albedo3d: "#68838b",
     exposure: 0.76,
     topGain: 0.17,
     sideDrop: 0.27,
@@ -114,6 +132,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
   sand: {
     albedo: "#e3c489",
+    // C 版沙台顶面实测 #e7d2ab / #e6cd9f
+    albedo3d: "#cdba97",
     exposure: 1.02,
     topGain: 0.16,
     sideDrop: 0.24,
@@ -124,6 +144,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
   soil: {
     albedo: "#7a5c3e",
+    // 草皮与沙台之间那一行更深的土色（README 读图规格第 3 条）
+    albedo3d: "#7a6242",
     exposure: 0.78,
     topGain: 0.18,
     sideDrop: 0.28,
@@ -136,6 +158,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   // --- 植被 ---
   grass: {
     albedo: "#6cb04a",
+    // C 版草皮顶面实测 #89ad66
+    albedo3d: "#79995a",
     exposure: 0.96,
     topGain: 0.21,
     sideDrop: 0.3,
@@ -146,6 +170,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
   leaf: {
     albedo: "#3f8c4e",
+    // C 版树冠亮面 #6f9e4e、暗面 #307658
+    albedo3d: "#628c44",
     exposure: 0.88,
     topGain: 0.22,
     sideDrop: 0.3,
@@ -156,6 +182,7 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
   leafDeep: {
     albedo: "#2c6b45",
+    albedo3d: "#2f7457",
     exposure: 0.84,
     topGain: 0.24,
     sideDrop: 0.3,
@@ -166,6 +193,7 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
   wood: {
     albedo: "#7b5535",
+    albedo3d: "#6b4f34",
     exposure: 0.76,
     topGain: 0.16,
     sideDrop: 0.28,

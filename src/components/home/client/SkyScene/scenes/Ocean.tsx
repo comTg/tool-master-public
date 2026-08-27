@@ -42,5 +42,18 @@ export default function Ocean(props: SceneProps) {
 
   if (mode === "svg") return <OceanSvg {...props} />;
 
-  return <OceanCanvas render={props.render} quality={props.quality} animate={props.animate} onUnsupported={fallback} />;
+  return (
+    <OceanCanvas
+      render={props.render}
+      quality={props.quality}
+      // freeze 是截图入口的相位冻结。它对 SVG 场景靠 CSS 的 animation-play-state 生效，
+      // 而 rAF 不受那条 CSS 管辖——WebGL 的浪会照跑，两次截图逐像素对不上（§11.2）。
+      // 所以这里直接把动效关掉：t 恒为 0，出的就是确定的一帧。
+      animate={props.animate && !props.freeze}
+      // 少了这条，拖拽期的阴影限流形同虚设：engine.setRender 收到的 scrubbing
+      // 永远是 false，光向每跨过 1.5° 就重烘一次阴影贴图（§9 的长帧来源之一）
+      scrubbing={props.scrubbing}
+      onUnsupported={fallback}
+    />
+  );
 }

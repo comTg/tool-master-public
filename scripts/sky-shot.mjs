@@ -16,6 +16,10 @@
 //   2. 首页底部的 PWA「安装应用」横幅会盖住右下角 → 预置 localStorage 关掉它。
 //   3. 同一 target 只允许一个 debugger，脚本结束必须关掉 WS 并杀掉浏览器进程，
 //      否则下次连接会一直挂着。
+//
+// 另一条不是坑但必须知道：**headless Chrome 默认就报 prefers-reduced-motion: reduce**。
+// 因此这里拍到的 WebGL 场景一律是静帧（海浪不动），这正是逐像素可重现所需要的，
+// 但不要据此判断"动效没实现"——要验动效得显式模拟 no-preference。
 
 import { spawn } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
@@ -202,11 +206,16 @@ async function freePort() {
 }
 
 async function launchChrome(port, timezone) {
+  // 坑 ④：必须给独立的 user-data-dir。不给的话 headless 会去开默认 profile，
+  // 而用户日常那个 Chrome 正开着、profile 被锁——进程起得来、/json/version 也通，
+  // 但 Target.createTarget 永远不返回，表现为脚本静默挂死。
+  const profileDir = await mkdtemp(join(tmpdir(), "sky-shot-profile-"));
   const child = spawn(
     CHROME,
     [
       "--headless=new",
       `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profileDir}`,
       "--remote-allow-origins=*",
       "--hide-scrollbars",
       "--no-first-run",
@@ -232,7 +241,7 @@ async function launchChrome(port, timezone) {
   while (Date.now() < deadline) {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/version`);
-      if (res.ok) return { child, version: await res.json() };
+      if (res.ok) return { child, profileDir, version: await res.json() };
     } catch {
       // 还没起来
     }
@@ -295,7 +304,11 @@ const METRICS_PROBE = `(() => {
   const root = document.querySelector("[data-sky-scene]");
   const stage = root && root.querySelector("[data-scene-root]");
   const doc = document.documentElement;
+  // WebGL 场景的预算读数（§9）。SVG 场景没有这个全局，取到 null 即可
+  const b = window.__voxelBudget;
   return {
+    drawCalls: b ? b.drawCalls : null,
+    instances: b ? b.instances : null,
     scene: root ? root.dataset.skyScene : null,
     phase: root ? root.dataset.skyPhase : null,
     clock: root ? root.dataset.skyClock : null,
@@ -348,7 +361,7 @@ async function main() {
   const stageDir = await mkdtemp(join(tmpdir(), "sky-shot-"));
 
   const port = await freePort();
-  const { child } = await launchChrome(port, timezone);
+  const { child, profileDir } = await launchChrome(port, timezone);
   let cdp;
   const metrics = [];
 
@@ -406,8 +419,9 @@ async function main() {
 
       metrics.push({ name, scene, time, viewport, ...measured });
       const flag = measured.overflow ? " ⚠ 横向溢出" : "";
+      const budgetNote = measured.drawCalls != null ? `  draw ${measured.drawCalls} · 实例 ${measured.instances}` : "";
       console.log(
-        `  [${i + 1}/${shots.length}] ${name}  节点 ${measured.nodes ?? "?"} (${measured.stageKind ?? "-"})${flag}`,
+        `  [${i + 1}/${shots.length}] ${name}  节点 ${measured.nodes ?? "?"} (${measured.stageKind ?? "-"})${budgetNote}${flag}`,
       );
     }
 
@@ -416,6 +430,9 @@ async function main() {
     // 坑 ③：不显式关 WS 并杀进程，后续连接会全部挂起
     cdp?.close();
     child.kill("SIGKILL");
+    // 清 profile 必须吞异常：SIGKILL 之后 Chrome 的子进程还可能在往里写，
+    // 此时 rmdir 会 ENOTEMPTY。为了一个临时目录把整批截图判失败不值得
+    await rm(profileDir, { recursive: true, force: true }).catch(() => {});
   }
 
   // copyFile 而不是 rename：临时目录在系统盘，项目可能在另一块卷上，跨设备 rename 会 EXDEV
@@ -426,11 +443,21 @@ async function main() {
 
   const overflowing = metrics.filter((m) => m.overflow);
   const budget = metrics.filter((m) => (m.nodes ?? 0) > 1200);
+  const overDraw = metrics.filter((m) => (m.drawCalls ?? 0) > 8);
+  const overInst = metrics.filter((m) => (m.instances ?? 0) > 60000);
   console.log(`\n✓ 完成。metrics.json 已写入 ${outDir}`);
   if (overflowing.length)
     console.log(`⚠ 横向溢出 ${overflowing.length} 项：${overflowing.map((m) => m.name).join(", ")}`);
   if (budget.length)
     console.log(`⚠ 节点超 1200 的 ${budget.length} 项：${budget.map((m) => `${m.name}=${m.nodes}`).join(", ")}`);
+  if (overDraw.length)
+    console.log(
+      `⚠ draw call 超 8 的 ${overDraw.length} 项：${overDraw.map((m) => `${m.name}=${m.drawCalls}`).join(", ")}`,
+    );
+  if (overInst.length)
+    console.log(
+      `⚠ 实例超 60000 的 ${overInst.length} 项：${overInst.map((m) => `${m.name}=${m.instances}`).join(", ")}`,
+    );
 }
 
 main().catch((err) => {

@@ -273,7 +273,13 @@ export default function SkyScene() {
             {/* 地平线雾霭（大气透视）。少了这一层整个场景会立刻塌成廉价渐变 */}
             <div className="absolute inset-0" style={{ background: render.hazeGradient }} />
 
-            <Scene render={render} quality={quality} animate={animate} scrubbing={scrubLive} />
+            <Scene
+              render={render}
+              quality={quality}
+              animate={animate}
+              scrubbing={scrubLive}
+              freeze={Boolean(preview?.freeze)}
+            />
           </div>
         )}
       </div>

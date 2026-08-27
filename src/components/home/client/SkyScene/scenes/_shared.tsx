@@ -27,6 +27,14 @@ export interface SceneProps {
    * 天空、雾霭那些是低成本的 div 渐变，不受这个开关影响，仍然逐帧。
    */
   scrubbing?: boolean;
+  /**
+   * 截图入口的相位冻结（`?freeze=1`，方案阶段 0）。
+   *
+   * SVG 场景不用管它：全局那条 `animation-play-state: paused` 已经把 CSS 动画钉住了。
+   * 但 **rAF 不受那条 CSS 管辖**，WebGL 场景必须自己看这个标志停下动效，
+   * 否则同一参数两次截图逐像素对不上，§11.2 的可重现条款直接失守。
+   */
+  freeze?: boolean;
 }
 
 /**

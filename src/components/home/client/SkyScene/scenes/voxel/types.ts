@@ -51,6 +51,19 @@ export interface VoxelMaterial {
 export interface MaterialSpec {
   /** 反照率主色，即正面在中性白光下的本色 */
   albedo: string;
+  /**
+   * WebGL 路径的反照率（方案 §4.4）。缺省时退回 `albedo`。
+   *
+   * 为什么同一种材质要两个反照率：两条渲染路径的**光照乘数口径不同**。
+   * SVG 路径的 litSurface 是「反照率 ≈ 正面成色」，乘数在 1 附近；
+   * WebGL 路径的成色 = 反照率 × (环境 + 天光 + 方向光 + 补光)，正午顶面乘数约 1.31。
+   * 直接把 SVG 的反照率丢进三维，顶面会一起顶到饱和——阶段 2 复盘第 1、2 条
+   * 翻的就是这个车，只是当时以为是反照率"给浅了"，其实是乘数口径不同。
+   *
+   * 这里的数值是从 `docs/assets/voxel-ref/c-noon.png` 反推的：
+   * 取参考图上该材质**顶面**的实测色，除以正午顶面乘数 1.31。
+   */
+  albedo3d?: string;
   /** 对直射光的敏感度，喂给 _shared 的 litSurface。雪 > 1，针叶林 < 1 */
   exposure: number;
   /** 顶面相对正面的提亮，0.12 ~ 0.24（§4.3） */
