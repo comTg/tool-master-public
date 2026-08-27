@@ -7,6 +7,8 @@
 //   node scripts/sky-shot.mjs --group baseline
 //   node scripts/sky-shot.mjs --group A,E --out docs/assets/voxel-shots/vox02
 //   node scripts/sky-shot.mjs --scenes ocean --times 13:53,18:17,00:00 --viewport 2048x1029@1
+//   node scripts/sky-shot.mjs --group A --no-webgl        # 验 §5.4 的 SVG 回落
+//   node scripts/sky-shot.mjs --scenes ocean --motion no-preference   # 显式模拟常规动效模式
 //
 // 前提：先起 dev server（`npx next dev -p 3100`，绕开 pnpm dev 的资产脚本）。
 //
@@ -205,7 +207,7 @@ async function freePort() {
   });
 }
 
-async function launchChrome(port, timezone) {
+async function launchChrome(port, timezone, { noWebgl = false } = {}) {
   // 坑 ④：必须给独立的 user-data-dir。不给的话 headless 会去开默认 profile，
   // 而用户日常那个 Chrome 正开着、profile 被锁——进程起得来、/json/version 也通，
   // 但 Target.createTarget 永远不返回，表现为脚本静默挂死。
@@ -226,6 +228,8 @@ async function launchChrome(port, timezone) {
       "--disable-backgrounding-occluded-windows",
       "--disable-renderer-backgrounding",
       "--disable-background-timer-throttling",
+      // §11.2 的回落验收：关掉 WebGL 后场景必须仍能出图
+      ...(noWebgl ? ["--disable-3d-apis"] : []),
       "about:blank",
     ],
     { env: { ...process.env, TZ: timezone }, stdio: ["ignore", "ignore", "pipe"] },
@@ -361,7 +365,7 @@ async function main() {
   const stageDir = await mkdtemp(join(tmpdir(), "sky-shot-"));
 
   const port = await freePort();
-  const { child, profileDir } = await launchChrome(port, timezone);
+  const { child, profileDir } = await launchChrome(port, timezone, { noWebgl: args["no-webgl"] === "1" });
   let cdp;
   const metrics = [];
 
@@ -379,6 +383,22 @@ async function main() {
     for (const [i, shot] of shots.entries()) {
       const { scene, time, viewport } = shot;
       const url = `${base}/?skyTime=${encodeURIComponent(`${date}T${time}`)}&scene=${scene}&freeze=1`;
+
+      /**
+       * §11.2 的动效验收：**headless Chrome 默认就报 prefers-reduced-motion: reduce**，
+       * 不模拟的话"常规模式"那一趟测的其实还是减少动效。
+       *
+       * 必须走 CDP 的 setEmulatedMedia，而且要在导航**之前**设好。
+       * 命令行那个 `--force-prefers-reduced-motion` 开关试过——Chrome 静默忽略，
+       * 两趟都报 reduce，于是"动效没在跑"会被误判成通过。
+       */
+      if (args.motion) {
+        await cdp.send(
+          "Emulation.setEmulatedMedia",
+          { features: [{ name: "prefers-reduced-motion", value: args.motion }] },
+          sessionId,
+        );
+      }
 
       await cdp.send(
         "Emulation.setDeviceMetricsOverride",

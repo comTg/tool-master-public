@@ -130,6 +130,19 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     occlusion: 0.14,
     highlight: "#c6cbd6",
   },
+  rockDark: {
+    albedo: "#5a5f6b",
+    // 雪山与冰川的裸露岩层。比 rock（C 版岛屿那种浅色石灰岩台）暗两档：
+    // 雪面是画面里最亮的东西，岩层若也给浅色，雪与岩的界就读不出来了
+    albedo3d: "#7d7f87",
+    exposure: 0.82,
+    topGain: 0.18,
+    sideDrop: 0.29,
+    duskTintLimit: 0.44,
+    nightFloor: 0.15,
+    occlusion: 0.15,
+    highlight: "#b9c0cd",
+  },
   sand: {
     albedo: "#e3c489",
     // C 版沙台顶面实测 #e7d2ab / #e6cd9f
@@ -141,6 +154,20 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     nightFloor: 0.18,
     occlusion: 0.11,
     highlight: "#fff0c8",
+  },
+  sandWarm: {
+    // 沙漠沙丘顶。比 sand 暖且饱和一档——沙漠的判据是"黄昏不整体变灰"（§6），
+    // 起点就偏冷的话，夜里被压暗后直接读成水泥
+    albedo: "#e8b96c",
+    albedo3d: "#ceb488",
+    exposure: 1.04,
+    topGain: 0.17,
+    sideDrop: 0.25,
+    // 沙本来就该被夕照染暖，上限给得比雪高一倍多
+    duskTintLimit: 0.52,
+    nightFloor: 0.19,
+    occlusion: 0.12,
+    highlight: "#ffe6ae",
   },
   soil: {
     albedo: "#7a5c3e",
@@ -167,6 +194,43 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     nightFloor: 0.16,
     occlusion: 0.13,
     highlight: "#c8f08a",
+  },
+  grassLush: {
+    // 草原/森林地面的浓草。比 grass（C 版岛顶那一档）更绿更深，
+    // 用途是"整片铺开"而不是"顶盖一行"，所以不能像顶盖那样亮
+    albedo: "#5c9c46",
+    albedo3d: "#82a05b",
+    exposure: 0.94,
+    topGain: 0.2,
+    sideDrop: 0.29,
+    duskTintLimit: 0.34,
+    nightFloor: 0.15,
+    occlusion: 0.13,
+    highlight: "#bce884",
+  },
+  grassDry: {
+    // 干草。草原远景与沙漠边缘共用：一整片同色的绿会读成塑料草坪，
+    // 掺进一档偏黄的干草才有"草是一丛丛的"那种质感
+    albedo: "#bfae62",
+    albedo3d: "#b1a76c",
+    exposure: 0.98,
+    topGain: 0.19,
+    sideDrop: 0.27,
+    duskTintLimit: 0.46,
+    nightFloor: 0.16,
+    occlusion: 0.12,
+    highlight: "#f0e0a0",
+  },
+  cactus: {
+    albedo: "#4f7f4a",
+    albedo3d: "#628857",
+    exposure: 0.86,
+    topGain: 0.22,
+    sideDrop: 0.3,
+    duskTintLimit: 0.3,
+    nightFloor: 0.15,
+    occlusion: 0.15,
+    highlight: "#a8d894",
   },
   leaf: {
     albedo: "#3f8c4e",
@@ -206,6 +270,14 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   // --- 冰雪 ---
   snow: {
     albedo: "#eef4fa",
+    /**
+     * 雪的反照率**不能给近白**，理由和阶段 2 的泡沫是同一条：
+     * 正午顶面乘数 1.31，给 #f8fbff 会让顶面直接顶到 255 并把侧面也推到 240 以上，
+     * 三个面一起饱和 → 雪山读成一张剪出来的白纸，没有形体。
+     * 这里按"顶面 #f2f7fc"反解（线性空间除以 1.31），落到 #d7dbe0：
+     * 顶面仍是近白，正面 #dadee3、左侧 #c5c9cd，坡面的明暗一眼可辨。
+     */
+    albedo3d: "#d7dbe0",
     exposure: 1.3,
     topGain: 0.12,
     sideDrop: 0.2,
@@ -217,6 +289,7 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
   ice: {
     albedo: "#a8dcea",
+    albedo3d: "#b7d3dc",
     exposure: 1.16,
     topGain: 0.14,
     sideDrop: 0.22,
@@ -225,10 +298,43 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     occlusion: 0.1,
     highlight: "#e4fbff",
   },
+  iceDeep: {
+    // 冰壁与裂隙。冰的"透"靠深浅两档并置表达，不靠透明度——
+    // 半透明方块在实例化渲染里要排序，代价远大于它带来的那点通透感
+    albedo: "#4d9fc0",
+    albedo3d: "#74aec4",
+    exposure: 1.02,
+    topGain: 0.16,
+    sideDrop: 0.24,
+    duskTintLimit: 0.16,
+    nightFloor: 0.2,
+    occlusion: 0.12,
+    highlight: "#cff4ff",
+  },
+
+  // --- 云 ---
+  cloudBody: {
+    /**
+     * 云海的云体。与 §4.5 那层公共天空云**刻意不共用配色管线**：
+     * 天空云的三面色由 SkyRender.cloud 逐时刻算好（要和天空严丝合缝），
+     * 而云海是地表层、要吃地表那四路光。共用一套会让云海在正午偏暗、黄昏偏艳。
+     * 时刻相关的染色由场景在 onLight 里改 material.color 完成，见 cloudsea.ts。
+     */
+    albedo: "#e6eef6",
+    albedo3d: "#cfd6dc",
+    exposure: 1.2,
+    topGain: 0.13,
+    sideDrop: 0.21,
+    duskTintLimit: 0.3,
+    nightFloor: 0.2,
+    occlusion: 0.09,
+    highlight: "#ffffff",
+  },
 
   // --- 人造 ---
   building: {
     albedo: "#8892a3",
+    albedo3d: "#a4acb7",
     exposure: 0.82,
     topGain: 0.19,
     sideDrop: 0.3,
@@ -236,6 +342,19 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     nightFloor: 0.14,
     occlusion: 0.15,
     highlight: "#dfe8f5",
+  },
+  buildingWarm: {
+    // 城市的暖立面。§6 要求夜间"楼体冷暖分离"，那得先在白天就有两档立面色，
+    // 否则夜里只能靠窗灯颜色去凑，楼体本身还是一片灰
+    albedo: "#a08d78",
+    albedo3d: "#b1a191",
+    exposure: 0.84,
+    topGain: 0.18,
+    sideDrop: 0.3,
+    duskTintLimit: 0.48,
+    nightFloor: 0.14,
+    occlusion: 0.15,
+    highlight: "#f0dcc0",
   },
 };
 

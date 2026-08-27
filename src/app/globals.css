@@ -986,71 +986,6 @@ hr {
   background: #fff;
 }
 
-/* 粼光碎光片的闪烁。
-   分成 6 组共用动画而非每片一条：几百个元素各起一条动画对合成器不友好，
-   而随机性已经由碎光片自身的位置/尺寸/基础亮度提供了。
-   周期取互不成整数比的值，避免整片水面出现肉眼可见的同步呼吸。 */
-@keyframes sky-glint {
-  0%,
-  100% {
-    opacity: 0.18;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-.sky-glint-0,
-.sky-glint-1,
-.sky-glint-2,
-.sky-glint-3,
-.sky-glint-4,
-.sky-glint-5 {
-  animation-name: sky-glint;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-.sky-glint-0 {
-  animation-duration: 1.3s;
-  animation-delay: -0.2s;
-}
-.sky-glint-1 {
-  animation-duration: 1.9s;
-  animation-delay: -0.9s;
-}
-.sky-glint-2 {
-  animation-duration: 2.5s;
-  animation-delay: -1.4s;
-}
-.sky-glint-3 {
-  animation-duration: 3.1s;
-  animation-delay: -2.1s;
-}
-.sky-glint-4 {
-  animation-duration: 3.9s;
-  animation-delay: -2.7s;
-}
-.sky-glint-5 {
-  animation-duration: 4.7s;
-  animation-delay: -3.3s;
-}
-
-/* 每行碎光片的横向摇摆。用 alternate 往复而非单向平移：
-   单向会让碎光片漂出自己所在的亮度包络，也会重新引入空间周期。 */
-@keyframes sky-glint-sway {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(var(--sway, -3px));
-  }
-}
-.sky-glint-sway {
-  animation-name: sky-glint-sway;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
-}
-
 @keyframes sky-fade-in {
   from {
     opacity: 0;
@@ -1095,104 +1030,6 @@ hr {
   animation-iteration-count: infinite;
 }
 
-@keyframes sky-swell {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-25px);
-  }
-}
-.sky-swell {
-  animation-name: sky-swell;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-
-/* 像素场景的位移都按整格跳变，避免 SVG 色块在半像素位置产生柔边。 */
-@keyframes sky-pixel-wave {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-48px);
-  }
-}
-.sky-pixel-wave {
-  animation-name: sky-pixel-wave;
-  animation-timing-function: steps(6, end);
-  animation-iteration-count: infinite;
-}
-.sky-pixel-wave-reverse {
-  animation-direction: reverse;
-}
-
-@keyframes sky-pixel-glint {
-  0%,
-  100% {
-    transform: translateX(-2px);
-    opacity: 0.62;
-  }
-  50% {
-    transform: translateX(2px);
-    opacity: 1;
-  }
-}
-.sky-pixel-glint {
-  animation: sky-pixel-glint 3.6s steps(2, end) infinite;
-}
-
-@keyframes sky-pixel-grass {
-  from {
-    transform: skewX(-1.2deg) translateX(-1px);
-  }
-  to {
-    transform: skewX(1.8deg) translateX(1px);
-  }
-}
-.sky-pixel-grass {
-  transform-origin: bottom center;
-  animation: sky-pixel-grass 3.8s steps(2, end) alternate infinite;
-}
-
-@keyframes sky-pixel-cloud {
-  from {
-    transform: translateX(-8px);
-  }
-  to {
-    transform: translateX(8px);
-  }
-}
-.sky-pixel-cloud {
-  animation-name: sky-pixel-cloud;
-  animation-timing-function: steps(4, end);
-  animation-direction: alternate;
-  animation-iteration-count: infinite;
-}
-
-@keyframes sky-pixel-aurora {
-  0%,
-  100% {
-    transform: translateX(-8px);
-    opacity: 0.55;
-  }
-  50% {
-    transform: translateX(8px);
-    opacity: 1;
-  }
-}
-.sky-pixel-aurora {
-  animation: sky-pixel-aurora 28s steps(4, end) infinite;
-}
-
-/* 纵屏只会看到像素画布中央约四分之一的宽度，高轮廓场景在手机上略微下沉，
-   给标题、说明与按钮留出完整净空；桌面端保持原构图。 */
-@media (max-width: 767px) {
-  .sky-pixel-mobile-lower {
-    transform: translateY(8vh);
-  }
-}
-
 /* --- 各地表场景的专属动效 ---
    全部只改 transform / opacity，避免触发布局与重绘。 */
 
@@ -1215,122 +1052,6 @@ hr {
 .sky-aurora {
   animation-name: sky-aurora;
   animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-
-/* 萤火虫：飘一小段的同时明灭。两者同一条曲线，所以亮的时候正好在上升 */
-@keyframes sky-firefly {
-  0%,
-  100% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  25% {
-    opacity: 0.95;
-  }
-  50% {
-    transform: translate(9px, -14px);
-    opacity: 0.35;
-  }
-  75% {
-    opacity: 0.8;
-  }
-}
-.sky-firefly {
-  animation-name: sky-firefly;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-
-/* 草浪：整组草叶一起倾倒。用 skewX 而不是逐叶旋转——一片草被风压过去时
-   是同向倾斜的，而且一次 skew 顶几十次 rotate 的开销。
-   transform-box: fill-box 让 transform-origin 落在这组草自己的包围盒上。 */
-@keyframes sky-grass-sway {
-  from {
-    transform: skewX(-2.2deg);
-  }
-  to {
-    transform: skewX(3.4deg);
-  }
-}
-.sky-grass-sway {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation-name: sky-grass-sway;
-  animation-timing-function: ease-in-out;
-  animation-direction: alternate;
-  animation-iteration-count: infinite;
-}
-
-/* 丁达尔光束：只呼吸，不移动。光束的位置由云缝/树冠决定，是不动的，
-   变的是空气里悬浮物的浓度，表现出来就是明暗起伏。 */
-@keyframes sky-ray {
-  0%,
-  100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-.sky-ray {
-  animation-name: sky-ray;
-  animation-timing-function: ease-in-out;
-  animation-direction: alternate;
-  animation-iteration-count: infinite;
-}
-
-/* 航空障碍灯：短亮长灭，接近真实的闪光节奏 */
-@keyframes sky-beacon {
-  0%,
-  62%,
-  100% {
-    opacity: 0.06;
-  }
-  70%,
-  84% {
-    opacity: 1;
-  }
-}
-.sky-beacon {
-  animation-name: sky-beacon;
-  animation-duration: 3.6s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-
-/* 沙漠热浪：贴地那条亮带的浓淡起伏 */
-@keyframes sky-heat {
-  0%,
-  100% {
-    transform: translateY(0) scaleY(1);
-    opacity: 0.6;
-  }
-  50% {
-    transform: translateY(-0.4%) scaleY(1.25);
-    opacity: 1;
-  }
-}
-.sky-heat {
-  animation-name: sky-heat;
-  animation-duration: 7s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-
-/* 云海漂移：往复而非单向。云顶的扇贝路径不可平铺，单向平移到头会露出接缝 */
-@keyframes sky-cloud-drift {
-  from {
-    transform: translateX(-1.6%);
-  }
-  to {
-    transform: translateX(1.6%);
-  }
-}
-.sky-cloud-drift {
-  animation-name: sky-cloud-drift;
-  animation-timing-function: ease-in-out;
-  animation-direction: alternate;
   animation-iteration-count: infinite;
 }
 
@@ -1383,27 +1104,20 @@ hr {
 }
 
 /* 双保险：即使组件层的 useReducedMotion 失效，也不留任何持续动效 */
+/* 减少动效：把首页天空/地表的所有 CSS 动画全停掉（方案 §8）。
+   名单必须**逐条列**而不是用 `*`：全局 `animation: none` 会连带停掉工具页里
+   那些表达状态的动画（加载转圈、进度条），而那些不是装饰。
+   WebGL 场景不在这张名单上——rAF 不受 CSS 管辖，它们各自看 animate 标志停（§11.2）。
+   2026-08-27 随八场景迁完清理：sky-pixel-* / sky-glint-* / sky-swell /
+   sky-firefly / sky-grass-sway / sky-ray / sky-beacon / sky-heat / sky-cloud-drift
+   连同它们的 @keyframes 一起删了，唯一调用方都已随场景迁到 WebGL。 */
 @media (prefers-reduced-motion: reduce) {
   .sky-twinkle,
   .sky-drift,
-  .sky-swell,
-  .sky-pixel-wave,
-  .sky-pixel-glint,
-  .sky-pixel-grass,
-  .sky-pixel-cloud,
-  .sky-pixel-aurora,
   .sky-vox-swell,
   .sky-vox-glint,
   .sky-fade-in,
-  .sky-glint-sway,
-  .sky-aurora,
-  .sky-firefly,
-  .sky-grass-sway,
-  .sky-ray,
-  .sky-beacon,
-  .sky-heat,
-  .sky-cloud-drift,
-  [class^="sky-glint-"] {
+  .sky-aurora {
     animation: none !important;
   }
 }

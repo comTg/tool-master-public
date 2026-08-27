@@ -11,15 +11,23 @@ export type MaterialId =
   | "foam"
   | "rock"
   | "rockCool"
+  | "rockDark"
   | "sand"
+  | "sandWarm"
   | "grass"
+  | "grassLush"
+  | "grassDry"
   | "soil"
   | "snow"
   | "ice"
+  | "iceDeep"
   | "wood"
   | "leaf"
   | "leafDeep"
-  | "building";
+  | "cactus"
+  | "cloudBody"
+  | "building"
+  | "buildingWarm";
 
 /** 体素的三个可见面。方案 §4.3 规定同一场景只允许这一套朝向 */
 export type Face = "top" | "front" | "side";
