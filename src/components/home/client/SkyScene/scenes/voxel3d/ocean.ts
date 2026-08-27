@@ -728,7 +728,10 @@ export function createOceanWorld(quality: "full" | "lite"): VoxelWorld {
     },
 
     animate(t: number) {
-      if (nearMesh) writeRows(nearMesh, nearRows, t * 0.42);
+      // 0.55 是观感口径：一个固定点的水位周期约 11s、浪峰行进约 1.4 格/s——
+      // 一瞥能看出浪在走，又不至于让下 1/3 画面跟 Hero 抢注意力。
+      // 曾是 0.42（周期 15s），实机反馈"海水不动"后提了 30%
+      if (nearMesh) writeRows(nearMesh, nearRows, t * 0.55);
     },
 
     onLight(render: SkyRender) {

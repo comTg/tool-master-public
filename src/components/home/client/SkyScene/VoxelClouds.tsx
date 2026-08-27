@@ -357,6 +357,9 @@ export default function VoxelClouds({ render, quality, animate, scrubbing }: Vox
         // 是随机的，照搬会让格宽随之浮动，六朵云的颗粒就对不齐了
         const vh = shape.cols * GRAIN_VH;
         const cssWidth = `min(${vh.toFixed(1)}vh, ${(vh * WIDTH_VW_CAP).toFixed(1)}vw)`;
+        // 周期口径见 §4.5：96 ~ 161s 走完 128vw（约 27px/s @2048）。
+        // 曾是 260 ~ 430s（10px/s），实机上读成静止——2s 帧差里云区只有 1.6% 像素在变
+        const driftSec = 96 + i * 13;
 
         return (
           <svg
@@ -369,10 +372,10 @@ export default function VoxelClouds({ render, quality, animate, scrubbing }: Vox
               top: `${topPct}%`,
               width: cssWidth,
               height: `calc(${cssWidth} * ${(shape.viewH / shape.viewW).toFixed(4)})`,
-              animationDuration: animate ? `${260 + i * 34}s` : undefined,
+              animationDuration: animate ? `${driftSec}s` : undefined,
               // 相位均匀铺开，任意时刻屏内都有 4 ~ 5 朵；周期各不相同，
               // 于是它们会缓慢错开而不是列队行进
-              animationDelay: animate ? `${-(260 + i * 34) * ((i + 0.5) / list.length)}s` : undefined,
+              animationDelay: animate ? `${-driftSec * ((i + 0.5) / list.length)}s` : undefined,
             }}
           >
             <defs>
