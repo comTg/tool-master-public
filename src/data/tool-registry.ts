@@ -128,6 +128,8 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "video-compare": { width: 1060, height: 760 },
   "video-trim": { width: 980, height: 720 },
   "video-to-gif": { width: 980, height: 720 },
+  // WASM 解码 + 全局键盘监听（空格/S/I/O 等），保持 iframe 隔离且不注册组件加载器。
+  "audio-cutter": { width: 1040, height: 760 },
   // 需要独立 window 承载 getDisplayMedia 媒体流与 MediaRecorder，保持 iframe 隔离。
   "screen-recorder": { width: 900, height: 700 },
   // 处理超大 Office 文档（可能 1GB+），使用 iframe 隔离内存，不注册组件加载器。

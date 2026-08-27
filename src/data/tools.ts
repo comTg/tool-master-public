@@ -1,6 +1,7 @@
 import {
   ALargeSmall,
   Archive,
+  AudioLines,
   Barcode,
   Binary,
   Braces,
@@ -590,6 +591,15 @@ export const ToolApp = [
         href: "/tool/video-to-audio",
         bgColor: "bg-fuchsia-50",
         iconColor: "text-fuchsia-600",
+      },
+      {
+        title: "音频播放 / 剪切",
+        description:
+          "播放 MP3/WAV/FLAC/M4A/OGG/WMA/APE 等音频，波形上拖选或按静音自动分段，导出 MP3/WAV/FLAC，纯浏览器本地处理不上传",
+        icon: AudioLines,
+        href: "/tool/audio-cutter",
+        bgColor: "bg-teal-50",
+        iconColor: "text-teal-600",
       },
     ],
   },
