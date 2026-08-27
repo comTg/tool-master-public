@@ -1,5 +1,12 @@
-// 视频裁剪 / 截取的纯逻辑：时间码解析与格式化、FFmpeg 参数构造、输出命名。
+// 视频裁剪 / 截取的纯逻辑：FFmpeg 参数构造与输出命名。
 // 不引入 React，也不直接依赖 FFmpeg 实例，便于单独推理与复用。
+//
+// 时间码相关函数已抽到 src/lib/timecode.ts（音频剪切工具也要用），
+// 这里原样 re-export，保持现有调用方的 import 路径不变。
+
+import { formatTimecode } from "./timecode";
+
+export { formatClock, formatTimecode, normalizeRange, parseTimecode } from "./timecode";
 
 export type TrimMode = "copy" | "precise";
 
@@ -40,43 +47,6 @@ const COPY_SAFE_EXTENSIONS = new Set(["mp4", "m4v", "mov", "mkv", "webm", "ts", 
 export function getExtension(fileName: string): string {
   const match = fileName.match(/\.([^.]+)$/);
   return match ? match[1].toLowerCase() : "";
-}
-
-/** 秒 → `HH:MM:SS.mmm`。用于填充输入框与 FFmpeg 参数。 */
-export function formatTimecode(seconds: number, withMillis = true): string {
-  const safe = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
-  const totalMillis = Math.round(safe * 1000);
-  const h = Math.floor(totalMillis / 3_600_000);
-  const m = Math.floor((totalMillis % 3_600_000) / 60_000);
-  const s = Math.floor((totalMillis % 60_000) / 1000);
-  const ms = totalMillis % 1000;
-  const base = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  return withMillis ? `${base}.${String(ms).padStart(3, "0")}` : base;
-}
-
-/**
- * 解析时间码，支持 `SS`、`MM:SS`、`HH:MM:SS`，毫秒用 `.` 或 `,` 分隔。
- * 解析失败返回 null（调用方据此保留旧值并提示），不抛异常。
- */
-export function parseTimecode(input: string): number | null {
-  const text = input.trim().replace(",", ".");
-  if (!text) return null;
-  if (!/^(\d+:){0,2}\d+(\.\d+)?$/.test(text)) return null;
-
-  const parts = text.split(":").map(Number);
-  if (parts.some((part) => !Number.isFinite(part))) return null;
-
-  let seconds = 0;
-  for (const part of parts) seconds = seconds * 60 + part;
-  return seconds;
-}
-
-/** 把选区钳制到 [0, duration] 且保证至少 0.1 秒，返回规范化后的起止点。 */
-export function normalizeRange(start: number, end: number, duration: number): { start: number; end: number } {
-  const max = duration > 0 ? duration : Math.max(start, end, 0.1);
-  const safeStart = Math.min(Math.max(0, start), Math.max(0, max - 0.1));
-  const safeEnd = Math.min(Math.max(safeStart + 0.1, end), max);
-  return { start: safeStart, end: safeEnd };
 }
 
 /**

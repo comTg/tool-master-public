@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tool Master · 音频播放 / 剪切 UI 设计稿</title>
+<!--
+  设计稿性质：单文件、零依赖、直接双击打开即可。用于评估布局与交互，不是最终代码。
+  配套方案文档：docs/audio-cutter-plan.md
+
+  这里的每一块将来对应到项目里的文件：
+
+    页面外壳 / 右侧导出面板 / 分段列表   →  src/app/tool/audio-cutter/page.tsx
+    #wave 的绘制与拖拽                  →  src/components/tool/audio-cutter/WaveformCanvas.tsx
+    makePeaks()（此处是模拟数据）        →  src/lib/audio-peaks.ts（真实实现读 FFmpeg 输出的 s16le PCM）
+    REGIONS 结构                        →  src/lib/audio-cutter.ts 的 AudioRegion[]
+    fmt() 时间码                        →  src/lib/timecode.ts（从 video-trim.ts 抽出）
+
+  颜色全部取自项目现有 design token（src/app/globals.css 的 :root / .dark），
+  只额外定义了波形专用的 --wave / --region / --playhead 三组，
+  保证设计稿和真实工具是同一套视觉。
+-->
+<style>
+  /* ============ design token：与 src/app/globals.css 对齐 ============ */
+  :root{
+    --background:#ffffff;
+    --foreground:#0a0a12;
+    --card:#ffffff;
+    --muted:#f1f5f9;
+    --muted-foreground:#64748b;
+    --border:#e2e8f0;
+    --primary:#18181b;
+    --primary-foreground:#fafafa;
+    --destructive:#dc2626;
+
+    /* 本工具的强调色：teal（音视频分类里尚未占用） */
+    --accent:#0d9488;
+    --accent-weak:#f0fdfa;
+    --accent-line:#99f6e4;
+
+    /* 波形专用 */
+    --wave:#94a3b8;          /* 未分段的波形 */
+    --wave-dim:#cbd5e1;      /* 视口外 / 概览条 */
+    --region:rgba(13,148,136,.14);
+    --region-strong:rgba(13,148,136,.26);
+    --region-line:#0d9488;
+    --playhead:#ea580c;      /* 暖色播放头，和 teal 区间不抢 */
+    --grid:#eef2f6;
+
+    --radius:8px;
+    --shadow:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --background:#18181b;--foreground:#f8fafc;--card:#09090f;
+      --muted:#27272f;--muted-foreground:#a1a1aa;--border:#27272f;
+      --primary:#f8fafc;--primary-foreground:#09090f;--destructive:#f87171;
+      --accent:#2dd4bf;--accent-weak:#0b2b28;--accent-line:#134e4a;
+      --wave:#64748b;--wave-dim:#3f3f46;
+      --region:rgba(45,212,191,.16);--region-strong:rgba(45,212,191,.3);--region-line:#2dd4bf;
+      --playhead:#fb923c;--grid:#1c1c22;
+      --shadow:0 1px 2px rgba(0,0,0,.4);
+    }
+  }
+  :root[data-theme="dark"]{
+    --background:#18181b;--foreground:#f8fafc;--card:#09090f;
+    --muted:#27272f;--muted-foreground:#a1a1aa;--border:#27272f;
+    --primary:#f8fafc;--primary-foreground:#09090f;--destructive:#f87171;
+    --accent:#2dd4bf;--accent-weak:#0b2b28;--accent-line:#134e4a;
+    --wave:#64748b;--wave-dim:#3f3f46;
+    --region:rgba(45,212,191,.16);--region-strong:rgba(45,212,191,.3);--region-line:#2dd4bf;
+    --playhead:#fb923c;--grid:#1c1c22;
+    --shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+  :root[data-theme="light"]{
+    --background:#ffffff;--foreground:#0a0a12;--card:#ffffff;
+    --muted:#f1f5f9;--muted-foreground:#64748b;--border:#e2e8f0;
+    --primary:#18181b;--primary-foreground:#fafafa;--destructive:#dc2626;
+    --accent:#0d9488;--accent-weak:#f0fdfa;--accent-line:#99f6e4;
+    --wave:#94a3b8;--wave-dim:#cbd5e1;
+    --region:rgba(13,148,136,.14);--region-strong:rgba(13,148,136,.26);--region-line:#0d9488;
+    --playhead:#ea580c;--grid:#eef2f6;
+    --shadow:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04);
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--background);color:var(--foreground);
+    -webkit-font-smoothing:antialiased;
+  }
+  .num{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+  /* ============ 设计稿自身的外壳（不属于产品 UI） ============ */
+  .chrome{
+    position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+    padding:10px 16px;background:#0f172a;color:#e2e8f0;border-bottom:1px solid #1e293b;
+  }
+  .chrome .who{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#64748b;margin-right:6px}
+  .chrome button{
+    padding:5px 11px;border-radius:999px;font-size:12.5px;color:#94a3b8;border:1px solid transparent;
+  }
+  .chrome button[aria-pressed="true"]{background:#1e293b;color:#f1f5f9;border-color:#334155}
+  .chrome .right{margin-left:auto;display:flex;gap:8px}
+  .screen{display:none;padding:20px 16px 64px}
+  .screen[data-on="1"]{display:block}
+  .caption{
+    max-width:1160px;margin:0 auto 16px;font-size:12.5px;line-height:1.7;color:var(--muted-foreground);
+    border-left:2px solid var(--accent-line);padding-left:12px;
+  }
+  .caption b{color:var(--foreground);font-weight:600}
+
+  /* ============ 产品 UI 基础件（对应 src/components/ui/*） ============ */
+  .app{max-width:1160px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+  .head{text-align:center}
+  .head h1{font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;text-wrap:balance}
+  .head p{margin-top:4px;font-size:13px;color:var(--muted-foreground)}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
+  .card h2{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .rowb{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:6px;
+    border:1px solid var(--border);font-size:13px;background:var(--card);white-space:nowrap;
+  }
+  .btn:hover{background:var(--muted)}
+  .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500}
+  .btn.pri:hover{filter:brightness(1.06)}
+  .btn.lg{height:40px;width:100%;justify-content:center;font-size:14px}
+  .btn.sm{height:28px;padding:0 9px;font-size:12px}
+  .btn.icon{width:34px;padding:0;justify-content:center}
+  .btn.round{width:40px;height:40px;border-radius:999px;justify-content:center;padding:0}
+  .btn.round.pri{width:44px;height:44px}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-weak);color:var(--accent)}
+
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;
+    font-size:11.5px;background:var(--muted);color:var(--muted-foreground);
+  }
+  .chip.ok{background:var(--accent-weak);color:var(--accent);border:1px solid var(--accent-line)}
+
+  /* 分段按钮组（对应 tabs / toggle group） */
+  .seg{display:inline-flex;background:var(--muted);border-radius:7px;padding:3px;gap:3px}
+  .seg button{padding:5px 11px;border-radius:5px;font-size:12.5px;color:var(--muted-foreground)}
+  .seg button[aria-pressed="true"]{background:var(--card);color:var(--foreground);box-shadow:var(--shadow);font-weight:500}
+
+  .opts{display:flex;flex-wrap:wrap;gap:6px}
+  .opt{padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;line-height:1.2}
+  .opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-weak);color:var(--accent);font-weight:500}
+  .opt[disabled]{opacity:.4;cursor:not-allowed}
+
+  .field{display:flex;flex-direction:column;gap:7px}
+  .field>label{font-size:12px;font-weight:500}
+  .hint{font-size:11.5px;line-height:1.55;color:var(--muted-foreground)}
+  .note{background:var(--muted);border-radius:6px;padding:9px 10px;font-size:11.5px;line-height:1.6;color:var(--muted-foreground)}
+  .note.warn{background:#fffbeb;color:#92400e}
+  @media (prefers-color-scheme:dark){.note.warn{background:#2a1f06;color:#fcd34d}}
+  :root[data-theme="dark"] .note.warn{background:#2a1f06;color:#fcd34d}
+  :root[data-theme="light"] .note.warn{background:#fffbeb;color:#92400e}
+
+  hr{border:0;border-top:1px solid var(--border);margin:2px 0}
+
+  /* ============ 波形区 ============ */
+  .wavewrap{position:relative;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--card)}
+  canvas{display:block;width:100%;touch-action:none}
+  #wave{height:186px;cursor:crosshair}
+  #mini{height:38px;cursor:pointer;border-top:1px solid var(--border)}
+  .toolrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .toolrow .spacer{flex:1}
+  input[type=range]{accent-color:var(--accent);width:104px}
+
+  /* 传输控制条 */
+  .transport{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;
+    padding-top:12px;border-top:1px solid var(--border);
+  }
+  .time{font-size:15px;letter-spacing:.02em}
+  .time small{font-size:12px;color:var(--muted-foreground)}
+
+  /* 分段表格 */
+  .tblwrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:560px}
+  th{
+    text-align:left;font-size:11px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--muted-foreground);padding:0 8px 8px;white-space:nowrap;
+  }
+  td{padding:8px;border-top:1px solid var(--border);vertical-align:middle}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:var(--muted)}
+  tbody tr[data-sel="1"]{background:var(--accent-weak)}
+  tbody tr[data-sel="1"] td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
+  .swatch{width:8px;height:20px;border-radius:2px;background:var(--region-line);opacity:.55}
+  tr[data-sel="1"] .swatch{opacity:1}
+  .acts{display:flex;gap:4px;justify-content:flex-end}
+
+  /* 进度 */
+  .bar{height:6px;border-radius:999px;background:var(--muted);overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+
+  /* 空状态 */
+  .drop{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    min-height:280px;border:2px dashed var(--border);border-radius:var(--radius);text-align:center;padding:24px;
+  }
+  .drop:hover{background:var(--muted)}
+  .drop .big{font-size:15px;font-weight:600}
+  .fmts{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:520px}
+  .fmts span{font-size:11px;padding:2px 7px;border-radius:4px;background:var(--muted);color:var(--muted-foreground)}
+
+  /* 移动端演示框 */
+  .phone{
+    width:360px;margin:0 auto;border:1px solid var(--border);border-radius:18px;overflow:hidden;
+    box-shadow:0 8px 30px rgba(15,23,42,.12);background:var(--background);
+  }
+  .phone .inner{padding:8px;display:flex;flex-direction:column;gap:10px}
+  .phone .card{padding:10px}
+  .phone #waveM{height:112px}
+  .phone .head h1{font-size:17px}
+  .phone .seglist{display:flex;flex-direction:column;gap:6px}
+  .phone .segitem{border:1px solid var(--border);border-radius:6px;padding:8px 10px;display:flex;gap:8px;align-items:center}
+  .phone .segitem[data-sel="1"]{border-color:var(--accent);background:var(--accent-weak)}
+
+  /* 真实响应式（桌面稿在窄屏也应正常塌陷） */
+  @media (max-width:900px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    #wave{height:150px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="chrome">
+  <span class="who">设计稿</span>
+  <button data-go="a" aria-pressed="false">A · 空状态</button>
+  <button data-go="b" aria-pressed="true">B · 主界面</button>
+  <button data-go="c" aria-pressed="false">C · 导出中 / 完成</button>
+  <button data-go="d" aria-pressed="false">D · 移动端 360px</button>
+  <div class="right"><button id="theme">切换深色</button></div>
+</div>
+
+<!-- ==================== A · 空状态 ==================== -->
+<section class="screen" data-go="a">
+  <p class="caption">
+    首屏只做一件事：<b>把文件弄进来</b>。格式列表直接铺开，因为「我这个 WMA 能不能用」是用户点进来的第一个疑问。
+    不可原生播放的格式单独标出来，并说明会在本地转一份预览——避免用户看到「正在处理」时以为文件被上传了。
+  </p>
+  <div class="app">
+    <div class="head">
+      <h1><span class="ico">〰</span>音频播放 / 剪切</h1>
+      <p>播放各种音频格式，在波形上拖选或自动分段，可变速变调，导出 MP3 / WAV / FLAC，纯浏览器本地处理不上传</p>
+    </div>
+    <div class="card">
+      <div class="drop">
+        <div class="big">点击选择音频，或拖拽到这里</div>
+        <div class="hint">也可以直接丢视频进来，只取其中的音轨</div>
+        <div class="fmts">
+          <span>MP3</span><span>WAV</span><span>FLAC</span><span>M4A</span><span>AAC</span><span>OGG</span>
+          <span>Opus</span><span>AIFF</span><span>WMA</span><span>APE</span><span>AMR</span><span>AC3</span>
+          <span>MKA</span><span>WV</span><span>CAF</span><span>AU</span>
+        </div>
+        <div class="hint" style="margin-top:2px">
+          浏览器放不出来的容器（WMA / APE / AC3 等）会在本地转一份预览用于试听，<b style="color:var(--foreground)">导出仍从原文件切</b>
+        </div>
+        <button class="btn pri" style="margin-top:6px">选择文件</button>
+      </div>
+    </div>
+    <div class="card hint" style="display:flex;flex-direction:column;gap:6px">
+      <div>音频只在当前浏览器的 Worker 中读取处理，不会上传到服务器。</div>
+      <div>首次使用需加载约 31 MB 的本地处理引擎；处理期间请保持页面开启。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== B · 主界面 ==================== -->
+<section class="screen" data-go="b" data-on="1">
+  <p class="caption">
+    主界面的重心是波形。<b>三种状态靠色相区分</b>：中性灰＝未分段，teal＝片段，暖橙＝播放头，
+    不靠明暗深浅，深色模式下同样成立。<b>可以在波形上直接拖拽试试</b>——空白处拖拽新建片段，点击片段选中，点击移动播放头。
+    下方细条是全局概览，长音频放大后靠它知道自己在哪。
+    右侧的<b>「变速 / 变调」和传输条上的倍速是同一个值</b>——播放器上调到 1.25× 听着舒服，直接按这个值导出，不做两套设置。
+    切到「变调不变速」会换成半音滑块，因为浏览器放不出变调，只能给「试听 10 秒」。
+  </p>
+  <div class="app">
+    <div class="head">
+      <h1><span class="ico">〰</span>音频播放 / 剪切</h1>
+      <p>播放各种音频格式，在波形上拖选或自动分段，可变速变调，导出 MP3 / WAV / FLAC，纯浏览器本地处理不上传</p>
+    </div>
+
+    <div class="grid">
+      <div class="col">
+        <!-- 文件条 -->
+        <div class="card">
+          <div class="rowb">
+            <div style="min-width:0">
+              <div style="font-weight:500;font-size:13.5px">讲座录音 2026-03-14.wma</div>
+              <div class="hint num" style="margin-top:3px">
+                62.4 MB · 48:12 · wmav2 · 44.1 kHz · 立体声
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="chip ok">已生成本地预览</span>
+              <button class="btn sm">重新选择</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 波形 -->
+        <div class="card">
+          <div class="toolrow">
+            <button class="btn sm" data-zoom="-1">缩小</button>
+            <input type="range" min="0" max="100" value="0" aria-label="缩放" id="zoom">
+            <button class="btn sm" data-zoom="1">放大</button>
+            <button class="btn sm" data-zoom="fit">适应窗口</button>
+            <span class="spacer"></span>
+            <button class="btn sm">按静音自动分段…</button>
+            <button class="btn sm">均分…</button>
+          </div>
+
+          <div class="wavewrap">
+            <canvas id="wave"></canvas>
+            <canvas id="mini"></canvas>
+          </div>
+
+          <div class="transport">
+            <button class="btn round" title="跳到选区起点">⏮</button>
+            <button class="btn round pri" title="播放 / 暂停">▶</button>
+            <button class="btn round" title="跳到选区终点">⏭</button>
+            <div class="time num" style="margin-left:4px">
+              <span id="cur">33:12.6</span> <small>/ 48:12.0</small>
+            </div>
+            <span class="spacer" style="flex:1"></span>
+            <button class="btn sm" aria-pressed="true" title="循环播放当前片段">循环</button>
+            <button class="btn sm" aria-pressed="true" title="与右侧「变速 / 变调」是同一个值">1.25×</button>
+            <input type="range" min="0" max="100" value="80" aria-label="音量" style="width:78px">
+            <button class="btn sm" title="在播放头切一刀（快捷键 S）">切一刀</button>
+            <button class="btn sm" title="把选中片段的起点设到播放头（快捷键 I）">设起点</button>
+            <button class="btn sm" title="把选中片段的终点设到播放头（快捷键 O）">设终点</button>
+          </div>
+        </div>
+
+        <!-- 分段列表 -->
+        <div class="card">
+          <div class="rowb" style="margin-bottom:10px">
+            <h2>片段 <span class="chip" id="cnt">5 段 · 共 41:16.2</span></h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn sm">全选</button>
+              <button class="btn sm">反选</button>
+              <button class="btn sm">删除选中</button>
+            </div>
+          </div>
+          <div class="tblwrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:26px"></th><th style="width:34px">#</th><th>名称</th>
+                  <th style="width:88px">起点</th><th style="width:88px">终点</th><th style="width:76px">时长</th>
+                  <th style="width:84px"></th>
+                </tr>
+              </thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧导出面板 -->
+      <div class="col">
+        <div class="card" style="display:flex;flex-direction:column;gap:13px">
+          <h2>导出</h2>
+
+          <div class="field">
+            <label>导出方式</label>
+            <div class="seg" role="group">
+              <button aria-pressed="true">分别导出</button>
+              <button aria-pressed="false">合并为一个</button>
+            </div>
+            <p class="hint">5 段 → 打包成一个 ZIP。想剪掉中间的空白/广告，就选「合并为一个」。</p>
+          </div>
+
+          <hr>
+
+          <div class="field">
+            <label>输出格式</label>
+            <div class="opts">
+              <button class="opt" disabled title="源为 wmav2 无法流复制；且当前倍率 1.25× 必须重编码">无损切割</button>
+              <button class="opt" aria-pressed="true">MP3</button>
+              <button class="opt">M4A</button>
+              <button class="opt">WAV</button>
+              <button class="opt">FLAC</button>
+              <button class="opt">OGG</button>
+            </div>
+            <p class="hint">源编码是 wmav2，没有通用容器能直接承载；加上当前开了 1.25× 变速，两条都要求重编码，所以无损切割灰掉。</p>
+          </div>
+
+          <div class="field">
+            <label>比特率</label>
+            <div class="opts">
+              <button class="opt">128k</button>
+              <button class="opt" aria-pressed="true">192k</button>
+              <button class="opt">256k</button>
+              <button class="opt">320k</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>采样率 / 声道</label>
+            <div class="opts">
+              <button class="opt" aria-pressed="true">跟随源</button>
+              <button class="opt">44.1 kHz</button>
+              <button class="opt">48 kHz</button>
+              <button class="opt">单声道</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>变速 / 变调</label>
+            <div class="opts" id="spmode">
+              <button class="opt" aria-pressed="true">变速不变调</button>
+              <button class="opt">变调不变速</button>
+              <button class="opt">整体变速</button>
+            </div>
+            <div class="opts" id="spRate">
+              <button class="opt">0.75×</button>
+              <button class="opt">1.0×</button>
+              <button class="opt" aria-pressed="true">1.25×</button>
+              <button class="opt">1.5×</button>
+              <button class="opt">2.0×</button>
+              <button class="opt">自定义</button>
+            </div>
+            <div id="spPitch" style="display:none;flex-direction:column;gap:7px">
+              <div class="rowb">
+                <input type="range" min="-12" max="12" value="-3" aria-label="半音" style="width:180px">
+                <span class="num" style="font-size:12.5px">−3 半音</span>
+              </div>
+              <button class="btn sm" style="align-self:flex-start">试听 10 秒</button>
+              <p class="hint">浏览器放不出变调效果，这里用本地引擎只渲染片段开头 10 秒来试听。</p>
+            </div>
+            <div class="rowb" style="padding:2px 0">
+              <span class="hint">导出后时长</span>
+              <span class="num" style="font-size:12.5px" id="spDur">33:01.0 <span class="hint">（原 41:16.2）</span></span>
+            </div>
+            <p class="hint" id="spTip">播放器上那个倍速就是这里的值——调好试听满意，直接按它导出。</p>
+          </div>
+
+          <div class="field">
+            <label>淡入淡出</label>
+            <div class="opts">
+              <button class="opt">关</button>
+              <button class="opt" aria-pressed="true">50 ms</button>
+              <button class="opt">0.5 s</button>
+              <button class="opt">1 s</button>
+            </div>
+            <p class="hint">切点落在句中时能消掉「咔」的爆音。淡出算在变速之后，不会被倍率缩放。</p>
+          </div>
+
+          <div class="field">
+            <label>文件命名</label>
+            <div class="opts">
+              <button class="opt" aria-pressed="true">序号 + 片段名</button>
+              <button class="opt">序号</button>
+              <button class="opt">起止时间</button>
+            </div>
+            <p class="hint num">讲座录音 2026-03-14-01-开场与自我介绍.mp3</p>
+          </div>
+
+          <hr>
+
+          <div class="rowb">
+            <span class="hint">预估体积</span>
+            <span class="num" style="font-size:13px" id="spSize">≈ 47.5 MB</span>
+          </div>
+          <button class="btn pri lg">剪切并导出 5 段</button>
+        </div>
+
+        <div class="card hint" style="display:flex;flex-direction:column;gap:8px">
+          <div>音频只在当前浏览器的 Worker 中读取处理，不会上传到服务器。</div>
+          <div class="note">
+            无损切割只能切在编码帧边界上：MP3 约 26 ms、AAC 约 23 ms 粒度；WAV / FLAC 是精确的。
+            需要精确到毫秒时选一个重编码格式。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== C · 导出中 / 完成 ==================== -->
+<section class="screen" data-go="c">
+  <p class="caption">
+    进度必须说清楚<b>「现在在切第几段」</b>而不只是一个百分比——多段导出动辄几分钟，用户要能判断是卡住了还是在干活。
+    完成后不自动下载，把结果留在页面上：可以逐段试听确认切点，再决定下载 ZIP 还是单个片段。
+  </p>
+  <div class="app" style="max-width:760px">
+    <div class="card" style="display:flex;flex-direction:column;gap:11px">
+      <div class="rowb">
+        <h2>正在导出</h2>
+        <span class="chip">3 / 5 段</span>
+      </div>
+      <div class="bar"><i style="width:62%"></i></div>
+      <div class="rowb">
+        <span class="hint">正在切割「主题二 · 内存控制」 · 14:39.3 → 11:43.4（1.25×）</span>
+        <span class="num hint">62%</span>
+      </div>
+      <button class="btn" style="align-self:flex-start">取消任务</button>
+      <div class="note">处理期间请保持页面开启。切换到别的标签页不影响，但关掉页面任务就没了。</div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:11px">
+      <div class="rowb">
+        <div>
+          <h2>导出完成</h2>
+          <p class="hint num" style="margin-top:3px">5 个片段 · 共 33:01.0 · 47.5 MB · MP3 192k · 1.25× 变速不变调</p>
+        </div>
+        <button class="btn pri">下载 ZIP</button>
+      </div>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th style="width:34px">#</th><th>文件名</th><th style="width:76px">时长</th><th style="width:80px">体积</th><th style="width:120px"></th></tr></thead>
+          <tbody>
+            <tr><td class="num">01</td><td>…-01-开场与自我介绍.mp3</td><td class="num">1:47.6</td><td class="num">2.6 MB</td><td class="acts"><button class="btn sm">试听</button><button class="btn sm">下载</button></td></tr>
+            <tr><td class="num">02</td><td>…-02-主题一 · 波形渲染.mp3</td><td class="num">10:47.7</td><td class="num">15.5 MB</td><td class="acts"><button class="btn sm">试听</button><button class="btn sm">下载</button></td></tr>
+            <tr><td class="num">03</td><td>…-03-主题二 · 内存控制.mp3</td><td class="num">11:43.4</td><td class="num">16.9 MB</td><td class="acts"><button class="btn sm">试听</button><button class="btn sm">下载</button></td></tr>
+            <tr><td class="num">04</td><td>…-04-提问环节.mp3</td><td class="num">6:38.2</td><td class="num">9.6 MB</td><td class="acts"><button class="btn sm">试听</button><button class="btn sm">下载</button></td></tr>
+            <tr><td class="num">05</td><td>…-05-收尾.mp3</td><td class="num">2:04.1</td><td class="num">3.0 MB</td><td class="acts"><button class="btn sm">试听</button><button class="btn sm">下载</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== D · 移动端 ==================== -->
+<section class="screen" data-go="d">
+  <p class="caption">
+    360px 下：单列、波形降到 112px、传输控制换行、<b>分段表格改成卡片</b>（表格在窄屏必然横向溢出）。
+    波形把手的触摸命中区扩到 24px，拖拽超过 8px 才算新建片段，避免点一下就多出一个空片段。
+  </p>
+  <div class="phone">
+    <div class="inner">
+      <div class="head">
+        <h1>音频播放 / 剪切</h1>
+      </div>
+      <div class="card">
+        <div style="font-weight:500;font-size:13px">讲座录音 2026-03-14.wma</div>
+        <div class="hint num" style="margin-top:2px">62.4 MB · 48:12 · wmav2</div>
+        <span class="chip ok" style="margin-top:6px">已生成本地预览</span>
+      </div>
+
+      <div class="card">
+        <div class="wavewrap"><canvas id="waveM"></canvas></div>
+        <div class="transport" style="gap:6px">
+          <button class="btn round" style="width:36px;height:36px">⏮</button>
+          <button class="btn round pri" style="width:40px;height:40px">▶</button>
+          <button class="btn round" style="width:36px;height:36px">⏭</button>
+          <span class="num" style="font-size:13px;margin-left:2px">33:12.6 <small style="color:var(--muted-foreground)">/ 48:12.0</small></span>
+        </div>
+        <div class="opts" style="margin-top:8px">
+          <button class="opt">切一刀</button>
+          <button class="opt">设起点</button>
+          <button class="opt">设终点</button>
+          <button class="opt" aria-pressed="true">1.25×</button>
+          <button class="opt">自动分段</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="rowb" style="margin-bottom:8px"><h2>片段</h2><span class="chip">5 段</span></div>
+        <div class="seglist">
+          <div class="segitem"><span class="swatch"></span><div style="min-width:0;flex:1"><div style="font-size:12.5px">开场与自我介绍</div><div class="hint num">00:00.0 → 02:14.5 · 2:14.5</div></div><button class="btn sm">⋯</button></div>
+          <div class="segitem"><span class="swatch"></span><div style="min-width:0;flex:1"><div style="font-size:12.5px">主题一 · 波形渲染</div><div class="hint num">02:18.2 → 15:47.8 · 13:29.6</div></div><button class="btn sm">⋯</button></div>
+          <div class="segitem" data-sel="1"><span class="swatch"></span><div style="min-width:0;flex:1"><div style="font-size:12.5px">提问环节</div><div class="hint num">31:02.4 → 39:20.1 · 8:17.7</div></div><button class="btn sm">⋯</button></div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h2>导出</h2>
+        <div class="seg" style="width:100%"><button aria-pressed="true" style="flex:1">分别导出</button><button style="flex:1">合并为一个</button></div>
+        <div class="opts"><button class="opt" disabled>无损</button><button class="opt" aria-pressed="true">MP3</button><button class="opt">M4A</button><button class="opt">WAV</button><button class="opt">FLAC</button></div>
+        <div class="opts"><button class="opt" aria-pressed="true">变速不变调</button><button class="opt">变调不变速</button><button class="opt">整体变速</button></div>
+        <div class="rowb"><span class="hint">导出后时长</span><span class="num" style="font-size:12.5px">33:01.0</span></div>
+        <div class="rowb"><span class="hint">预估体积</span><span class="num" style="font-size:13px">≈ 47.5 MB</span></div>
+        <button class="btn pri lg">剪切并导出 5 段</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+"use strict";
+
+/* ---------- 数据：一段 48 分钟的讲座录音 ---------- */
+const DURATION = 2892;               // 48:12
+const REGIONS = [
+  { id:"r1", label:"开场与自我介绍",   start:0,      end:134.5  },
+  { id:"r2", label:"主题一 · 波形渲染", start:138.2,  end:947.8  },
+  { id:"r3", label:"主题二 · 内存控制", start:962.0,  end:1841.3 },
+  { id:"r4", label:"提问环节",         start:1862.4, end:2360.1 },
+  { id:"r5", label:"收尾",             start:2736.9, end:2892.0 },
+];
+let selectedId = "r4";
+let playhead = 1992.6;               // 33:12.6
+let view = { t0:0, t1:DURATION };    // 当前视口（秒）
+
+/* ---------- 时间码：对应 src/lib/timecode.ts ---------- */
+function fmt(sec, ms = true){
+  const t = Math.max(0, sec), m = Math.floor(t/60), s = t%60;
+  const mm = String(m).padStart(2,"0");
+  return ms ? `${mm}:${s.toFixed(1).padStart(4,"0")}` : `${mm}:${String(Math.floor(s)).padStart(2,"0")}`;
+}
+
+/* ---------- 模拟峰值：真实实现见 src/lib/audio-peaks.ts ----------
+   这里按「片段内是讲话、片段间是静音」生成，让波形和分段结果自洽——
+   顺便说明「按静音自动分段」为什么切在这些位置。                      */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const N = 6000;
+const PEAKS = (() => {
+  const rnd = mulberry32(20260314), out = new Float32Array(N);
+  for (let i=0;i<N;i++){
+    const t = i / N * DURATION;
+    const inSpeech = REGIONS.some(r => t >= r.start && t <= r.end);
+    if (!inSpeech){ out[i] = 0.012 + rnd()*0.022; continue; }
+    // 音节包络（~3.5Hz）× 句子起伏（~0.11Hz）× 随机噪声
+    const syl = 0.55 + 0.45*Math.abs(Math.sin(t*3.5 + rnd()*0.6));
+    const phrase = 0.62 + 0.38*Math.sin(t*0.11 + 1.4);
+    const gap = rnd() < 0.045 ? 0.12 : 1;          // 句间换气
+    out[i] = Math.min(1, syl*phrase*gap*(0.6 + rnd()*0.55));
+  }
+  return out;
+})();
+
+/* ---------- 绘制 ---------- */
+function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+function setupCanvas(cv){
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  return { ctx, w, h };
+}
+
+function drawWave(cv, opts = {}){
+  const { ctx, w, h } = setupCanvas(cv);
+  const rulerH = opts.ruler === false ? 0 : 22;
+  const waveH = h - rulerH, mid = rulerH + waveH/2;
+  const { t0, t1 } = view, span = t1 - t0;
+  const x = t => (t - t0) / span * w;
+
+  const C = {
+    card: css("--card"), grid: css("--grid"), wave: css("--wave"),
+    region: css("--region"), strong: css("--region-strong"), line: css("--region-line"),
+    play: css("--playhead"), mut: css("--muted-foreground"), fg: css("--foreground"),
+  };
+
+  ctx.fillStyle = C.card; ctx.fillRect(0,0,w,h);
+
+  // 时间刻度：按视口跨度选一个好读的步长
+  if (rulerH){
+    const steps = [1,2,5,10,15,30,60,120,300,600,900,1800];
+    const step = steps.find(s => span/s <= 9) || 3600;
+    ctx.font = '10px ui-monospace,SFMono-Regular,Menlo,monospace';
+    ctx.textBaseline = "middle";
+    for (let t = Math.ceil(t0/step)*step; t <= t1; t += step){
+      const px = Math.round(x(t)) + .5;
+      ctx.strokeStyle = C.grid; ctx.beginPath();
+      ctx.moveTo(px, rulerH - 5); ctx.lineTo(px, h); ctx.stroke();
+      ctx.fillStyle = C.mut; ctx.fillText(fmt(t,false), px + 4, rulerH/2);
+    }
+    ctx.strokeStyle = C.grid; ctx.beginPath();
+    ctx.moveTo(0, rulerH + .5); ctx.lineTo(w, rulerH + .5); ctx.stroke();
+  }
+
+  // 片段底色（画在波形下面，波形本身保持中性灰）
+  for (const r of REGIONS.concat(opts.draft ? [opts.draft] : [])){
+    const a = Math.max(0, x(r.start)), b = Math.min(w, x(r.end));
+    if (b <= a) continue;
+    const on = r.id === selectedId;
+    ctx.fillStyle = on ? C.strong : C.region;
+    ctx.fillRect(a, rulerH, b-a, waveH);
+    ctx.strokeStyle = C.line; ctx.globalAlpha = on ? 1 : .45;
+    ctx.beginPath(); ctx.moveTo(a+.5, rulerH); ctx.lineTo(a+.5, h);
+    ctx.moveTo(b-.5, rulerH); ctx.lineTo(b-.5, h); ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (on && b-a > 18){                                   // 选中片段的把手
+      ctx.fillStyle = C.line;
+      ctx.fillRect(a-2, rulerH+waveH/2-14, 4, 28);
+      ctx.fillRect(b-2, rulerH+waveH/2-14, 4, 28);
+    }
+    if (b-a > 74 && r.label){                              // 片段标签
+      ctx.font = '11px -apple-system,"PingFang SC",sans-serif';
+      ctx.textBaseline = "top";
+      const label = ` ${r.label} `, tw = ctx.measureText(label).width;
+      ctx.fillStyle = C.line; ctx.globalAlpha = on ? 1 : .7;
+      ctx.fillRect(a+3, rulerH+3, Math.min(tw+4, b-a-6), 15);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#fff";
+      ctx.save(); ctx.beginPath(); ctx.rect(a+3, rulerH+3, Math.min(tw+4, b-a-6), 15); ctx.clip();
+      ctx.fillText(label, a+5, rulerH+5); ctx.restore();
+    }
+  }
+
+  // 波形：每像素两层——外层峰值（半透明）＋内层 RMS（实心）。
+  // 只画 max 的话，48 分钟缩到 900px 会糊成一整块实心；两层包络才看得出强弱起伏。
+  // 因此 src/lib/audio-peaks.ts 的分桶要同时产出 max 与 rms。
+  const sel = REGIONS.find(r => r.id === selectedId);
+  const perPx = N / w * (span / DURATION);
+  const amp = waveH/2 - 6;
+  for (let px = 0; px < w; px++){
+    const t = t0 + px/w*span;
+    const s = t / DURATION * N;
+    let peak = 0, sum = 0, n = 0;
+    for (let k = 0; k < Math.max(1, perPx); k++){
+      const v = PEAKS[Math.min(N-1, Math.floor(s + k))];
+      if (v > peak) peak = v;
+      sum += v*v; n++;
+    }
+    const rms = Math.sqrt(sum/n);
+    // 选中片段的波形本体换成强调色——选中与否靠色相区分，不靠底色深浅
+    const on = sel && t >= sel.start && t <= sel.end;
+    ctx.fillStyle = on ? C.line : C.wave;
+    ctx.globalAlpha = .38;
+    ctx.fillRect(px, mid - Math.max(1, peak*amp), 1, Math.max(1, peak*amp)*2);
+    ctx.globalAlpha = 1;
+    ctx.fillRect(px, mid - Math.max(.5, rms*amp), 1, Math.max(.5, rms*amp)*2);
+  }
+
+  // 播放头
+  if (playhead >= t0 && playhead <= t1){
+    const px = Math.round(x(playhead)) + .5;
+    ctx.strokeStyle = C.play; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(px, rulerH); ctx.lineTo(px, h); ctx.stroke();
+    ctx.fillStyle = C.play;
+    ctx.beginPath(); ctx.moveTo(px-5, rulerH); ctx.lineTo(px+5, rulerH); ctx.lineTo(px, rulerH+7); ctx.fill();
+    ctx.lineWidth = 1;
+  }
+}
+
+function drawMini(cv){
+  const { ctx, w, h } = setupCanvas(cv);
+  ctx.fillStyle = css("--card"); ctx.fillRect(0,0,w,h);
+  ctx.fillStyle = css("--wave-dim");
+  for (let px = 0; px < w; px++){
+    const idx = Math.min(N-1, Math.floor(px/w*N));
+    const bar = Math.max(1, PEAKS[idx] * (h/2 - 3));
+    ctx.fillRect(px, h/2 - bar, 1, bar*2);
+  }
+  for (const r of REGIONS){
+    const a = r.start/DURATION*w, b = r.end/DURATION*w;
+    ctx.fillStyle = r.id === selectedId ? css("--region-strong") : css("--region");
+    ctx.fillRect(a, 0, Math.max(1, b-a), h);
+  }
+  // 当前视口窗口
+  const a = view.t0/DURATION*w, b = view.t1/DURATION*w;
+  ctx.strokeStyle = css("--foreground"); ctx.globalAlpha = .45;
+  ctx.strokeRect(a+.5, .5, Math.max(2, b-a-1), h-1);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = css("--playhead");
+  ctx.fillRect(playhead/DURATION*w, 0, 1.5, h);
+}
+
+/* ---------- 分段列表 ---------- */
+function renderTable(){
+  const tb = document.getElementById("tbody");
+  if (!tb) return;
+  tb.innerHTML = REGIONS.map((r,i) => `
+    <tr data-id="${r.id}" data-sel="${r.id===selectedId?1:0}">
+      <td><span class="swatch"></span></td>
+      <td class="num">${String(i+1).padStart(2,"0")}</td>
+      <td>${r.label}</td>
+      <td class="num">${fmt(r.start)}</td>
+      <td class="num">${fmt(r.end)}</td>
+      <td class="num">${fmt(r.end-r.start)}</td>
+      <td class="acts"><button class="btn sm">试听</button><button class="btn sm">删除</button></td>
+    </tr>`).join("");
+  for (const tr of tb.querySelectorAll("tr")){
+    tr.addEventListener("click", () => { selectedId = tr.dataset.id; renderAll(); });
+  }
+  const total = REGIONS.reduce((s,r) => s + r.end - r.start, 0);
+  document.getElementById("cnt").textContent = `${REGIONS.length} 段 · 共 ${fmt(total,false)}`;
+}
+
+function renderAll(){
+  const wave = document.getElementById("wave");
+  if (wave && wave.clientWidth) drawWave(wave);
+  const mini = document.getElementById("mini");
+  if (mini && mini.clientWidth) drawMini(mini);
+  const m = document.getElementById("waveM");
+  if (m && m.clientWidth) drawWave(m, { ruler:false });
+  const cur = document.getElementById("cur");
+  if (cur) cur.textContent = fmt(playhead);
+  renderTable();
+}
+
+/* ---------- 波形交互：点击移动播放头 / 拖拽新建片段 ---------- */
+(function bindWave(){
+  const cv = document.getElementById("wave");
+  if (!cv) return;
+  let downX = null, draft = null;
+  const timeAt = e => {
+    const box = cv.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+    return view.t0 + ratio * (view.t1 - view.t0);
+  };
+  cv.addEventListener("pointerdown", e => {
+    cv.setPointerCapture(e.pointerId);
+    downX = e.clientX; draft = null;
+  });
+  cv.addEventListener("pointermove", e => {
+    if (downX === null) return;
+    if (Math.abs(e.clientX - downX) < 8) return;           // 8px 阈值，避免点击误建
+    const box = cv.getBoundingClientRect();
+    const a = view.t0 + Math.min(1, Math.max(0,(downX-box.left)/box.width)) * (view.t1-view.t0);
+    const b = timeAt(e);
+    draft = { id:"draft", label:"新片段", start:Math.min(a,b), end:Math.max(a,b) };
+    drawWave(cv, { draft });
+  });
+  cv.addEventListener("pointerup", e => {
+    const t = timeAt(e);
+    if (draft){
+      REGIONS.push({ ...draft, id:"r"+(REGIONS.length+1), label:`新片段 ${REGIONS.length+1}` });
+      REGIONS.sort((p,q) => p.start - q.start);
+      selectedId = REGIONS.find(r => r.start === draft.start).id;
+    } else {
+      const hit = REGIONS.find(r => t >= r.start && t <= r.end);
+      if (hit) selectedId = hit.id;
+      playhead = t;
+    }
+    downX = null; draft = null; renderAll();
+  });
+})();
+
+/* ---------- 缩放：滑块 / 按钮 / 概览条 ---------- */
+const MIN_SPAN = 10;
+function setSpan(span, center){
+  span = Math.min(DURATION, Math.max(MIN_SPAN, span));
+  const c = center ?? (view.t0 + view.t1)/2;
+  let t0 = c - span/2;
+  t0 = Math.min(DURATION - span, Math.max(0, t0));
+  view = { t0, t1: t0 + span };
+  const z = document.getElementById("zoom");
+  if (z) z.value = String(Math.round((1 - Math.log(span/MIN_SPAN)/Math.log(DURATION/MIN_SPAN)) * 100));
+  renderAll();
+}
+for (const b of document.querySelectorAll("[data-zoom]")){
+  b.addEventListener("click", () => {
+    const k = b.dataset.zoom;
+    if (k === "fit") return setSpan(DURATION, DURATION/2);
+    setSpan((view.t1 - view.t0) * (k === "1" ? 0.5 : 2), playhead);
+  });
+}
+const zoomEl = document.getElementById("zoom");
+if (zoomEl) zoomEl.addEventListener("input", e => {
+  const p = Number(e.target.value)/100;
+  setSpan(DURATION * Math.pow(MIN_SPAN/DURATION, p), playhead);
+});
+const miniEl = document.getElementById("mini");
+if (miniEl) miniEl.addEventListener("click", e => {
+  const box = miniEl.getBoundingClientRect();
+  setSpan(view.t1 - view.t0, (e.clientX - box.left)/box.width * DURATION);
+});
+
+/* ---------- 设计稿外壳 ---------- */
+function goScreen(id){
+  for (const x of document.querySelectorAll(".chrome [data-go]")) x.setAttribute("aria-pressed", String(x.dataset.go === id));
+  for (const s of document.querySelectorAll(".screen")){
+    if (s.dataset.go === id) s.setAttribute("data-on","1"); else s.removeAttribute("data-on");
+  }
+  renderAll();
+}
+for (const b of document.querySelectorAll(".chrome [data-go]")){
+  b.addEventListener("click", () => { location.hash = b.dataset.go; goScreen(b.dataset.go); });
+}
+document.getElementById("theme").addEventListener("click", e => {
+  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+  e.currentTarget.textContent = dark ? "切换深色" : "切换浅色";
+  requestAnimationFrame(renderAll);
+});
+for (const g of document.querySelectorAll(".opts")){
+  g.addEventListener("click", e => {
+    const btn = e.target.closest(".opt");
+    if (!btn || btn.disabled) return;
+    for (const o of g.querySelectorAll(".opt")) o.removeAttribute("aria-pressed");
+    btn.setAttribute("aria-pressed","true");
+  });
+}
+// 变速 / 变调：换模式就换下面那组控件（变调不变速走半音 + 试听 10 秒）
+const spModeEl = document.getElementById("spmode");
+if (spModeEl) spModeEl.addEventListener("click", e => {
+  const btn = e.target.closest(".opt");
+  if (!btn) return;
+  const pitch = btn.textContent === "变调不变速";
+  document.getElementById("spRate").style.display = pitch ? "none" : "flex";
+  document.getElementById("spPitch").style.display = pitch ? "flex" : "none";
+  document.getElementById("spDur").innerHTML = pitch
+    ? '41:16.2 <span class="hint">（变调不改时长）</span>'
+    : '33:01.0 <span class="hint">（原 41:16.2）</span>';
+  document.getElementById("spSize").textContent = pitch ? "≈ 59.4 MB" : "≈ 47.5 MB";
+  document.getElementById("spTip").textContent = pitch
+    ? "asetrate 改采样率、atempo 把速度补回来——wasm 里没有 rubberband，只能这么做。"
+    : "播放器上那个倍速就是这里的值——调好试听满意，直接按它导出。";
+});
+
+for (const g of document.querySelectorAll(".seg")){
+  g.addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    for (const o of g.querySelectorAll("button")) o.setAttribute("aria-pressed","false");
+    btn.setAttribute("aria-pressed","true");
+  });
+}
+window.addEventListener("resize", () => requestAnimationFrame(renderAll));
+window.addEventListener("hashchange", () => goScreen((location.hash.slice(1) || "b")));
+
+// 支持 #a / #b / #c / #d 直达某一屏，另可 ?theme=dark 直接看深色（截图与分享用）
+if (new URLSearchParams(location.search).get("theme") === "dark"){
+  document.documentElement.setAttribute("data-theme","dark");
+  document.getElementById("theme").textContent = "切换浅色";
+}
+goScreen(["a","b","c","d"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "b");
+</script>
+</body>
+</html>

@@ -28,19 +28,46 @@ export interface FFmpegPassSpec {
   weight?: number;
 }
 
+export interface FFmpegOutputSpec {
+  /** 要读回的文件绝对路径（应位于 workDir 内） */
+  path: string;
+  /** 输出 Blob 的 MIME 类型 */
+  mimeType: string;
+  /** 展示与下载用的文件名 */
+  name: string;
+}
+
 export interface FFmpegTaskSpec {
   /** 按顺序执行的命令序列，至少一趟 */
   passes: FFmpegPassSpec[];
   /** 需要读回的最终输出文件绝对路径（应位于 workDir 内） */
-  outputPath: string;
+  outputPath?: string;
   /** 输出 Blob 的 MIME 类型 */
-  mimeType: string;
+  mimeType?: string;
+  /**
+   * 一趟命令产出多个文件时用这个（FFmpeg 原生支持一个输入多个输出）。
+   * 与 outputPath / mimeType 二选一；两者都给时以 outputs 为准。
+   */
+  outputs?: FFmpegOutputSpec[];
+}
+
+export interface FFmpegTaskFile {
+  name: string;
+  blob: Blob;
 }
 
 export interface FFmpegTaskResult {
+  /** 第一个输出，保持与单输出时代的调用方兼容 */
   blob: Blob;
+  /** 全部输出，按 spec 中声明的顺序 */
+  files: FFmpegTaskFile[];
   /** FFmpeg 最后若干行日志，出错排查与音轨判断都用得上 */
   logs: string[];
+}
+
+export interface FFmpegAnalyzeSpec {
+  args: string[];
+  label?: string;
 }
 
 export class FFmpegTaskCancelledError extends Error {
@@ -61,7 +88,16 @@ export class FFmpegTaskRuntime {
   private running = false;
   private cancelled = false;
   private logs: string[] = [];
+  private logLimit = 200;
   private passProgress: ((progress: number) => void) | null = null;
+
+  /**
+   * @param logLimit 保留的日志行数上限。默认 200 够排查报错；
+   *   silencedetect 这类要靠日志取结果的场景需要调大（长音频能刷出上千行）。
+   */
+  constructor(logLimit = 200) {
+    this.logLimit = Math.max(20, logLimit);
+  }
 
   get busy(): boolean {
     return this.running;
@@ -132,17 +168,28 @@ export class FFmpegTaskRuntime {
       }
 
       callbacks.onPhase?.("reading");
-      const output = await ffmpeg.readFile(spec.outputPath);
-      if (typeof output === "string") throw new Error("输出格式异常");
-      const bytes = new Uint8Array(output.byteLength);
-      bytes.set(output);
-      if (bytes.byteLength === 0) throw new Error("输出为空，请调整参数后重试");
+      const outputs: FFmpegOutputSpec[] =
+        spec.outputs ??
+        (spec.outputPath
+          ? [{ path: spec.outputPath, mimeType: spec.mimeType ?? "application/octet-stream", name: spec.outputPath }]
+          : []);
+      if (outputs.length === 0) throw new Error("缺少要读回的输出文件");
+
+      const results: FFmpegTaskFile[] = [];
+      for (const output of outputs) {
+        const data = await ffmpeg.readFile(output.path);
+        if (typeof data === "string") throw new Error("输出格式异常");
+        const bytes = new Uint8Array(data.byteLength);
+        bytes.set(data);
+        if (bytes.byteLength === 0) throw new Error("输出为空，请调整参数后重试");
+        results.push({ name: output.name, blob: new Blob([bytes.buffer], { type: output.mimeType }) });
+        // 内容已经进了 Blob（浏览器可落盘），MEMFS 里那份立刻删掉，
+        // 否则多段导出时 wasm 堆里会同时压着所有片段。
+        await ffmpeg.deleteFile(output.path).catch(() => undefined);
+      }
       callbacks.onProgress?.(1);
 
-      return {
-        blob: new Blob([bytes.buffer], { type: spec.mimeType }),
-        logs: [...this.logs],
-      };
+      return { blob: results[0].blob, files: results, logs: [...this.logs] };
     } catch (error) {
       if (this.cancelled) throw new FFmpegTaskCancelledError();
       if (error instanceof Error && error.message) throw error;
@@ -201,6 +248,70 @@ export class FFmpegTaskRuntime {
     }
   }
 
+  /**
+   * 跑一条不产出文件的分析命令（如 `-af silencedetect ... -f null -`）并返回全部日志。
+   * 不能复用 run()：run() 每趟前会清空 logs，且读不到输出文件就直接报错。
+   * 分析命令用 `-f null -` 时退出码为 0，非 0 才当作失败。
+   */
+  async analyze(
+    files: File[],
+    build: (inputPaths: string[]) => FFmpegAnalyzeSpec,
+    callbacks: FFmpegTaskCallbacks = {},
+  ): Promise<string[]> {
+    if (this.running) throw new Error("已有媒体任务正在运行");
+    if (files.length === 0) throw new Error("缺少输入文件");
+    this.running = true;
+    this.cancelled = false;
+    this.logs = [];
+
+    const mounted: string[] = [];
+    const taskId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    try {
+      callbacks.onPhase?.("loading");
+      const ffmpeg = await this.load();
+      this.assertNotCancelled();
+      const ffmpegModule = this.module;
+      if (!ffmpegModule) throw new Error("FFmpeg 模块初始化失败");
+
+      const inputPaths: string[] = [];
+      for (const [index, file] of files.entries()) {
+        const mountPoint = `/analyze-${taskId}-${index}`;
+        await ffmpeg.createDir(mountPoint);
+        await ffmpeg.mount(ffmpegModule.FFFSType.WORKERFS, { files: [file] }, mountPoint);
+        mounted.push(mountPoint);
+        inputPaths.push(`${mountPoint}/${file.name}`);
+      }
+      this.assertNotCancelled();
+
+      const spec = build(inputPaths);
+      callbacks.onPhase?.("running");
+      callbacks.onPass?.(0, 1, spec.label);
+      callbacks.onProgress?.(0);
+      this.passProgress = (value) => callbacks.onProgress?.(Math.min(0.99, value));
+      this.logs = [];
+      const exitCode = await ffmpeg.exec(spec.args);
+      this.passProgress = null;
+      this.assertSuccessful(exitCode, spec.label ? `${spec.label}失败` : "分析失败");
+      callbacks.onProgress?.(1);
+      return [...this.logs];
+    } catch (error) {
+      if (this.cancelled) throw new FFmpegTaskCancelledError();
+      if (error instanceof Error && error.message) throw error;
+      throw new Error("分析失败，请重试");
+    } finally {
+      this.passProgress = null;
+      const ffmpeg = this.ffmpeg;
+      if (ffmpeg?.loaded && !this.cancelled) {
+        for (const mountPoint of mounted) {
+          await ffmpeg.unmount(mountPoint).catch(() => undefined);
+          await ffmpeg.deleteDir(mountPoint).catch(() => undefined);
+        }
+      }
+      this.running = false;
+    }
+  }
+
   cancel() {
     if (!this.running) return;
     this.cancelled = true;
@@ -241,7 +352,7 @@ export class FFmpegTaskRuntime {
     ffmpeg.on("log", ({ message }) => {
       if (!message.trim()) return;
       this.logs.push(message.trim());
-      if (this.logs.length > 200) this.logs.shift();
+      if (this.logs.length > this.logLimit) this.logs.shift();
     });
     this.ffmpeg = ffmpeg;
 

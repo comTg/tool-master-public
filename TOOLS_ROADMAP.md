@@ -513,6 +513,35 @@
 
 ---
 
+### 4.3 音频播放 / 剪切 `audio-cutter` ✅ 已完成
+
+| 项 | 成本 `M` · 新依赖 **无** · 分类 音视频处理 · 渲染 iframe（`SIZE_HINTS` 1040×760） |
+| --- |
+
+播放各种音频格式（含浏览器放不出来的 WMA / APE / AC3，本地转预览），在波形上拖选或按静音自动分段，支持变速不变调 / 变调不变速 / 整体变速，导出 MP3 / WAV / FLAC 等；多段自动打 ZIP，也可合并为一个文件。
+
+**完整方案见 [docs/audio-cutter-plan.md](docs/audio-cutter-plan.md)，UI 设计稿见 [design/audio-cutter-preview.html](design/audio-cutter-preview.html)。**
+
+- [x] `src/lib/ffmpeg-task-runtime.ts` 扩展：多输出（`outputs[]` / `files[]`）+ `analyze()`（跑 `-f null` 取日志）+ 可配置日志上限，向后兼容现有视频工具
+- [x] `src/lib/timecode.ts`：从 `video-trim.ts` 抽出时间码函数，原文件改 re-export（调用方零改动）
+- [x] `src/lib/audio-peaks.ts`：低采样率 s16le PCM → 每桶 max/rms 双包络，另含安静素材的显示增益
+- [x] `src/lib/audio-cutter.ts`：区间模型、均分、静音日志解析、变速变调滤镜链（`buildAtempoChain`）、FFmpeg 参数构造、命名与体积估算
+- [x] `src/components/tool/audio-cutter/WaveformCanvas.tsx`（三层 canvas + 指针状态机）+ `src/app/tool/audio-cutter/page.tsx`
+- [x] 注册 + 移动端自测（360px 波形降到 112px、分段列表改卡片、无横向溢出）
+
+**实现要点**
+- **播放原生优先、转码兜底，导出永远从原文件切**：`canPlayType()` 不可信，用实际加载 `loadedmetadata` / `error` 判定；不可播时生成 128k MP3 预览，但导出一律回原文件，避免二次有损。
+- **波形不用 `decodeAudioData`**（WMA/APE/AC3 解不了，且 30 分钟立体声 `AudioBuffer` 就 635 MB），改走 FFmpeg 单声道低采样率 s16le PCM，采样率按时长自适应（8k/4k/2k），并与预览转码合并成一条多输出命令。
+- **变调只能用 `asetrate=SR*k, aresample=SR, atempo=1/k` 组合**（wasm core 没编 `librubberband`）；`atempo` 单次限 0.5~2.0，`buildAtempoChain()` 负责链式拆分。
+- **滤镜链顺序固定** `atrim → asetpts → 变速变调 → afade`，淡出起点用变速后的时长，否则倍率一开就跑偏。
+- **`-ss` / `-t` 必须都放在 `-i` 之前**：放在 `-i` 之后 `-t` 是输出时长上限，慢放（倍率 < 1）会把输出截断。
+- **播放器倍速与导出参数是同一个值**：模式 1/3 用 `<audio>` 的 `playbackRate` + `preservesPitch` 零成本实时预览；模式 2 浏览器做不到，给「试听 10 秒」按钮。
+- 合并导出走单趟 `filter_complex` 的 `atrim + concat`；段数超过 40 时回落到「分批拼成中间 WAV + 二次拼接」。
+
+**风险**（已在实现中处理，处理结果见方案文档的验收 checklist）：长音频在 WASM 单线程下解码慢，波形与预览合并成一趟解码缓解；无损切割的帧粒度需在 UI 上讲清楚，条件不满足时自动灰掉。`ffmpeg-core.wasm` 未编入 `librubberband`，变调只能走 `asetrate + aresample + atempo` 组合，滤镜顺序与采样率恢复是易错点。
+
+---
+
 ## 六、平台级改进（非工具，可穿插进行）
 
 - [ ] **清理空目录**：[src/app/tool/document-preview/](src/app/tool/document-preview/) 既无文件也未在 `tools.ts` 注册，直接删除
@@ -529,7 +558,7 @@
 | P0 | 视频裁剪、视频转 GIF、字幕工具、PDF 内容提取 | 无 | S+S/M+S+M | ✅ 已完成 |
 | P1 | 数据格式转换、SQL 格式化、XML 工具、图片打码、图片转 Data URL、Mock 数据 | `yaml` `smol-toml` `sql-formatter` | 4S + 2M | ✅ 已完成 |
 | P2 | HEIC、MD→公众号、docx→MD、条形码、个税、程序员计算器、录屏 | `heic-to` `mammoth` `jsbarcode` | 2S + 5M | ✅ 已完成 |
-| P3 | 图片去背景 ✅、图片去水印 ✅、字体子集化 | `onnxruntime-web` `opentype.js` | 3L | 进行中（去背景、去水印已完成） |
+| P3 | 图片去背景 ✅、图片去水印 ✅、音频播放/剪切 ✅、字体子集化 | `onnxruntime-web` `opentype.js` | 3L + M | 进行中（只剩字体子集化） |
 
 **下一步**：P3 只剩字体子集化，开工前仍需先确认所选库能正确重建 CJK 字体的 `cmap`/`glyf`。也可以先插入第六节的平台级改进（全局命令面板、收藏/最近使用）——63+ 工具规模下这两项的收益可能高于再加工具。
 
