@@ -9,7 +9,7 @@
 //      不能给地形图层加模糊滤镜或非整数尺寸，否则方块边缘会重新发虚。
 
 import type { SkyRender } from "@/lib/sky-scene";
-import { HORIZON_PCT, mixColor, withAlpha } from "@/lib/sky-scene";
+import { HORIZON_PCT, litColor, mixColor, withAlpha } from "@/lib/sky-scene";
 
 export { HORIZON_PCT, mixColor, withAlpha };
 
@@ -69,46 +69,15 @@ export function aerial(base: string, horizon: string, depth: number): string {
   return mixColor(base, horizon, 0.62 * (1 - depth) ** 1.5);
 }
 
-function parse(hex: string): [number, number, number] {
-  return [
-    Number.parseInt(hex.slice(1, 3), 16),
-    Number.parseInt(hex.slice(3, 5), 16),
-    Number.parseInt(hex.slice(5, 7), 16),
-  ];
-}
-
-function toHex(rgb: number[]): string {
-  return `#${rgb
-    .map((v) =>
-      Math.max(0, Math.min(255, Math.round(v)))
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")}`;
-}
-
 /**
- * 地表受光色 = 反照率 × 光色 × 曝光。
+ * 地表受光色 = 反照率 × 光色 × 曝光。为什么是乘不是混，见 `litColor` 的长注释。
  *
- * 关键在于**乘**而不是**混**。直觉上"被白光照亮"像是往光色方向插值，但 mixColor
- * 是在线性光空间里插的，往纯白混 25% 就能把 RGB(30,53,36) 的针叶林顶成 (132,…)
- * 的中灰——正午的森林、草地、湿土会一起漂成同一种奶灰，材质的身份全丢了。
- * 逐通道相乘则永远不会让物体比自身的反照率更亮，深色始终是深色，
- * 光色只改变色相；亮度差交给 gain 这一个标量控制。
- *
- * 光色本身从"天顶色"（夜里只剩天光）过渡到"主光源色"（白天太阳直射），
- * 所以夜晚的地表自动被染成天空的冷蓝，不需要额外写一套夜间配色。
- *
- * @param albedo   材质本身的颜色（雪白、沙黄、草绿……）
- * @param exposure 这种材质对直射光的敏感度。雪 >1，针叶林 <1
+ * 这里只是个门面：地表场景手上有一整份 `render.light`，让它们各自拆出
+ * `color` 和 `intensity` 再传下去只会在八个场景里重复同一行。
+ * 天空以上的公共层（云）没有这份结构，直接用 lib 里的 `litColor`。
  */
 export function litSurface(albedo: string, light: SkyRender["light"], zenith: string, exposure = 1): string {
-  const t = Math.max(0, Math.min(1, light.intensity));
-  const [ar, ag, ab] = parse(albedo);
-  const [lr, lg, lb] = parse(mixColor(zenith, light.color, t));
-  // 夜里 0.34 倍（月光下人眼看到的是压暗且去饱和的世界），正午约 1.2 倍
-  const gain = 0.34 + 0.86 * t * exposure;
-  return toHex([((ar * lr) / 255) * gain, ((ag * lg) / 255) * gain, ((ab * lb) / 255) * gain]);
+  return litColor(albedo, light.color, zenith, light.intensity, exposure);
 }
 
 /**

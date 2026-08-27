@@ -204,6 +204,23 @@ export function moonLayerOpacity(moonAltitude: number, sunAltitude: number): num
 /** 月光色。月面反射的日光偏冷，且人眼在暗视觉下更蓝 */
 const MOONLIGHT = "#dce6ff";
 
+/**
+ * 云对直射光的敏感度（litColor 的 exposure）。
+ *
+ * 压到 0.8 而不是雪那一档的 >1：云的反照率本来就接近白，正午增益再给满，
+ * 三个面会一起顶到饱和，整朵云糊成一块没有体积的白贴纸——这与阶段 2 复盘
+ * 第 1、2 条（水和泡沫的反照率给浅了）是同一个坑的两头。
+ */
+const CLOUD_EXPOSURE = 0.8;
+
+/**
+ * 云底的天光色。云底朝下，直射光照不到，它亮起来靠的是天空散射。
+ *
+ * 往这个亮冷白混、而不是往 `palette.zenith` 混：黄昏的天顶色已经很暗，
+ * 混过去会把云底连着白天一起压黑一档。这里要改的只是**色相**。
+ */
+const CLOUD_SKYLIGHT = "#dbe8ff";
+
 function hexToRgb(hex: string): [number, number, number] {
   return [
     Number.parseInt(hex.slice(1, 3), 16),
@@ -236,6 +253,33 @@ export function mixColor(from: string, to: string, t: number): string {
 export function withAlpha(hex: string, alpha: number): string {
   const [r, g, b] = hexToRgb(hex);
   return `rgba(${r},${g},${b},${clamp01(alpha).toFixed(3)})`;
+}
+
+/**
+ * 受光色 = 反照率 × 光色 × 曝光。
+ *
+ * 关键在于**乘**而不是**混**。直觉上"被白光照亮"像是往光色方向插值，但 mixColor
+ * 是在 gamma 空间里插的，往纯白混 25% 就能把 RGB(30,53,36) 的针叶林顶成 (132,…)
+ * 的中灰——正午的森林、草地、湿土会一起漂成同一种奶灰，材质的身份全丢了。
+ * 逐通道相乘则永远不会让物体比自身的反照率更亮，深色始终是深色，
+ * 光色只改变色相；亮度差交给 gain 这一个标量控制。
+ *
+ * 光色本身从"天顶色"（夜里只剩天光）过渡到"主光源色"（白天太阳直射），
+ * 所以夜晚的物体自动被染成天空的冷蓝，不需要额外写一套夜间配色。
+ *
+ * 地表场景走 `_shared.tsx` 的 `litSurface` 门面（它直接吃一份 `render.light`）；
+ * 这里是底座，天空以上的公共层（云）在 computeSkyRender 里直接用它。
+ *
+ * @param albedo   材质本身的颜色（雪白、沙黄、草绿……）
+ * @param exposure 这种材质对直射光的敏感度。雪 > 1，针叶林 < 1
+ */
+export function litColor(albedo: string, lightColor: string, zenith: string, intensity: number, exposure = 1): string {
+  const t = clamp01(intensity);
+  const [ar, ag, ab] = hexToRgb(albedo);
+  const [lr, lg, lb] = hexToRgb(mixColor(zenith, lightColor, t));
+  // 夜里 0.34 倍（月光下人眼看到的是压暗且去饱和的世界），正午约 1.2 倍
+  const gain = 0.34 + 0.86 * t * exposure;
+  return rgbToHex([((ar * lr) / 255) * gain, ((ag * lg) / 255) * gain, ((ab * lb) / 255) * gain]);
 }
 
 export interface SkyPalette {
@@ -364,8 +408,21 @@ export interface SkyRender {
   hazeGradient: string;
   /** 星空整体透明度 */
   starOpacity: number;
-  /** 云层透明度与配色 */
-  cloud: { opacity: number; lit: string; shade: string };
+  /**
+   * 云层透明度与三面配色（方案 §4.5）。云是体素团块，和地表方块一样按面上色，
+   * 所以这里给的是一整套面 token 而不是"亮色/暗色"两支。画法见 VoxelClouds.tsx。
+   */
+  cloud: {
+    opacity: number;
+    /** 云顶。朝上，接天光与直射，三面里最亮 */
+    top: string;
+    /** 云底正面。背光、被天顶色染蓝，三面里最暗——但仍是浅蓝，不是天顶蓝 */
+    front: string;
+    /** 端面。朝着光源，亮度介于顶面与正面之间且明显偏顶面 */
+    side: string;
+    /** 轮廓高光。描在云的后缘，黄昏时被光色染成橙金 */
+    edge: string;
+  };
   /** 太阳与月亮各一份，两者都渲染，靠各自的 opacity 决定看不看得见 */
   bodies: { sun: CelestialBodyRender; moon: CelestialBodyRender };
   /**
@@ -508,8 +565,24 @@ export function computeSkyRender({ sun, moon, moonPhase, latitude, localHour }: 
   const sunOpacity = sunLayerOpacity(sun.altitude);
   const moonOpacity = moonLayerOpacity(moon.altitude, sun.altitude);
 
-  const cloudLit = mixColor(palette.horizon, "#ffffff", clamp01(palette.intensity * 0.85));
-  const cloudShade = mixColor(palette.zenith, cloudLit, 0.35);
+  /**
+   * 云的三面。三个反照率是从 `docs/assets/voxel-ref/c-noon.png` 逐点反解的：
+   * 取实测色除以正午的曝光增益（intensity = 1、CLOUD_EXPOSURE → 约 1.03）。
+   *
+   * 两条与直觉相反、旧实现踩反了的：正面虽是最暗的一档，但它是**浅蓝**
+   * （实测 `#75a8de`），旧写法从 palette.zenith 混，正午能混出比天空还暗的
+   * `#90a7dc`，云直接塌成剪影；端面则**亮于**正面，因为云底背光而端面朝着太阳。
+   */
+  // 云底走自己那道天光：顶面朝上朝太阳，正面朝下只吃得到天空散射。
+  // 两个面共用一个光色的话，黄昏整朵云会一起烤成木板——顶面暖棕、正面灰绿，
+  // 冷暖对比消失，读起来像天上飘着几块胶合板。
+  const underLight = mixColor(lightColor, CLOUD_SKYLIGHT, 0.5);
+  const cloudTop = litColor("#d2dfee", lightColor, palette.zenith, lightIntensity, CLOUD_EXPOSURE);
+  const cloudFront = litColor("#7aabe0", underLight, palette.zenith, lightIntensity, CLOUD_EXPOSURE);
+  const cloudSide = litColor("#c5d9e9", lightColor, palette.zenith, lightIntensity, CLOUD_EXPOSURE);
+  // 轮廓高光用光色去描而不是用白色：黄昏时这道边自然变成橙金，那正是晚霞的读法。
+  // 它同时是面内渐变的亮端，所以得给足——参考图上朝光那半边的云顶能推到近纯白
+  const cloudEdge = mixColor(cloudTop, lightColor, 0.55 + 0.2 * lowFactor);
 
   const scrimAlpha = 0.14 + 0.26 * palette.intensity;
 
@@ -524,9 +597,15 @@ export function computeSkyRender({ sun, moon, moonPhase, latitude, localHour }: 
     starOpacity: palette.stars,
 
     cloud: {
-      opacity: 0.3 + 0.3 * palette.intensity,
-      lit: cloudLit,
-      shade: cloudShade,
+      // 参考图里的云是不透明的：形状对了就不必再靠透明度融进天空，
+      // 旧值 0.6 只是在给一块形状错误的色板打掩护。只在夜里放低，
+      // 让云化进夜空而不是变成几块悬着的灰斑；跟 palette.intensity 而不是
+      // lightIntensity 走，后者掺了月光加成，满月半夜也有 0.5（阶段 2R 复盘第 4 条）
+      opacity: 0.6 + 0.32 * palette.intensity,
+      top: cloudTop,
+      front: cloudFront,
+      side: cloudSide,
+      edge: cloudEdge,
     },
 
     bodies: {

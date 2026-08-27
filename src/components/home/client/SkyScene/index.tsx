@@ -22,7 +22,8 @@
 //   - 水合安全：首帧渲染兜底渐变（见 FALLBACK_SKY_GRADIENT），挂载后再淡入真实天色。
 //     兜底取"暮光"一档，足够暗，所以浅色文案在过渡前后都可读，不会闪。
 //   - prefers-reduced-motion 时关掉所有动效，只留静态一帧。
-//   - lite 档（窄屏 / 低核心数）砍掉云、银河与各场景的纯装饰层，星星与波纹减半。
+//   - lite 档（窄屏 / 低核心数）砍掉银河与各场景的纯装饰层，云留三朵（§4.5 要求
+//     移动端 2~3 朵），星星与波纹减半。
 //   - 页面不可见时定时器停表，见 useCelestial。
 //   - 开发预览：?skyTime=13:53&scene=ocean&freeze=1 锁定时刻、场景与动画相位，
 //     供美术验收截图逐像素比对，生产构建默认失效，见 lib/sky-preview.ts。
@@ -38,19 +39,11 @@ import CelestialBody from "./CelestialBody";
 import CelestialHandles from "./CelestialHandles";
 import SceneSwitcher from "./SceneSwitcher";
 import Stars from "./Stars";
+import VoxelClouds from "./VoxelClouds";
 import { SCENE_COMPONENTS } from "./scenes";
 
 /** 搁浅救援的「浮回」动画时长。够短，不抢戏；够长，看得出天体是滑回去而不是闪现 */
 const RESCUE_GLIDE_MS = 600;
-
-/** 云的布局 */
-const CLOUDS = [
-  { id: "c1", left: 7, top: 25, h: 6 },
-  { id: "c2", left: 23, top: 14, h: 8 },
-  { id: "c3", left: 42, top: 29, h: 5 },
-  { id: "c4", left: 66, top: 19, h: 7 },
-  { id: "c5", left: 88, top: 12, h: 8 },
-];
 
 /**
  * 开发预览参数。只在挂载后读一次：查询串是客户端信息，渲染期读会导致水合不一致。
@@ -198,7 +191,7 @@ export default function SkyScene() {
 
   // 云海自带一整片云顶，天上再飘几缕会打架
   const Scene = scene ? SCENE_COMPONENTS[scene] : null;
-  const showClouds = quality === "full" && scene !== "cloudsea";
+  const showClouds = scene !== "cloudsea";
 
   return (
     <>
@@ -237,38 +230,8 @@ export default function SkyScene() {
             <CelestialBody body={render.bodies.moon} />
             <CelestialBody body={render.bodies.sun} />
 
-            {/* 云：底面受光色由主光源决定，缓慢横向漂移 */}
-            {showClouds && (
-              <div
-                className={scrubLive ? "absolute inset-0" : "absolute inset-0 transition-opacity duration-1000"}
-                style={{ opacity: render.cloud.opacity }}
-              >
-                {CLOUDS.map(({ id, left, top, h }, i) => (
-                  <svg
-                    key={id}
-                    aria-hidden="true"
-                    className={animate ? "sky-cloud sky-drift absolute" : "sky-cloud absolute"}
-                    viewBox="0 0 40 16"
-                    preserveAspectRatio="none"
-                    shapeRendering="crispEdges"
-                    style={{
-                      left: `${left}%`,
-                      top: `${top}%`,
-                      width: `${h * 4.2}vh`,
-                      height: `${h * 1.35}vh`,
-                      animationDuration: animate ? `${90 + i * 24}s` : undefined,
-                      animationDelay: animate ? `${-i * 31}s` : undefined,
-                    }}
-                  >
-                    {/* 亮顶面 + 蓝灰正面 + 右侧阴影，与地表方块共用同一光影语言。 */}
-                    <path fill={render.cloud.shade} d="M1 10H6V7H12V4H18V2H25V5H31V7H37V10H40V16H1Z" />
-                    <path fill={render.cloud.lit} d="M1 8H6V5H12V2H18V0H25V3H31V5H37V8H32L29 11H8L4 9Z" />
-                    <path fill={render.cloud.shade} opacity={0.58} d="M29 11L32 8H40V14L37 16H30Z" />
-                    <path fill={render.cloud.lit} opacity={0.45} d="M8 5H13V3H20V5H25V7H16V6H8Z" />
-                  </svg>
-                ))}
-              </div>
-            )}
+            {/* 云：体素团块，三面配色随天光解算，缓慢横向漂移。见 VoxelClouds */}
+            {showClouds && <VoxelClouds render={render} quality={quality} animate={animate} scrubbing={scrubLive} />}
 
             {/* 地平线雾霭（大气透视）。少了这一层整个场景会立刻塌成廉价渐变 */}
             <div className="absolute inset-0" style={{ background: render.hazeGradient }} />
