@@ -91,6 +91,7 @@ const COMPONENT_LOADERS: Record<
   "file-duplicates": () => import("@/app/tool/file-duplicates/page"),
   "whip-relief": () => import("@/app/tool/whip-relief/page"),
   "svg-path-generator": () => import("@/app/tool/svg-path-generator/page"),
+  "stamp-maker": () => import("@/app/tool/stamp-maker/page"),
   // kanban 的 page 是 Server Component，直接引其内部客户端组件（具名导出转 default）。
   kanban: () => import("@/components/tool/kanban/KanbanBoard").then((m) => ({ default: m.KanbanBoard })),
 };
@@ -162,6 +163,7 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "color-accessibility": { width: 960, height: 680 },
   "qr-code": { width: 1020, height: 720 },
   "barcode-generator": { width: 1000, height: 720 },
+  "stamp-maker": { width: 1020, height: 740 },
 };
 
 function toId(href: string): string {

@@ -218,12 +218,17 @@ export async function convertImage(blob: Blob, format: ClipboardExportFormat, qu
   }
 }
 
-/** 复制图片回剪贴板。只有 PNG 在各浏览器里通用，其他格式先转成 PNG。 */
-export async function copyImageToClipboard(blob: Blob): Promise<void> {
+/**
+ * 复制图片回剪贴板。只有 PNG 在各浏览器里通用，其他格式先转成 PNG。
+ * 允许传 Promise<Blob>：Safari 要求 clipboard.write 同步发生在用户手势里，
+ * 调用方若还要现算图片，直接把 Promise 交进来即可，不必先 await 出 Blob。
+ */
+export async function copyImageToClipboard(source: Blob | Promise<Blob>): Promise<void> {
   if (typeof navigator === "undefined" || !navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
     throw new Error("当前浏览器不支持写入剪贴板");
   }
-  const payload = blob.type === "image/png" ? blob : await convertImage(blob, "image/png");
+  const toPng = (blob: Blob) => (blob.type === "image/png" ? blob : convertImage(blob, "image/png"));
+  const payload = source instanceof Blob ? await toPng(source) : source.then(toPng);
   await navigator.clipboard.write([new ClipboardItem({ "image/png": payload })]);
 }
 

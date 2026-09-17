@@ -640,6 +640,14 @@ export const ToolApp = [
         bgColor: "bg-purple-50",
         iconColor: "text-purple-600",
       },
+      {
+        title: "印章生成",
+        description: "自定义圆章 / 椭圆章 / 方章，带做旧效果，透明底 PNG 可复制可下载，纯浏览器本地生成不上传",
+        icon: Stamp,
+        href: "/tool/stamp-maker",
+        bgColor: "bg-rose-50",
+        iconColor: "text-rose-600",
+      },
     ],
   },
   {
