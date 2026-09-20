@@ -5,6 +5,7 @@ import HomeHero from "@/components/home/HomeHero";
 import HomeTools from "@/components/home/HomeTools";
 import SkyScene from "@/components/home/client/SkyScene";
 import { PageCursor } from "@/components/page-cursor";
+import FavoriteTools from "@/components/tool/FavoriteTools";
 import RecentTools from "@/components/tool/RecentTools";
 
 export default function Home() {
@@ -28,7 +29,8 @@ export default function Home() {
               className="pointer-events-none absolute inset-x-0 -top-24 h-24 bg-gradient-to-b from-transparent to-[#040a16]/[0.78]"
             />
             <div className="bg-[#040a16]/[0.78]">
-              {/* 最近使用：无记录时自身不渲染，不占位 */}
+              {/* 收藏与最近使用：无记录时各自不渲染，不占位 */}
+              <FavoriteTools className="mx-auto max-w-[1200px] px-4 pt-12" headingClassName="text-2xl font-bold" />
               <RecentTools className="mx-auto max-w-[1200px] px-4 pt-12" headingClassName="text-2xl font-bold" />
               <HomeTools />
               <HomeFeatures />

@@ -127,12 +127,22 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "local-ocr": { width: 920, height: 700 },
   // 会拉起 pdfjs worker，扫描件分支还会再拉 OCR worker，保持 iframe 隔离。
   "pdf-extract": { width: 980, height: 720 },
+  // 同时用 pdfjs worker 渲染预览与 canvas 重压图像，保持 iframe 隔离。
+  "pdf-compress": { width: 1000, height: 740 },
+  // 画板 + 逐页预览 + pdfjs worker，需要较大画布。
+  "pdf-sign": { width: 1100, height: 780 },
   // FFmpeg Core、Worker 与虚拟文件系统占用较高，保持 iframe 隔离且不注册组件加载器。
   "video-to-audio": { width: 980, height: 720 },
   "video-transcoder": { width: 980, height: 720 },
   "video-compare": { width: 1060, height: 760 },
   "video-trim": { width: 980, height: 720 },
   "video-to-gif": { width: 980, height: 720 },
+  // ONNX 运行时 + 66MB 模型 + 分块推理，保持 iframe 隔离。
+  "image-upscale": { width: 1040, height: 760 },
+  // 加载 600KB 子集化 wasm 并处理几十 MB 字体，保持 iframe 隔离。
+  "font-subset": { width: 980, height: 740 },
+  // 视频预览 + 水印拖拽定位 + FFmpeg 烧录，窗口给大些。
+  "video-watermark": { width: 1040, height: 760 },
   // WASM 解码 + 全局键盘监听（空格/S/I/O 等），保持 iframe 隔离且不注册组件加载器。
   "audio-cutter": { width: 1040, height: 760 },
   // 需要独立 window 承载 getDisplayMedia 媒体流与 MediaRecorder，保持 iframe 隔离。

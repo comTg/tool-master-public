@@ -2,6 +2,7 @@
 
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "sonner";
+import { CommandPalette } from "@/components/shared/CommandPalette";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { useEffect } from "react";
 
@@ -63,6 +64,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       <Toaster />
       {children}
+      {/* 全局命令面板：自身会判断是否顶层文档，iframe / ?bare=1 里不挂载 */}
+      <CommandPalette />
       <InstallPrompt />
     </ThemeProvider>
   );

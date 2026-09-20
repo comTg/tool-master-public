@@ -193,12 +193,22 @@
 
 **风险**：`pdf-lib` 对图像 XObject 的读写没有现成高层 API，需要直接操作 `PDFDict` / `PDFRawStream`，要先写一个验证页跑通「找到 JPEG → 替换 → 文件仍能正常打开」的最小闭环，再排期。加密 PDF 直接拒绝并提示（v1 不处理口令）。
 
-**checklist**
+**checklist** ✅ 已完成
 
-- [ ] 验证页：pdf-lib 替换 JPEG XObject 的最小闭环（Acrobat / Chrome / macOS 预览 三端能打开）
-- [ ] `src/lib/pdf-compress.ts`：路线 A（图像重压）+ 路线 B（整页光栅化）+ 体积统计
-- [ ] UI：路线选择、质量档位、文本层状态标注、前后对比预览
-- [ ] 注册 + 移动端自测
+- [x] 验证页：pdf-lib 替换 JPEG XObject 的最小闭环——跑通，省 80.9%，macOS QuickLook 能正常渲染输出
+- [x] [src/lib/pdf-compress.ts](../src/lib/pdf-compress.ts)：路线 A（图像重压）+ 路线 B（整页光栅化）+ 体积统计
+- [x] UI：路线选择（两张卡片各自写清「好处」与「代价」）、质量档位、文本层状态徽章、前后首页并排、逐图处理明细
+- [x] 注册（iframe，1000×740）+ 移动端自测（360px 无横向溢出）
+
+**落地补充（踩到的点）**
+
+- 替换 XObject 时 **ColorSpace 必须跟着改成 `/DeviceRGB`**：canvas 编出来的一定是三通道 JPEG，
+  原图若是 `DeviceGray` / `Indexed` 就对不上了；同时要删掉 `/DecodeParms` 与 `/Decode`，
+  它们是给原编码用的，留着会让渲染器按旧参数解释新像素。
+- 带 `/SMask` 的图像 v1 只降质量不改尺寸，避开蒙版与图像分辨率不一致的边界问题。
+- CMYK JPEG 直接跳过——浏览器 `createImageBitmap` 解不了，硬解会把好文件改坏。
+- 端到端验收 15/15：路线 A 省 68.9% 且 **pdfjs 能从产物里提取出原文本**（文本层真的还在），
+  路线 B 页数保持、文本层确实为空。
 
 ---
 
@@ -216,13 +226,24 @@
 3. **必须写清楚「这不是数字签名」**：本工具做的是视觉签章（把图片画到页面上），不是 PAdES / PKI 数字签名，没有法律意义上的不可抵赖性与防篡改校验。混淆这两者是这类工具最严重的误导。真正的数字签名需要 CA 证书，不在项目范围内。
 4. 支持「应用到多页」「同一签名复制到所有页」，合同场景常见的骑缝需求放 v2。
 
-**checklist**
+**checklist** ✅ 已完成
 
-- [ ] 从 `pdf-watermark.ts` 抽出坐标换算与 `/Rotate` 处理为公共模块，原文件改调用
-- [ ] `src/lib/pdf-sign.ts`：签章元素模型（页码、归一化坐标、尺寸、旋转、透明度）→ pdf-lib 写入
-- [ ] `src/components/tool/pdf-sign/SignaturePad.tsx`：手写画板（指针事件，支持压感宽度模拟）
-- [ ] UI：页面缩略图导航 + 拖放定位 + 多页应用 + 免责说明
-- [ ] 注册 + 移动端自测（移动端手写体验要单独调，触摸绘制不能触发页面滚动）
+- [x] 坐标换算与 `/Rotate` 处理抽成 [src/lib/pdf-geometry.ts](../src/lib/pdf-geometry.ts)，`pdf-watermark.ts` 改为调用它
+- [x] [src/lib/pdf-sign.ts](../src/lib/pdf-sign.ts)：签章元素模型 → pdf-lib 写入，含签名图自动裁白边
+- [x] [SignaturePad.tsx](../src/components/tool/pdf-sign/SignaturePad.tsx)：手写画板（指针事件 + 压感/速度双路笔锋）
+- [x] UI：逐页预览导航 + 点击盖章 + 拖动/缩放 + 复制到所有页 + 免责说明（不可折叠）
+- [x] 注册（iframe，1100×780）+ 移动端自测
+
+**落地补充（与原方案的偏差）**
+
+- **方案里「这套换算 pdf-watermark.ts 已经处理过」的前提不成立**：那个文件当时只按 `page.getSize()`
+  算九宫格，`/Rotate` 完全没处理——在旋转过的页面上水印会跑到相邻边并躺倒，只是未旋转的页面占绝大多数，
+  一直没被发现。所以是**新写** `pdf-geometry.ts`，再回头把 `pdf-watermark.ts` 接过去（顺带修掉这个缺陷）。
+- 四种 `/Rotate` 的锚点推导写在 `placeOnPage` 的注释里，并固化成回归脚本
+  [scripts/verify-pdf-geometry.mjs](../scripts/verify-pdf-geometry.mjs)（`pnpm verify:pdf-geometry`，现 16/16）：
+  它用 pdfjs 解析产物内容流的变换矩阵，再经 viewport 换回视觉坐标，等价于验证「预览里放的位置 == 导出后的位置」。
+- 用户额外旋转必须**绕矩形中心**转，而 pdf-lib 只能绕锚点转，因此要反推锚点（公式见 `applySignatures` 注释）。
+- 端到端验收 14/14，核心一条：在 `/Rotate 90` 的页面上点击 (0.3, 0.7)，导出后实测 (0.299, 0.699)。
 
 ---
 
@@ -252,12 +273,27 @@
 5. 复用 [ffmpeg-task-runtime.ts](../src/lib/ffmpeg-task-runtime.ts)（多趟命令 + 进度加权）与 [media-video.ts](../src/lib/media-video.ts) 的编码参数，**不再抄一份 FFmpeg 加载逻辑**。
 6. 提前算好输出体积与耗时提示：WASM 单线程 + `libx264` 必须重编码，1080p 长视频很慢，UI 要给明确预期和取消按钮（运行时已支持取消）。
 
-**checklist**
+**checklist** ✅ 已完成
 
-- [ ] `src/lib/video-overlay.ts`：九宫格定位 → overlay 表达式、时间段 enable、字幕滤镜参数（含 `force_style` 转义）
-- [ ] `src/components/tool/video-watermark/TextWatermarkCanvas.tsx`：文字 → 透明 PNG（同一份用于预览与合成）
-- [ ] UI：视频预览上直接拖拽水印定位、图片/文字/字幕三种模式、进度与取消
-- [ ] 注册（iframe，`SIZE_HINTS` 建议 1040×760）+ 移动端自测
+- [x] [src/lib/video-overlay.ts](../src/lib/video-overlay.ts)：归一化定位 → overlay 表达式、时间段 enable、字幕滤镜参数与转义
+- [x] [TextWatermarkCanvas.tsx](../src/components/tool/video-watermark/TextWatermarkCanvas.tsx)：文字 → 透明 PNG（同一份用于预览与合成）
+- [x] UI：视频预览上拖拽定位 + 九宫格、文字/图片/无水印三种模式、硬字幕、进度与取消、耗时预估
+- [x] 注册（iframe，1040×760）+ 移动端自测
+
+**落地补充：一个方案没预料到的坑**
+
+`--enable-libass` 只是必要条件，不是充分条件。**这个 core 没有编 `fontconfig`**，libass 因此报
+`can't find selected font provider`：它能把 `fontsdir` 里的字体文件加载进来，但只能按**家族名**匹配；
+而 SRT 转成 ASS 时默认样式写的是 `Arial`，和用户上传的中文字体对不上，结果是
+**一个字形都不渲染，而且 FFmpeg 退出码为 0、不报任何错**——表现为「跑完了，字幕却不见了」。
+
+修法是新增 [src/lib/font-name.ts](../src/lib/font-name.ts)：直接解析字体文件 sfnt 的 `name` 表取出家族名
+（支持 ttf / otf / ttc），自动填进 `force_style` 的 `FontName`。同时把「烧字幕必须先选字体」做成硬拦截——
+否则用户要等几分钟才发现输出是一整段空白。页面上还加了**处理日志折叠区**，字幕 / 字体出问题时
+这是唯一能看出原因的地方。
+
+端到端验收 15/15，最后两条是像素级的：抽出导出视频的一帧与原帧做差，确认左上角（水印）与底部（中文字幕）
+都出现了显著差异，而中间对照区差异为 0。
 
 ---
 
@@ -279,20 +315,72 @@
 3. **分块必须带重叠**（典型 32px overlap + 羽化融合），否则 tile 边界会有可见的接缝。这是超分模型分块最典型的坑，`bg-removal` 的分块逻辑是整图 mask，不能直接照搬。
 4. 显存/内存保护：4 倍放大后 4000×3000 的图就是 4.8 亿像素，必须在 UI 上按源图尺寸预估输出与内存，超阈值直接拦下并建议先裁剪。`bg-removal` 的 paste 监听没有这道闸（见 TOOLS_ROADMAP 第 4.1 节的遗留问题），新工具不要重复。
 
-**checklist**
+**checklist** ✅ 已完成
 
-- [ ] 验证页：模型在 WASM / WebGPU 下的耗时与显存；分块接缝的可见度
-- [ ] `src/lib/image-resample.ts`（传统重采样基线）
-- [ ] `src/lib/upscale-engine.ts` + `upscale-runtime.ts`（照 `bg-removal-engine` / `bg-removal-runtime` 的分层）
-- [ ] `scripts/fetch-bg-models.mjs` 扩展下载超分模型（同样带体积校验、网络不可达不阻断构建）
-- [ ] UI：前后对比滑块、倍率选择、尺寸/内存预估闸门
-- [ ] 注册 + 移动端自测
+- [x] 可行性验证（结论见下）：模型在 WASM / WebGPU 下的耗时；分块接缝的可见度
+- [x] [src/lib/image-resample.ts](../src/lib/image-resample.ts)：Lanczos3 / Mitchell / 双线性，分离式卷积 + alpha 预乘
+- [x] [src/lib/upscale-engine.ts](../src/lib/upscale-engine.ts) + [upscale-runtime.ts](../src/lib/upscale-runtime.ts)（照 `bg-removal-*` 的分层）
+- [x] [scripts/fetch-bg-models.mjs](../scripts/fetch-bg-models.mjs) 扩展下载超分模型（带体积校验、网络不可达不阻断构建）
+- [x] UI：前后对比滑块、倍率选择、尺寸/内存预估闸门、模型缓存可清理
+- [x] 注册（iframe，1040×760）+ 移动端自测
+
+**验证结论：模型可用，但必须限定在 WebGPU**
+
+| 后端 | 128×128 的块 | 192×192 的块 | 判定 |
+| --- | --- | --- | --- |
+| WebGPU | < 1 s | — | 可用 |
+| WASM 单线程 | **17 s** | **39 s** | **不可用** |
+
+一张 1000×1000 的图要切上百块，WASM 下等于让用户等半小时。所以最终形态是**两档并列**
+而不是「主力 + 兜底」：没有 WebGPU 时直接把 AI 档禁用并说明原因，传统重采样覆盖所有设备
+（而且插画、图标、线稿本来就是传统重采样更干净）。
+
+**其它落地结论**
+
+- 模型选型改为 `wide-video/real-esrgan-v1.0.0` 的 `real_esrgan_x4.onnx`（66 MB fp32）。
+  方案设想的「几 MB 级量化 Real-ESRGAN」在 HF 上找不到现成可用的；fp16 版虽只有 34 MB，
+  但 WASM EP 不支持 fp16 算子，为保住回退路径仍选 fp32。**输入形状是动态的**（实测 64→256、128→512），
+  分块推理成立。
+- 分块用 tile=128 / overlap=32，**羽化加权融合**；图像最外侧的边不羽化（那侧没有别的块来补，
+  羽化了边缘会发暗）。接缝验收是量化的：沿水平方向统计相邻列的平均绝对差，看峰值/均值比——
+  渐变+同心环测试图上实测 **1.66**（传统重采样 1.8），即没有任何可见竖向条纹。
+- 模型只吃 RGB，**alpha 通道单独用传统重采样放大**再拼回，否则透明图会丢掉透明度。
+- 模型固定 4 倍，2×/3× 是在其之后再做一次 Lanczos3 缩放——比让模型直接出低倍率更清晰。
+- 内存闸门按输出像素数拦截（AI 档 3000 万、传统档 8000 万），在按钮可点之前就给出预估。
+- 端到端验收 12/12。
 
 ---
 
-### 6.2 字体子集化 `font-subset`（P3 遗留）
+### 6.2 字体子集化 `font-subset`（P3 遗留）✅ 已完成
 
-沿用 [TOOLS_ROADMAP.md](../TOOLS_ROADMAP.md) 第 4.2 节的方案与风险判断，不在此重复。**排在 P4-C 的最后**：它成本 `L`、受众最窄（只有做网页/海报的人偶尔用到）、且 CJK 字体表重建的不确定性最高。若时间有限，这一项可以继续延后而不影响任何闭环。
+沿用 [TOOLS_ROADMAP.md](../TOOLS_ROADMAP.md) 第 4.2 节的方案与风险判断。
+
+**选型改了：用 HarfBuzz 的 `hb-subset`（WASM），不用 `opentype.js`。**
+子集化要重建 `glyf` / `loca` / `cmap` / `hmtx` 多张表，还要处理复合字形与 GSUB/GPOS。
+`hb-subset` 是 Google Fonts 线上用的同一套实现，CJK 是它的日常工况；用 JS 重建这些表，
+出问题的方式会很隐蔽（某些字缺笔画、某些组合渲染错位）。
+
+- [x] 选型验证：`harfbuzzjs@1.6.1` 的 `harfbuzz-subset.wasm` **imports 为空**（自包含，不需要
+      emscripten 胶水层），直接 `WebAssembly.instantiate` 就能调 C API。实测 53 MB 的 STHeiti
+      裁到 11 个字只要 21 ms、输出 11.5 KB。
+- [x] [src/lib/font-subset.ts](../src/lib/font-subset.ts)：wasm 绑定 + 字符集收集 + `@font-face` 片段
+- [x] [src/lib/font-name.ts](../src/lib/font-name.ts)：sfnt `name` 表解析（video-watermark 也用它）
+- [x] [scripts/copy-harfbuzz-assets.mjs](../scripts/copy-harfbuzz-assets.mjs)：wasm 走 `public/noprecache/`，不进 webpack 产物
+- [x] UI：上传 + 粘贴文案 + 预设字符集 + 前后体积对比 + **用子集字体真实渲染一遍** + 导出 + `@font-face`
+- [x] 注册（iframe，980×740）+ 移动端自测
+
+**落地结论**
+
+- **一个绕不开的硬限制**：`harfbuzz-subset.wasm` 的线性内存上限是 **65 MB**，而字体要整份拷进去。
+  实测 53 MB 的 STHeiti 可以，67 MB 的 Songti.ttc 直接 `malloc` 返回 0（表现为 wasm 越界崩溃）。
+  这不是参数能绕开的，只能在上传时就按 56 MB 拦下并说明原因。
+- 每次子集化**新建 wasm 实例**（只编译一次 Module）：复用实例会让 wasm 堆越用越碎，
+  连着处理几个大字体就会失败。
+- **不做 woff2**，依赖 `wawoff2` 已卸载。子集化后体积已经是 KB 级（8.7 KB），转 woff2 只再省几 KB，
+  却要为此背一个 948 KB 的 emscripten bundle；而 TTF 在所有现代浏览器里都能直接当网页字体用。
+- 界面上「用裁剪后的字体渲染一遍」不是装饰：**「体积变小」不等于「该留的字留下了」**，
+  这是用户唯一能自查的手段。端到端验收也按同一标准做——解析产物的 `cmap` 表，
+  确认 11 个中文字形一个不少、且不含没要求保留的生僻字。验收 11/11。
 
 ---
 
@@ -314,22 +402,63 @@
 
 这四项总成本约等于**一个 M 级工具**，但对 79 个工具规模的体验改善远大于再加三个工具。建议**与 P4-A 并行、甚至排在它前面**。
 
-- [ ] **全局命令面板 `Cmd/Ctrl+K`**：`cmdk` 已装，但只引入了原语 [src/components/ui/command.tsx](../src/components/ui/command.tsx)，至今没有组装成面板。首页 [HomeTools.tsx](../src/components/home/HomeTools.tsx) 和工作台 [ToolLauncher.tsx](../src/components/workspace/ToolLauncher.tsx) 各有一套独立搜索，跨页面跳转仍然要先回首页。成本 `S`，收益最大的一项。
-- [ ] **收藏**：[recent-tools.ts](../src/lib/recent-tools.ts) 已经把「localStorage + 同文档事件 + 跨文档 storage 事件 + 快照缓存」的范式写好了，收藏照抄一份即可（`favorite-tools.ts`），在首页与工作台置顶展示。成本 `S`。
-- [ ] **README 重写**：[README.md](../README.md) 至今还是 `create-next-app` 的默认模板，与 [AGENTS.md](../AGENTS.md) 里清晰的项目定位完全不匹配。这是仓库的门面。成本 `S`。
-- [ ] **移动端规范回溯抽检**：79 个工具页里有 **24 个**没有采用 AGENTS.md 强制的 `h-full min-h-0 overflow-y-auto` 根容器（`code-runner`、`color-converter`、`glitch-art`、`hash-generator`、`image-adjuster`、`image-splitter`、`json-formatter`、`kanban`、`keyboard-tester`、`local-translator`、`map`、`markdown-converter`、`note-list`、`pdf-merge`、`pdf-split`、`svg-path-generator`、`svg-png-converter`、`text-compare`、`text-converter`、`timestamp-converter`、`ugly-avatar-generator`、`webp-converter`、`whiteboard`、`world-clock`）。其中白板 / 看板 / 代码运行等整屏工具属于合理例外，但其余大多是早于该规范的历史页面，值得排一轮窄视口抽检。**新增工具的边际价值，低于让已有工具在手机上都能用。**
+> **已全部完成**（2026-09-19）。验收脚本走系统 Chrome + 原生 CDP，见下方各项说明。
+
+- [x] **全局命令面板 `Cmd/Ctrl+K`**：[CommandPalette.tsx](../src/components/shared/CommandPalette.tsx)，挂在全局 `Providers` 上。空搜索时按「收藏 → 最近使用 → 前往 → 外观」排；一输入关键字就只出「全部工具 + 命令」，避免同一工具在多个分组里重复。三个实现要点：
+  - **只在顶层文档生效**：工具在工作台里是 `/tool/<id>?bare=1` 的 iframe，那份文档同样渲染 `Providers`，不拦住的话 Cmd+K 会在 iframe 内弹面板并在 iframe 内跳转。
+  - **自定义 filter**：cmdk 默认的 `commandScore` 是为英文模糊匹配设计的，中文下「子串命中」才符合预期（搜「水印」要能命中三个水印工具）。
+  - **跳转晚一帧**：Radix Dialog 关闭时要清理它直接写在兄弟节点上的 `aria-hidden`，同一帧里跳路由会和这次清理抢跑，在 dev 下报 hydration 属性不匹配。
+- [x] **收藏**：[favorite-tools.ts](../src/lib/favorite-tools.ts) + [use-favorite-tools.ts](../src/hooks/use-favorite-tools.ts) + [FavoriteTools.tsx](../src/components/tool/FavoriteTools.tsx)，照搬 `recent-tools.ts` 的范式；星标 [FavoriteStar.tsx](../src/components/tool/FavoriteStar.tsx) 叠在每张工具卡片右侧，首页与工具目录顶部置顶展示收藏。
+  - **踩到的坑（值得记住）**：星标最初放在卡片内部，而 iframe 类工具的卡片本体是 `IframeLauncher` 的 `<button>`——`<button>` 嵌 `<button>` 是非法嵌套，**直接导致整页 hydration 失败、所有事件处理丢失**（点什么都没反应，且只在控制台留一条告警）。修法是把星标提到 `Link` / `IframeLauncher` 的兄弟位置，外层再包一个 `relative` 容器。
+- [x] **README 重写**：[README.md](../README.md) 按项目定位重写（为什么本地处理、工具目录、三种用法、开发与资产脚本、目录结构、不做清单）。
+- [x] **移动端规范回溯抽检**：**静态名单靠不住，实测只有 2 个页面真有问题。**
+  - 用 headless Chrome 在 360×780 下扫了全部 **83 个内部工具页**，量化「横向溢出」这条硬规范的达标情况。
+  - **测量口径是关键**：工具页外壳是 `h-screen` + `main` 内部 `overflow-y-auto`，`documentElement` 永远不滚动，直接测它会得到「全部达标」的假结论；必须测内部滚动容器的 `scrollWidth`。
+  - 结果：只有 `text-converter`（TabsList 四个标签撑宽 23px）与 `ugly-avatar-generator`（`absolute` 居中 + 写死 500px 的 SVG，溢出 90px）真的横向溢出，两个都已修。
+  - 原名单里其余 22 个页面虽然没写 `h-full min-h-0 overflow-y-auto`，但在窄屏与工作台窗口里都能正常滚动——浮动窗口的内容区 [FloatingWindow.tsx](../src/components/workspace/FloatingWindow.tsx) 本身是 `min-h-0 flex-1 overflow-auto`，已经兜住了这一层。**据此不做大规模无差别改写**，规范仍对新工具强制。
+  - 顺带修掉一个真实退化：`ugly-avatar-generator` 的 PNG 导出原本用 `getBoundingClientRect()` 当画布尺寸，SVG 宽度改自适应后手机上会导出一张三百多像素的小图，现固定 500×500 输出。
 
 ---
 
 ## 九、排期总览
 
-| 批次 | 工具 | 新依赖 | 成本 | 前置条件 |
+| 批次 | 工具 | 新依赖 | 成本 | 状态 |
 | --- | --- | --- | --- | --- |
-| **平台级** | 命令面板、收藏、README、移动端抽检 | 无 | 3S + 抽检 | 无，建议最先做 |
-| **P4-A** | `crypto-tool`、`ip-subnet`、`css-effects`、`svg-optimizer` | `svgo`（待验证） | M + 3S | `svg-optimizer` 需先验浏览器构建 |
-| **P4-B** | `pdf-compress`、`pdf-sign`、`video-watermark` | 无 | L + 2M | `pdf-compress` 需先跑通 XObject 替换验证页 |
-| **P4-C** | `image-upscale`、`font-subset` | 无（模型走下载脚本） | 2L | 两项都必须先做可行性验证页 |
+| **平台级** | 命令面板、收藏、README、移动端抽检 | 无 | 3S + 抽检 | ✅ 已完成 |
+| **P4-A** | `crypto-tool`、`ip-subnet`、`css-effects`、`svg-optimizer` | `svgo` | M + 3S | ✅ 已完成 |
+| **P4-B** | `pdf-compress`、`pdf-sign`、`video-watermark` | 无 | L + 2M | ✅ 已完成 |
+| **P4-C** | `image-upscale`、`font-subset` | `harfbuzzjs`（模型走下载脚本） | 2L | ✅ 已完成 |
+
+**收尾时的工具总数：89 个**（开发 19 / 文本与文档 21 / 图片 21 / 音视频 8 / 设计 8 / 效率 2 / 实用 10）。
+
+**与原方案的三处偏差**（都写在各自小节里，这里只列标题）：
+
+1. `pdf-sign`：方案以为坐标换算「`pdf-watermark.ts` 已经处理过」，实际它当时完全没处理 `/Rotate`
+   ——于是新建 `pdf-geometry.ts` 并回头修掉了 `pdf-watermark` 的这个缺陷。
+2. `video-watermark`：`--enable-libass` 只是必要条件。core 没编 `fontconfig`，
+   必须把字体真实家族名写进 `force_style`，否则字幕**一个字都不渲染且不报错**。
+3. `image-upscale` / `font-subset`：两项都碰到了硬性环境上限（WASM 下超分慢到不可用、
+   hb-subset 的 65 MB 内存上限），产品形态按实测结论调整，而不是假装限制不存在。
 
 **推进节奏**（沿用既有约定）：批次内可并行（互不依赖），**一个批次全部合并后再开下一批**，避免多个未完成分支堆积。P4-B / P4-C 的验证页不通过就直接砍掉对应工具，不要带着不确定性进入开发。
 
 **如果只能做三件事**：`Cmd+K` 命令面板 → `crypto-tool` → `pdf-compress`。分别对应「让 79 个工具能被找到」「补上隐私溢价最高的空缺」「补上最长那条链的最后一环」。
+
+---
+
+## 十、验收方式
+
+每个工具都跑了端到端验收（系统 Chrome + 原生 CDP，脚本不进仓库），断言尽量落在**产物**上
+而不是界面文案上——「界面显示成功」和「导出的文件真的对」是两回事：
+
+| 工具 | 验收要点 | 结果 |
+| --- | --- | --- |
+| 平台级 | Cmd+K 开关、中文搜索命中、回车跳转、收藏读写、iframe 内不挂载 | 14/14 |
+| `pdf-compress` | 用 pdfjs 从产物里**提取回原文本**，确认文本层真的还在 | 15/15 |
+| `pdf-sign` | 在 `/Rotate 90` 页面点 (0.3,0.7)，解析产物内容流的变换矩阵验证落点 | 14/14 |
+| `video-watermark` | 抽帧与原帧做像素差，确认水印区与字幕区都有显著变化、对照区为 0 | 15/15 |
+| `image-upscale` | 沿水平方向统计相邻列差的峰值/均值比，量化分块接缝 | 12/12 |
+| `font-subset` | 解析产物 `cmap` 表，确认该留的字一个不少、不该留的一个没有 | 11/11 |
+
+另外两个固化进仓库的回归脚本：`pnpm verify:pdf-geometry`（PDF 放置坐标，16/16）、
+`scripts/sky-shot.mjs`（首页场景截图，既有）。

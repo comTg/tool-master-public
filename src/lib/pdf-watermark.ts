@@ -1,13 +1,8 @@
 import { PDFDocument, type PDFFont, type PDFPage, StandardFonts, degrees, rgb } from "pdf-lib";
+import { placeOnPage, readPageGeometry, visualPageSize, type MarkPosition } from "./pdf-geometry";
 
-export type PdfMarkPosition =
-  | "top-left"
-  | "top-center"
-  | "top-right"
-  | "center"
-  | "bottom-left"
-  | "bottom-center"
-  | "bottom-right";
+/** 九宫格位置。定义在 pdf-geometry 里，这里只做再导出，保持既有调用方不变。 */
+export type PdfMarkPosition = MarkPosition;
 
 export interface PdfWatermarkOptions {
   /** 是否添加自定义文字水印。 */
@@ -53,23 +48,42 @@ function assertBaseLatin(text: string) {
   }
 }
 
-/** 根据九宫格位置计算文字左下角坐标，留出 36pt 安全边距。 */
+/**
+ * 根据九宫格位置计算文字锚点，留出 36pt 安全边距。
+ *
+ * 坐标换算走公共的 pdf-geometry：页面可能带 /Rotate，「右上角」指的是**看起来**的右上角，
+ * 而 pdf-lib 写入时用的是未旋转的用户空间。此前这里直接用 page.getSize() 算，
+ * 在旋转过的页面上水印会跑到相邻边、并且躺倒——未旋转的页面不受影响，所以一直没被发现。
+ *
+ * 近似说明：把文字当成一个 textWidth × textHeight 的框，用框的左下角当 drawText 的基线起点，
+ * 与改造前的行为一致（差异在 descent 量级，不影响观感）。
+ */
 function getTextPosition(page: PDFPage, font: PDFFont, text: string, fontSize: number, position: PdfMarkPosition) {
-  const { width, height } = page.getSize();
+  const { box, rotation } = readPageGeometry(page);
+  const visual = visualPageSize(box, rotation);
   const textWidth = font.widthOfTextAtSize(text, fontSize);
   const textHeight = font.heightAtSize(fontSize);
   const margin = 36;
-  const horizontal = position.endsWith("left")
+
+  // 先在「看起来的」坐标系里按九宫格摆好（原点左上、y 向下）
+  const vx = position.endsWith("left")
     ? margin
     : position.endsWith("right")
-      ? width - textWidth - margin
-      : (width - textWidth) / 2;
-  const vertical = position.startsWith("top")
-    ? height - textHeight - margin
+      ? visual.width - textWidth - margin
+      : (visual.width - textWidth) / 2;
+  const vy = position.startsWith("top")
+    ? margin
     : position.startsWith("bottom")
-      ? margin
-      : (height - textHeight) / 2;
-  return { x: Math.max(0, horizontal), y: Math.max(0, vertical) };
+      ? visual.height - textHeight - margin
+      : (visual.height - textHeight) / 2;
+
+  const rect = placeOnPage(box, rotation, {
+    nx: Math.max(0, vx) / visual.width,
+    ny: Math.max(0, vy) / visual.height,
+    nw: textWidth / visual.width,
+    nh: textHeight / visual.height,
+  });
+  return { x: rect.x, y: rect.y, pageRotation: rect.rotate };
 }
 
 function drawTextMark(
@@ -82,7 +96,7 @@ function drawTextMark(
   opacity: number,
   rotation = 0,
 ) {
-  const { x, y } = getTextPosition(page, font, text, fontSize, position);
+  const { x, y, pageRotation } = getTextPosition(page, font, text, fontSize, position);
   page.drawText(text, {
     x,
     y,
@@ -90,7 +104,8 @@ function drawTextMark(
     font,
     color: hexToRgb(color),
     opacity: Math.min(1, Math.max(0, opacity)),
-    rotate: degrees(rotation),
+    // 页面旋转补偿 + 用户自定义倾斜。两者都绕锚点转，未旋转页面的行为与改造前完全一致。
+    rotate: degrees(pageRotation + rotation),
   });
 }
 

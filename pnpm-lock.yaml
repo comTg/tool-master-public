@@ -194,6 +194,9 @@ importers:
       gif.js:
         specifier: ^0.2.0
         version: 0.2.0
+      harfbuzzjs:
+        specifier: ^1.6.1
+        version: 1.6.1
       heic-to:
         specifier: ^1.5.2
         version: 1.5.2
@@ -4252,6 +4255,9 @@ packages:
 
   guid-typescript@1.0.9:
     resolution: {integrity: sha512-Y8T4vYhEfwJOTbouREvG+3XDsjr8E3kIr7uf+JZ0BYloFsttiHU0WfvANVsR7TxNUJa/WpCnw/Ino/p+DeBhBQ==}
+
+  harfbuzzjs@1.6.1:
+    resolution: {integrity: sha512-+JeJmO+HzXjDwpfCOdGSyM2bNP8WzJNFKl/8TKivbInMYDtfRIuPIDLtnBNmQzcJw6GptbhHY6o5gaH6deCMEw==}
 
   has-bigints@1.1.0:
     resolution: {integrity: sha512-R3pbpkcIqv2Pm3dUwgjclDRVmWpTJW2DcMzcIhEXEx1oh/CEMObMm3KLmRJOdvhM7o4uQBnwr8pzRK2sJWIqfg==}
@@ -10584,6 +10590,8 @@ snapshots:
 
   guid-typescript@1.0.9: {}
 
+  harfbuzzjs@1.6.1: {}
+
   has-bigints@1.1.0: {}
 
   has-flag@4.0.0: {}
@@ -10881,7 +10889,7 @@ snapshots:
 
   jest-worker@27.5.1:
     dependencies:
-      '@types/node': 22.15.21
+      '@types/node': 20.17.29
       merge-stream: 2.0.0
       supports-color: 8.1.1
 

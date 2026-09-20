@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import ToolApp from "@/data/tools";
 import AppItem from "@/components/tool/AppItem";
+import { CommandPaletteTrigger } from "@/components/shared/CommandPalette";
 
 export default function HomeTools() {
   const [query, setQuery] = useState("");
@@ -37,16 +38,20 @@ export default function HomeTools() {
             按分类浏览，或直接搜索你需要的工具
           </p>
         </div>
-        <div className="relative w-full md:w-80">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索工具，如 JSON、二维码、颜色…"
-            aria-label="搜索工具"
-            className="w-full rounded-lg border border-border bg-card py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-          />
+        <div className="flex w-full items-center gap-2 md:w-auto">
+          <div className="relative w-full md:w-80">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索工具，如 JSON、二维码、颜色…"
+              aria-label="搜索工具"
+              className="w-full rounded-lg border border-border bg-card py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+          {/* 本地过滤只作用于下方网格；要跨页面直达（含工作台开窗）走命令面板 */}
+          <CommandPaletteTrigger className="hidden shrink-0 py-2.5 md:inline-flex" />
         </div>
       </div>
 

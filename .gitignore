@@ -35,7 +35,10 @@
 # onnxruntime-web runtime, copied from node_modules before dev/build
 /public/noprecache/ort/
 
-# 抠图模型权重（从 Hugging Face 下载，见 scripts/fetch-bg-models.mjs）
+# 字体子集化的 HarfBuzz WASM（从 node_modules 复制，见 scripts/copy-harfbuzz-assets.mjs）
+/public/noprecache/harfbuzz/
+
+# 抠图 / 修复 / 超分模型权重（从 Hugging Face 下载，见 scripts/fetch-bg-models.mjs）
 /public/noprecache/models/
 
 # production

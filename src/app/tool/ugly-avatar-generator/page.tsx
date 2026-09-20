@@ -14,7 +14,7 @@ function randomFromInterval(min: number, max: number) {
 }
 
 const buttonStyle = cn(
-  "mt-10 w-[200px] p-5 cursor-pointer bg-transparent border-2 border-black text-black text-[15px] font-bold select-none rounded-[10px] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.75)] hover:bg-black hover:text-white transition-all duration-300 active:bg-[rgb(65,65,65)] active:shadow-[1px_1px_0px_0px_rgba(0,0,0,0.75)]"
+  "mt-6 sm:mt-10 w-full max-w-[200px] p-4 sm:p-5 cursor-pointer bg-transparent border-2 border-black text-black text-[15px] font-bold select-none rounded-[10px] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.75)] hover:bg-black hover:text-white transition-all duration-300 active:bg-[rgb(65,65,65)] active:shadow-[1px_1px_0px_0px_rgba(0,0,0,0.75)]"
 );
 
 export default function UglyAvatarGenerator() {
@@ -305,9 +305,12 @@ export default function UglyAvatarGenerator() {
     const ctx = canvas.getContext("2d");
     const img = document.createElement("img");
 
-    const svgSize = svg.getBoundingClientRect();
-    canvas.width = svgSize.width;
-    canvas.height = svgSize.height;
+    // 导出尺寸必须固定，不能跟着屏幕走：SVG 宽度改成自适应之后，
+    // 手机上 getBoundingClientRect() 只有三百多像素，用它当画布尺寸会导出一张小图。
+    // viewBox 是 200×200 的坐标系，这里按 500×500 输出（与改版前一致）。
+    const EXPORT_SIZE = 500;
+    canvas.width = EXPORT_SIZE;
+    canvas.height = EXPORT_SIZE;
 
     img.setAttribute(
       "src",
@@ -316,7 +319,9 @@ export default function UglyAvatarGenerator() {
 
     img.onload = function () {
       if (ctx) {
-        ctx.drawImage(img, 0, 0);
+        // 源 SVG 没有 width/height 属性（交给 CSS），drawImage 必须显式给目标尺寸，
+        // 否则部分浏览器会按 0 或固有尺寸绘制。
+        ctx.drawImage(img, 0, 0, EXPORT_SIZE, EXPORT_SIZE);
         const a = document.createElement("a");
         a.download = "ugly-face.png";
         a.href = canvas.toDataURL("image/png");
@@ -390,15 +395,17 @@ export default function UglyAvatarGenerator() {
   }));
 
   return (
-    <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 inline-flex flex-col items-center justify-center bg-white p-5">
+    // 根容器按 AGENTS.md 的移动端规范：自身滚动 + 居中限宽。
+    // 原本是 absolute + translate 居中、SVG 写死 500px，在 360px 窄屏下会横向溢出 90px。
+    <div className="h-full min-h-0 overflow-y-auto bg-white">
+      <div className="mx-auto flex w-full max-w-[540px] flex-col items-center justify-center p-2 sm:p-4 md:p-5">
+      {/* viewBox 已定义坐标系，宽度交给 CSS 自适应即可，高度用 aspect-square 保持正方 */}
       <svg
         ref={svgRef}
         viewBox="-100 -100 200 200"
         xmlns="http://www.w3.org/2000/svg"
-        width="500"
-        height="500"
         id="face-svg"
-        className="bg-white"
+        className="aspect-square w-full max-w-[500px] bg-white"
       >
         <defs>
           <clipPath id="leftEyeClipPath">
@@ -665,18 +672,21 @@ export default function UglyAvatarGenerator() {
       </svg>
 
       {/* Controls */}
-      <button
-        onClick={generateFace}
-        className={buttonStyle}
-      >
-        ANOTHER
-      </button>
-      <button
-        onClick={downloadSVGAsPNG}
-        className={buttonStyle}
-      >
-        DOWNLOAD
-      </button>
+      <div className="flex w-full flex-col items-center">
+        <button
+          onClick={generateFace}
+          className={buttonStyle}
+        >
+          ANOTHER
+        </button>
+        <button
+          onClick={downloadSVGAsPNG}
+          className={buttonStyle}
+        >
+          DOWNLOAD
+        </button>
+      </div>
+      </div>
     </div>
   );
 }

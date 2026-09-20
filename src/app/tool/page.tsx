@@ -3,6 +3,7 @@
 // 交互部分抽到极小 client 岛:HashScroller(锚点滚动);iframe 弹窗由 AppItem 内部委托 IframeLauncher。
 import ToolApp from "@/data/tools";
 import AppItem from "@/components/tool/AppItem";
+import FavoriteTools from "@/components/tool/FavoriteTools";
 import RecentTools from "@/components/tool/RecentTools";
 import { HashScroller } from "./HashScroller";
 
@@ -10,7 +11,8 @@ export default function ToolHome() {
   return (
     <div className="mx-auto p-6">
       <HashScroller />
-      {/* 最近使用（无记录时自身不渲染） */}
+      {/* 收藏与最近使用（无记录时各自不渲染） */}
+      <FavoriteTools className="mb-8" />
       <RecentTools className="mb-8" />
       <div className="flex flex-col gap-4">
         {ToolApp.map((item) => (

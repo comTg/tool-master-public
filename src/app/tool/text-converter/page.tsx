@@ -10,9 +10,11 @@ export default function TextConverter() {
   const [outputText, setOutputText] = useState("");
 
   return (
-    <div className="mx-auto p-6 py-8">
-      <h1 className="text-3xl font-bold mb-6">文本编码转换工具</h1>
-      
+    // 根容器按 AGENTS.md 的移动端规范：自身滚动，内层再居中限宽。
+    <div className="h-full min-h-0 overflow-y-auto">
+      <div className="mx-auto w-full max-w-4xl p-2 sm:p-4 md:p-6">
+      <h1 className="text-xl sm:text-2xl md:text-3xl font-bold mb-4 sm:mb-6">文本编码转换工具</h1>
+
       <Card className="w-full">
         <CardHeader>
           <CardTitle>编码转换</CardTitle>
@@ -22,7 +24,8 @@ export default function TextConverter() {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="base64" className="w-full">
-            <TabsList className="mb-4">
+            {/* 四个标签在 360px 下一行放不下，h-auto + flex-wrap 让它换行而不是撑破容器 */}
+            <TabsList className="mb-4 h-auto flex-wrap">
               <TabsTrigger value="base64">Base64</TabsTrigger>
               <TabsTrigger value="url">URL编码</TabsTrigger>
               <TabsTrigger value="html">HTML转义</TabsTrigger>
@@ -116,6 +119,7 @@ export default function TextConverter() {
           </Tabs>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

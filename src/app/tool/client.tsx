@@ -28,6 +28,7 @@ import Link from "next/link";
 import Logo from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { CommandPaletteTrigger } from "@/components/shared/CommandPalette";
 
 interface MenuItem {
   title: string;
@@ -200,7 +201,8 @@ const FullLayout = ({ children }: { children: React.ReactNode }) => {
                   <House className="size-6" />
                 </Button>
               )}
-              <ThemeToggle className="ml-auto" />
+              <CommandPaletteTrigger className="ml-auto h-8 min-w-0 gap-1.5 px-2 py-1 text-xs sm:min-w-56 sm:gap-2 sm:px-3" />
+              <ThemeToggle />
             </div>
           )}
           <div ref={scrollRef} className="flex-1 relative overflow-y-auto">{children}</div>

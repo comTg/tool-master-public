@@ -6,7 +6,8 @@
 // 由 `pnpm assets` 在 dev/build 前生成）不一致。
 //
 // 网络不可达时**不会让构建失败**：只打印醒目警告并跳过，站点仍可部署，
-// 只有「图片去背景」这一个工具在运行时报「模型资源未就绪」。这比整站构建失败更划算。
+// 只有依赖模型的那几个工具（去背景 / 去水印 / 图片放大）在运行时报「模型资源未就绪」。
+// 这比整站构建失败更划算。
 //
 // 国内网络可用镜像：BG_MODEL_BASE_URL=https://hf-mirror.com pnpm bg:models
 
@@ -37,6 +38,14 @@ const MODELS = [
     name: "migan-pipeline-v2.onnx",
     url: `${baseUrl}/andraniksargsyan/migan/resolve/main/migan_pipeline_v2.onnx`,
     size: 28079181,
+  },
+  {
+    // 图片放大（超分）。输入形状是动态的，因此可以分块推理，见 src/lib/upscale-engine.ts。
+    // 注意：这个模型只在 WebGPU 下实用——实测 WASM 单线程跑一个 128×128 的块要 17 秒，
+    // 切上百块等于让用户等半小时，所以没有 WebGPU 时界面会引导去用传统重采样。
+    name: "realesrgan-x4.onnx",
+    url: `${baseUrl}/wide-video/real-esrgan-v1.0.0/resolve/main/real_esrgan_x4.onnx`,
+    size: 69539503,
   },
 ];
 

@@ -499,15 +499,17 @@
 
 ---
 
-### 4.2 中文字体子集化 `font-subset`
+### 4.2 中文字体子集化 `font-subset` ✅ 已完成（并入 P4-C）
 
-| 项 | 成本 `L` · 新依赖 `opentype.js` 或 `harfbuzzjs` · 分类 设计与颜色 · 渲染 iframe |
+| 项 | 成本 `L` · 新依赖 `harfbuzzjs` · 分类 设计与颜色 · 渲染 iframe（980×740） |
 | --- |
 
-- [ ] 选型验证：确认能正确处理中文 CJK 字体的 glyph 提取与 `cmap` 重建
-- [ ] `src/lib/font-subset.ts`：按输入文本收集字符集 → 提取 glyph → 重建字体表 → 输出 woff2
-- [ ] UI：上传字体 + 粘贴需要保留的文字（或选常用字集）+ 前后体积对比 + 预览渲染 + 导出 + 生成 `@font-face` 片段
-- [ ] 注册 + 移动端自测
+- [x] 选型验证：用 HarfBuzz 的 `hb-subset`（WASM），不用 `opentype.js`
+- [x] `src/lib/font-subset.ts`：wasm 绑定 + 字符集收集 + `@font-face` 片段；`src/lib/font-name.ts`：sfnt `name` 表解析
+- [x] UI：上传字体 + 粘贴文字 + 预设字符集 + 前后体积对比 + 用子集字体真实渲染 + 导出 + `@font-face`
+- [x] 注册 + 移动端自测
+
+**落地结论见 [docs/tools-p4-plan.md](docs/tools-p4-plan.md) 第 6.2 节**（含 hb-subset 的 65 MB 内存硬上限、为什么不做 woff2）。
 
 **风险**：中文字体子集化涉及 `glyf`/`loca`/`cmap`/`hmtx` 多表重建，可变字体和 OpenType 特性（如连字）容易破坏。woff2 压缩可能还需额外 WASM。**先验证可行性再排期**，如果 `opentype.js` 处理 CJK 有问题，考虑 harfbuzz WASM 路线。
 
@@ -545,10 +547,10 @@
 ## 六、平台级改进（非工具，可穿插进行）
 
 - [x] **清理空目录**：`src/app/tool/document-preview/` 已删除
-- [ ] **全局命令面板**：`cmdk` 已装但只引入了原语 [src/components/ui/command.tsx](src/components/ui/command.tsx)，尚未接成面板。首页 [HomeTools.tsx](src/components/home/HomeTools.tsx) 和工作台 [ToolLauncher.tsx](src/components/workspace/ToolLauncher.tsx) 各有独立搜索，但缺少跨页面的 `Ctrl/Cmd+K` 快速跳转。63+ 工具规模下这个收益可能高于再加几个工具。
+- [x] **全局命令面板**：已落地 [src/components/shared/CommandPalette.tsx](src/components/shared/CommandPalette.tsx)，全局 `Cmd/Ctrl+K`，在工作台里回车直接开窗口。
 - [x] **最近使用**：已落地 [src/lib/recent-tools.ts](src/lib/recent-tools.ts)（localStorage + 同文档事件 + 跨文档 storage 事件 + 快照缓存）。
-- [ ] **收藏**：仍未做。照 `recent-tools.ts` 的范式抄一份 `favorite-tools.ts` 即可，在首页与工作台置顶展示。
-- [ ] **README 补充项目定位**：现在还是 create-next-app 默认模板内容，与 [AGENTS.md](AGENTS.md) 里清晰的项目定位不匹配。
+- [x] **收藏**：已落地 [src/lib/favorite-tools.ts](src/lib/favorite-tools.ts) + 卡片星标，首页与工具目录顶部置顶展示。
+- [x] **README 重写**：已按项目定位重写（为什么本地处理、工具目录、三种用法、开发与资产脚本、不做清单）。
 
 ---
 
@@ -559,9 +561,9 @@
 | P0 | 视频裁剪、视频转 GIF、字幕工具、PDF 内容提取 | 无 | S+S/M+S+M | ✅ 已完成 |
 | P1 | 数据格式转换、SQL 格式化、XML 工具、图片打码、图片转 Data URL、Mock 数据 | `yaml` `smol-toml` `sql-formatter` | 4S + 2M | ✅ 已完成 |
 | P2 | HEIC、MD→公众号、docx→MD、条形码、个税、程序员计算器、录屏 | `heic-to` `mammoth` `jsbarcode` | 2S + 5M | ✅ 已完成 |
-| P3 | 图片去背景 ✅、图片去水印 ✅、音频播放/剪切 ✅、字体子集化 | `onnxruntime-web` `opentype.js` | 3L + M | 进行中（只剩字体子集化） |
-| **P4** | 本地加解密、IP/子网、CSS 效果、SVG 优化、PDF 压缩、PDF 签章、视频水印/字幕烧录、AI 图片放大、字体子集化 | `svgo`（待验证） | 3L + 3M + 3S | 📋 已出方案，见 [docs/tools-p4-plan.md](docs/tools-p4-plan.md) |
+| P3 | 图片去背景 ✅、图片去水印 ✅、音频播放/剪切 ✅、字体子集化 ✅ | `onnxruntime-web` `harfbuzzjs` | 3L + M | ✅ 已完成（字体子集化并入 P4-C 落地） |
+| **P4** | 本地加解密、IP/子网、CSS 效果、SVG 优化、PDF 压缩、PDF 签章、视频水印/字幕烧录、AI 图片放大、字体子集化 | `svgo` `harfbuzzjs` | 3L + 3M + 3S | ✅ 已完成（含平台级四项），见 [docs/tools-p4-plan.md](docs/tools-p4-plan.md) |
 
-**下一步**：见 **[docs/tools-p4-plan.md](docs/tools-p4-plan.md)**（第五批 P4 的候选盘点、取舍依据、不做清单与逐个工具的差异化设计）。结论是：先做第六节的平台级改进（全局命令面板、收藏），再按 P4-A → P4-B → P4-C 推进；字体子集化并入 P4-C 末位，可继续延后。
+**当前状态**：P0~P4 全部完成，共 **89 个工具**。P4 的候选盘点、取舍依据、不做清单、逐个工具的差异化设计与落地结论见 **[docs/tools-p4-plan.md](docs/tools-p4-plan.md)**。
 
 **推进节奏**：每批次内的工具可并行开发（互不依赖），但**一个批次全部合并后再开下一批**，避免多个未完成分支同时堆积。P3 两项在开工前必须先做可行性验证页。
