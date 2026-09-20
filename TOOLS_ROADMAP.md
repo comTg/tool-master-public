@@ -544,9 +544,10 @@
 
 ## 六、平台级改进（非工具，可穿插进行）
 
-- [ ] **清理空目录**：[src/app/tool/document-preview/](src/app/tool/document-preview/) 既无文件也未在 `tools.ts` 注册，直接删除
+- [x] **清理空目录**：`src/app/tool/document-preview/` 已删除
 - [ ] **全局命令面板**：`cmdk` 已装但只引入了原语 [src/components/ui/command.tsx](src/components/ui/command.tsx)，尚未接成面板。首页 [HomeTools.tsx](src/components/home/HomeTools.tsx) 和工作台 [ToolLauncher.tsx](src/components/workspace/ToolLauncher.tsx) 各有独立搜索，但缺少跨页面的 `Ctrl/Cmd+K` 快速跳转。63+ 工具规模下这个收益可能高于再加几个工具。
-- [ ] **收藏 / 最近使用**：当前完全没有。用 `localStorage` 或 `dexie` 存 ID 列表，在首页顶部和工作台工具选择器置顶展示。
+- [x] **最近使用**：已落地 [src/lib/recent-tools.ts](src/lib/recent-tools.ts)（localStorage + 同文档事件 + 跨文档 storage 事件 + 快照缓存）。
+- [ ] **收藏**：仍未做。照 `recent-tools.ts` 的范式抄一份 `favorite-tools.ts` 即可，在首页与工作台置顶展示。
 - [ ] **README 补充项目定位**：现在还是 create-next-app 默认模板内容，与 [AGENTS.md](AGENTS.md) 里清晰的项目定位不匹配。
 
 ---
@@ -559,7 +560,8 @@
 | P1 | 数据格式转换、SQL 格式化、XML 工具、图片打码、图片转 Data URL、Mock 数据 | `yaml` `smol-toml` `sql-formatter` | 4S + 2M | ✅ 已完成 |
 | P2 | HEIC、MD→公众号、docx→MD、条形码、个税、程序员计算器、录屏 | `heic-to` `mammoth` `jsbarcode` | 2S + 5M | ✅ 已完成 |
 | P3 | 图片去背景 ✅、图片去水印 ✅、音频播放/剪切 ✅、字体子集化 | `onnxruntime-web` `opentype.js` | 3L + M | 进行中（只剩字体子集化） |
+| **P4** | 本地加解密、IP/子网、CSS 效果、SVG 优化、PDF 压缩、PDF 签章、视频水印/字幕烧录、AI 图片放大、字体子集化 | `svgo`（待验证） | 3L + 3M + 3S | 📋 已出方案，见 [docs/tools-p4-plan.md](docs/tools-p4-plan.md) |
 
-**下一步**：P3 只剩字体子集化，开工前仍需先确认所选库能正确重建 CJK 字体的 `cmap`/`glyf`。也可以先插入第六节的平台级改进（全局命令面板、收藏/最近使用）——63+ 工具规模下这两项的收益可能高于再加工具。
+**下一步**：见 **[docs/tools-p4-plan.md](docs/tools-p4-plan.md)**（第五批 P4 的候选盘点、取舍依据、不做清单与逐个工具的差异化设计）。结论是：先做第六节的平台级改进（全局命令面板、收藏），再按 P4-A → P4-B → P4-C 推进；字体子集化并入 P4-C 末位，可继续延后。
 
 **推进节奏**：每批次内的工具可并行开发（互不依赖），但**一个批次全部合并后再开下一批**，避免多个未完成分支同时堆积。P3 两项在开工前必须先做可行性验证页。

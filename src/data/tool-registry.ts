@@ -48,6 +48,8 @@ const COMPONENT_LOADERS: Record<
   "uuid-generator": () => import("@/app/tool/uuid-generator/page"),
   "password-generator": () => import("@/app/tool/password-generator/page"),
   "url-parser": () => import("@/app/tool/url-parser/page"),
+  "crypto-tool": () => import("@/app/tool/crypto-tool/page"),
+  "ip-subnet": () => import("@/app/tool/ip-subnet/page"),
   "text-converter": () => import("@/app/tool/text-converter/page"),
   // text-compare 的 page 是 Server Component（导出 metadata），直接引其内部客户端组件。
   "text-compare": () => import("@/components/code-compare/CodeCompareContainer"),
@@ -92,6 +94,8 @@ const COMPONENT_LOADERS: Record<
   "whip-relief": () => import("@/app/tool/whip-relief/page"),
   "svg-path-generator": () => import("@/app/tool/svg-path-generator/page"),
   "stamp-maker": () => import("@/app/tool/stamp-maker/page"),
+  "css-effects": () => import("@/app/tool/css-effects/page"),
+  "svg-optimizer": () => import("@/app/tool/svg-optimizer/page"),
   // kanban 的 page 是 Server Component，直接引其内部客户端组件（具名导出转 default）。
   kanban: () => import("@/components/tool/kanban/KanbanBoard").then((m) => ({ default: m.KanbanBoard })),
 };
@@ -164,6 +168,10 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "qr-code": { width: 1020, height: 720 },
   "barcode-generator": { width: 1000, height: 720 },
   "stamp-maker": { width: 1020, height: 740 },
+  "crypto-tool": { width: 980, height: 760 },
+  "ip-subnet": { width: 900, height: 760 },
+  "css-effects": { width: 980, height: 760 },
+  "svg-optimizer": { width: 980, height: 760 },
 };
 
 function toId(href: string): string {
