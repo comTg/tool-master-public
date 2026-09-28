@@ -37,6 +37,7 @@ import {
   Globe,
   Grid3x3,
   Hammer,
+  HardHat,
   Hash,
   Images,
   KeyRound,
@@ -559,6 +560,15 @@ export const ToolApp = [
         href: "/tool/image-watermark",
         bgColor: "bg-amber-50",
         iconColor: "text-amber-600",
+      },
+      {
+        title: "工程记录水印",
+        description:
+          "给现场照片加施工记录信息卡水印，文字全部可改、可存模板，拍摄时间自动读 EXIF，支持批量，纯浏览器本地处理不上传",
+        icon: HardHat,
+        href: "/tool/construction-watermark",
+        bgColor: "bg-sky-50",
+        iconColor: "text-sky-600",
       },
       {
         title: "EXIF 查看/清除",

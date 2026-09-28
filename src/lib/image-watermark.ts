@@ -34,7 +34,7 @@ export interface WatermarkResult {
   mimeType: string;
 }
 
-interface CanvasSource {
+export interface CanvasSource {
   source: CanvasImageSource;
   width: number;
   height: number;
@@ -60,7 +60,8 @@ function getExtension(mimeType: string): string {
   return "png";
 }
 
-async function loadCanvasSource(file: Blob): Promise<CanvasSource> {
+/** 解码成可绘制的位图（自动按 EXIF 方向摆正）；createImageBitmap 不支持的格式回退 <img>。用完务必 release。 */
+export async function loadCanvasSource(file: Blob): Promise<CanvasSource> {
   try {
     const bitmap = await createImageBitmap(file);
     return {
