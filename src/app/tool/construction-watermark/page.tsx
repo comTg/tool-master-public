@@ -9,7 +9,9 @@ import { Switch } from "@/components/ui/switch";
 import { copyImageToClipboard } from "@/lib/clipboard-image";
 import {
   CARD_CORNERS,
+  CORNER_TEXT_LIMITS,
   type CardStyle,
+  type CornerText,
   DEFAULT_STYLE,
   DEFAULT_TEMPLATE,
   type InfoRow,
@@ -236,6 +238,9 @@ export default function ConstructionWatermarkPage() {
   const patchStyle = (patch: Partial<CardStyle>) =>
     setTemplate((prev) => ({ ...prev, style: { ...prev.style, ...patch } }));
 
+  const patchCornerText = (patch: Partial<CornerText>) =>
+    setTemplate((prev) => ({ ...prev, cornerText: { ...prev.cornerText, ...patch } }));
+
   const patchRow = (id: string, patch: Partial<InfoRow>) =>
     setTemplate((prev) => ({ ...prev, rows: prev.rows.map((row) => (row.id === id ? { ...row, ...patch } : row)) }));
 
@@ -400,7 +405,7 @@ export default function ConstructionWatermarkPage() {
             工程记录水印
           </h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            给现场照片加施工记录信息卡，文字全部可改、可存成模板，拍摄时间自动读取 EXIF，纯浏览器本地处理不上传
+            给现场照片加施工记录信息卡及右下角文字，内容可存成模板，拍摄时间自动读取 EXIF，纯浏览器本地处理不上传
           </p>
         </div>
 
@@ -720,6 +725,84 @@ export default function ConstructionWatermarkPage() {
                 <PaintBucket className="mx-0.5 inline size-3 align-[-2px]" />
                 改成主题色底白字（如样张最后一行「施工单位」）。标签和内容都空的行不显示。
               </p>
+            </Card>
+
+            <Card className="gap-3 p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">右下角文字</p>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="cw-corner-text" className="text-xs font-normal text-muted-foreground">
+                    添加到照片
+                  </Label>
+                  <Switch
+                    id="cw-corner-text"
+                    checked={template.cornerText.enabled}
+                    onCheckedChange={(enabled) => patchCornerText({ enabled })}
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] leading-4 text-muted-foreground">
+                仿照示例分为三行：大标题、普通文字加浅色底短语、小字附注。留空的部分不显示。
+              </p>
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <Label htmlFor="cw-corner-title" className="text-xs font-normal text-muted-foreground">
+                    第一行 · 大标题
+                  </Label>
+                  <Input
+                    id="cw-corner-title"
+                    value={template.cornerText.title}
+                    maxLength={CORNER_TEXT_LIMITS.title}
+                    onChange={(event) => patchCornerText({ title: event.target.value })}
+                    className="mt-1 min-w-0 text-sm"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <Label htmlFor="cw-corner-subtitle" className="text-xs font-normal text-muted-foreground">
+                    第二行 · 普通文字
+                  </Label>
+                  <Input
+                    id="cw-corner-subtitle"
+                    value={template.cornerText.subtitle}
+                    maxLength={CORNER_TEXT_LIMITS.subtitle}
+                    onChange={(event) => patchCornerText({ subtitle: event.target.value })}
+                    className="mt-1 min-w-0 text-sm"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <Label htmlFor="cw-corner-badge" className="text-xs font-normal text-muted-foreground">
+                    第二行 · 浅色底短语
+                  </Label>
+                  <Input
+                    id="cw-corner-badge"
+                    value={template.cornerText.badge}
+                    maxLength={CORNER_TEXT_LIMITS.badge}
+                    onChange={(event) => patchCornerText({ badge: event.target.value })}
+                    className="mt-1 min-w-0 text-sm"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <Label htmlFor="cw-corner-note" className="text-xs font-normal text-muted-foreground">
+                    第三行 · 小字附注
+                  </Label>
+                  <Input
+                    id="cw-corner-note"
+                    value={template.cornerText.note}
+                    maxLength={CORNER_TEXT_LIMITS.note}
+                    onChange={(event) => patchCornerText({ note: event.target.value })}
+                    className="mt-1 min-w-0 text-sm"
+                  />
+                </div>
+              </div>
+              <NumField
+                label="右下角文字大小"
+                min={0.5}
+                max={2}
+                step={0.05}
+                value={template.cornerText.scale}
+                display={`${Math.round(template.cornerText.scale * 100)}%`}
+                onChange={(scale) => patchCornerText({ scale })}
+              />
             </Card>
 
             <Card className="gap-3 p-3 sm:p-4">

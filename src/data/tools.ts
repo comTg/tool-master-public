@@ -564,7 +564,7 @@ export const ToolApp = [
       {
         title: "工程记录水印",
         description:
-          "给现场照片加施工记录信息卡水印，文字全部可改、可存模板，拍摄时间自动读 EXIF，支持批量，纯浏览器本地处理不上传",
+          "给现场照片加施工记录信息卡及右下角多行文字，内容可存模板，拍摄时间自动读 EXIF，支持批量，纯浏览器本地处理不上传",
         icon: HardHat,
         href: "/tool/construction-watermark",
         bgColor: "bg-sky-50",

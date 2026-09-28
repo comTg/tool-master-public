@@ -57,11 +57,22 @@ export interface CardStyle {
   timeFormat: TimeFormat;
 }
 
+/** 右下角三行文字：第二行由普通文字和浅色底短语组成。只绘制用户填写的内容。 */
+export interface CornerText {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  badge: string;
+  note: string;
+  scale: number;
+}
+
 export interface WatermarkTemplate {
   /** 标题栏文字，留空则不画标题栏 */
   title: string;
   rows: InfoRow[];
   style: CardStyle;
+  cornerText: CornerText;
 }
 
 // ---------------------------------------------------------------------------
@@ -121,6 +132,7 @@ export const MAX_TITLE_LENGTH = 40;
 /** 标签上限 8 字（「施工单位负责人」也才 7 字）；更长的标签会把整列两端对齐拉得很散 */
 export const MAX_LABEL_LENGTH = 8;
 export const MAX_VALUE_LENGTH = 100;
+export const CORNER_TEXT_LIMITS = { title: 24, subtitle: 24, badge: 16, note: 60 } as const;
 
 /** 滑杆范围；读取本地存储时也按它夹紧，避免手改的脏数据画出离谱的卡片 */
 export const STYLE_RANGES = {
@@ -142,6 +154,15 @@ export const DEFAULT_STYLE: CardStyle = {
   timeFormat: "dot",
 };
 
+export const DEFAULT_CORNER_TEXT: CornerText = {
+  enabled: false,
+  title: "工程记录",
+  subtitle: "现场照片",
+  badge: "施工留痕",
+  note: "编号：请填写",
+  scale: 1,
+};
+
 /** 默认示例：字数与样张逐行一致（12 / 4 / 时间 / 空 / 13 / 6 字），折行位置也就与样张相同 */
 export const DEFAULT_TEMPLATE: WatermarkTemplate = {
   title: "示例建设工程有限公司",
@@ -154,6 +175,7 @@ export const DEFAULT_TEMPLATE: WatermarkTemplate = {
     { id: "r6", label: "施工单位", value: "示例建设集团", highlight: true, autoTime: false },
   ],
   style: DEFAULT_STYLE,
+  cornerText: DEFAULT_CORNER_TEXT,
 };
 
 export const THEME_SWATCHES: { color: string; label: string }[] = [
@@ -218,6 +240,23 @@ function normalizeStyle(raw: unknown): CardStyle {
   };
 }
 
+function normalizeCornerText(raw: unknown): CornerText {
+  const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return {
+    enabled: value.enabled === true,
+    title:
+      typeof value.title === "string" ? clipText(value.title, CORNER_TEXT_LIMITS.title) : DEFAULT_CORNER_TEXT.title,
+    subtitle:
+      typeof value.subtitle === "string"
+        ? clipText(value.subtitle, CORNER_TEXT_LIMITS.subtitle)
+        : DEFAULT_CORNER_TEXT.subtitle,
+    badge:
+      typeof value.badge === "string" ? clipText(value.badge, CORNER_TEXT_LIMITS.badge) : DEFAULT_CORNER_TEXT.badge,
+    note: typeof value.note === "string" ? clipText(value.note, CORNER_TEXT_LIMITS.note) : DEFAULT_CORNER_TEXT.note,
+    scale: clampNumber(value.scale, { min: 0.5, max: 2 }, DEFAULT_CORNER_TEXT.scale),
+  };
+}
+
 /** 校验并补全一份模板；完全不像模板的输入返回 null。 */
 export function normalizeTemplate(raw: unknown): WatermarkTemplate | null {
   if (!raw || typeof raw !== "object") return null;
@@ -240,7 +279,12 @@ export function normalizeTemplate(raw: unknown): WatermarkTemplate | null {
       });
     }
   }
-  return { title: clipText(data.title, MAX_TITLE_LENGTH), rows, style: normalizeStyle(data.style) };
+  return {
+    title: clipText(data.title, MAX_TITLE_LENGTH),
+    rows,
+    style: normalizeStyle(data.style),
+    cornerText: normalizeCornerText(data.cornerText),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -720,7 +764,99 @@ export function drawCard(
   ctx.restore();
 }
 
-/** 在已画好照片的画布上叠加信息卡；返回版式（什么都没填时返回 null）。 */
+/** 右下角文字按图片短边定字号；文字过长时整体缩小，避免在竖图和小图上越界。 */
+export function drawCornerText(
+  ctx: CanvasRenderingContext2D,
+  imageWidth: number,
+  imageHeight: number,
+  content: CornerText,
+  avoidBottomCardTop?: number,
+): void {
+  if (!content.enabled) return;
+  const title = content.title.trim();
+  const subtitle = content.subtitle.trim();
+  const badge = content.badge.trim();
+  const note = content.note.trim();
+  if (!title && !subtitle && !badge && !note) return;
+
+  const em = cardEm(imageWidth, imageHeight, content.scale);
+  const margin = Math.max(4, em * 0.45);
+  const titleSize = em * 1.18;
+  const secondSize = em * 0.73;
+  const noteSize = em * 0.48;
+  const badgePadX = secondSize * 0.17;
+  const badgePadY = secondSize * 0.09;
+  const gap = subtitle && badge ? secondSize * 0.18 : 0;
+
+  ctx.save();
+  try {
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 ${titleSize}px ${FONT_FAMILY}`;
+    const titleWidth = title ? ctx.measureText(title).width : 0;
+    ctx.font = `700 ${secondSize}px ${FONT_FAMILY}`;
+    const subtitleWidth = subtitle ? ctx.measureText(subtitle).width : 0;
+    const badgeWidth = badge ? ctx.measureText(badge).width + badgePadX * 2 : 0;
+    const secondWidth = subtitleWidth + gap + badgeWidth;
+    ctx.font = `700 ${noteSize}px ${FONT_FAMILY}`;
+    const noteWidth = note ? ctx.measureText(note).width : 0;
+    const naturalWidth = Math.max(titleWidth, secondWidth, noteWidth);
+    if (naturalWidth <= 0) return;
+
+    const maxWidth = Math.max(
+      1,
+      Math.min(imageWidth - margin * 2, imageWidth * (imageWidth < imageHeight ? 0.85 : 0.6)),
+    );
+    const fit = Math.min(1, Math.max(0.01, maxWidth / naturalWidth));
+    const titleHeight = title ? titleSize * 1.26 : 0;
+    const secondHeight = secondWidth ? secondSize + badgePadY * 2 + secondSize * 0.13 : 0;
+    const noteHeight = note ? noteSize * 1.18 : 0;
+    const height = (titleHeight + secondHeight + noteHeight) * fit;
+    let bottom = imageHeight - margin;
+    if (avoidBottomCardTop !== undefined && bottom > avoidBottomCardTop) {
+      const above = avoidBottomCardTop - em * 0.25;
+      if (above - height >= margin) bottom = above;
+    }
+
+    ctx.translate(imageWidth - margin, bottom);
+    ctx.scale(fit, fit);
+    let y = -(titleHeight + secondHeight + noteHeight);
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+    ctx.shadowBlur = Math.max(1, em * 0.09);
+    ctx.shadowOffsetY = em * 0.025;
+
+    if (title) {
+      ctx.font = `700 ${titleSize}px ${FONT_FAMILY}`;
+      ctx.fillText(title, 0, y + titleHeight / 2);
+      y += titleHeight;
+    }
+    if (secondWidth) {
+      ctx.font = `700 ${secondSize}px ${FONT_FAMILY}`;
+      const centerY = y + secondHeight / 2;
+      if (badge) {
+        const badgeHeight = secondSize + badgePadY * 2;
+        ctx.save();
+        ctx.shadowColor = "transparent";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.84)";
+        ctx.fillRect(-badgeWidth, centerY - badgeHeight / 2, badgeWidth, badgeHeight);
+        ctx.fillStyle = "#263238";
+        ctx.fillText(badge, -badgePadX, centerY);
+        ctx.restore();
+      }
+      if (subtitle) ctx.fillText(subtitle, -badgeWidth - gap, centerY);
+      y += secondHeight;
+    }
+    if (note) {
+      ctx.font = `700 ${noteSize}px ${FONT_FAMILY}`;
+      ctx.fillText(note, 0, y + noteHeight / 2);
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+/** 在已画好照片的画布上叠加信息卡和右下角文字；返回信息卡版式。 */
 export function drawWatermark(
   ctx: CanvasRenderingContext2D,
   imageWidth: number,
@@ -729,9 +865,14 @@ export function drawWatermark(
   timeText: string,
 ): CardLayout | null {
   const layout = layoutCard(ctx, template, timeText);
-  if (!layout) return null;
-  const em = cardEm(imageWidth, imageHeight, template.style.scale);
-  drawCard(ctx, layout, template.style, placeCard(imageWidth, imageHeight, layout, template.style, em), em);
+  let cardTop: number | undefined;
+  if (layout) {
+    const em = cardEm(imageWidth, imageHeight, template.style.scale);
+    const origin = placeCard(imageWidth, imageHeight, layout, template.style, em);
+    drawCard(ctx, layout, template.style, origin, em);
+    if (template.style.corner === "bottom-right") cardTop = origin.y;
+  }
+  drawCornerText(ctx, imageWidth, imageHeight, template.cornerText, cardTop);
   return layout;
 }
 
