@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "前端不用任何 Tauri JS API，只保留核心默认权限，尽量少暴露 IPC（方案第六节）",
+  "windows": ["*"],
+  "permissions": ["core:default"]
+}

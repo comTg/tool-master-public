@@ -43,6 +43,18 @@
 - **表格等宽内容**放进 `overflow-x-auto` 容器内单独横向滚动，页面主体不得出现横向滚动条。
 - 提交前在窄视口（≈360–414px）自测一遍。
 
+## 桌面端
+
+`desktop/` 是 Windows 桌面版（Tauri 2），规范见 [desktop/AGENTS.md](desktop/AGENTS.md)，方案见 [docs/desktop-tauri-plan.md](docs/desktop-tauri-plan.md)。它把 web 源码复制到暂存区后再改，**web 代码不用为它做任何事，也不能 import `desktop/` 下的文件**。
+
+桌面构建依赖下面这些 web 侧锚点。改到它们时桌面构建会报错并指出失效的规则，这是预期行为，按方案 3.3 同步即可，不影响 web 构建和部署：
+
+- `src/actions/navigation.ts`、`src/components/novel-editor/image-upload.ts` 的内容（桌面端有覆盖版，登记了原文件哈希）；
+- `src/app/layout.tsx` 里的 `<SpeedInsights />` 及其 import；
+- `next.config.js` 里 next-pwa 的那一行 `disable:`；
+- `/noprecache/models/` 模型路径前缀，以及 `scripts/fetch-bg-models.mjs` 里 `MODELS` 的写法；
+- `src/components/tool/whiteboard/Whiteboard.tsx` 里的 `<Tldraw` 和 tldraw 样式 import；升级 tldraw 时，`desktop/package.json` 里的 `@tldraw/assets` 要改成同一版本。
+
 ## 提交约定
 
 - 提交信息用中文、`feat:`/`fix:` 前缀（沿用现有 git 历史风格）。

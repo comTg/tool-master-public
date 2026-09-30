@@ -1,0 +1,43 @@
+[package]
+name = "tools-master"
+# 版本号以 desktop/package.json 为准（tauri.conf.json 的 version 指向它），这里不维护
+version = "0.0.0"
+description = "Tools Master 桌面版（Windows）"
+edition = "2021"
+rust-version = "1.77.2"
+publish = false
+
+[lib]
+name = "tools_master_lib"
+
+[features]
+# 验收专用：给 WebView2 打开 9222 远程调试端口，供 CDP 自动化验收（pnpm -C desktop build:win --verify）。
+# 发布包不启用。不能用 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS 环境变量代替：
+# WebView2 150 起宿主进程提权时会丢弃它，而且 wry 经 API 设的参数优先（方案第十一节）。
+verify-cdp = []
+
+# 锁定小版本：Tauri 2.12.0 发布不足 7 天，按 .npmrc 的 min-release-age 暂不采用（方案第十一节）。
+#
+# 带「只为锁版本」注释的几行代码里不直接用：tauri 用 ^ 依赖自己的内部 crate，但这些内部 crate
+# 跨小版本并不兼容。不锁的话，cargo 会给 tauri 2.11 配上 2.12 的 runtime / utils，tauri 自身编译失败。
+# 升级 Tauri 时这几行要一起改到同一代。
+[build-dependencies]
+tauri-build = { version = "=2.6.3", features = [] }
+tauri-codegen = "~2.6.3"   # 只为锁版本
+tauri-plugin = "~2.6.3"    # 只为锁版本（opener 插件的构建脚本用）
+
+[dependencies]
+tauri = { version = "=2.11.6", features = [] }
+tauri-plugin-opener = "=2.5.5"
+tauri-runtime = "~2.11.3"      # 只为锁版本
+tauri-runtime-wry = "~2.11.4"  # 只为锁版本
+tauri-utils = "~2.9.3"         # 只为锁版本
+tauri-macros = "~2.6.3"        # 只为锁版本
+
+# 壳体积优化；前端资源由 tauri 默认的 compression 特性以 brotli 压缩后嵌入
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

@@ -1,0 +1,130 @@
+//! Tools Master 桌面壳：只负责建窗口和导航策略，前端不用任何 Tauri JS API（见 desktop/AGENTS.md）。
+//!
+//! 导航策略（方案第六节）：
+//! - 外部 http(s) 链接：交给系统浏览器打开，应用内不跳转；
+//! - 同源页面新开窗口（如录屏页的 `window.open("/tool/video-transcoder")`）：另开一个应用窗口；
+//! - 其余新窗口（如 Markdown 导出 PDF 用的 `about:blank`）：放行，交给 WebView2 默认处理。
+//!
+//! 注意 wry 在没设 new-window 回调时会拒绝一切 `window.open`，所以这个回调不能省。
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use tauri::webview::NewWindowResponse;
+use tauri::{AppHandle, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_opener::OpenerExt;
+
+/// 新开应用窗口的序号，用来生成不重复的窗口 label
+static WINDOW_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+/// 应用自身页面。打包后 Windows 上是 http://tauri.localhost，macOS / Linux 上是 tauri://localhost；
+/// `tauri dev` 下前端由 CLI 内置的静态服务器托管（没配 devUrl 时它自己起一个，地址注入到 devUrl），
+/// 它的 origin 也算应用自身，否则开发时主窗口一加载就被当成外链拦掉。
+fn is_app_url(app: &AppHandle, url: &Url) -> bool {
+    let bundled = match url.scheme() {
+        "tauri" => url.host_str() == Some("localhost"),
+        "http" | "https" => url.host_str() == Some("tauri.localhost"),
+        _ => false,
+    };
+    bundled
+        || (cfg!(dev)
+            && app
+                .config()
+                .build
+                .dev_url
+                .as_ref()
+                .is_some_and(|dev_url| dev_url.origin() == url.origin()))
+}
+
+fn is_external_web_url(app: &AppHandle, url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https") && !is_app_url(app, url)
+}
+
+fn open_in_browser(app: &AppHandle, url: &Url) {
+    if let Err(error) = app.opener().open_url(url.as_str(), None::<&str>) {
+        eprintln!("用系统浏览器打开 {url} 失败：{error}");
+    }
+}
+
+/// 验收构建（feature `verify-cdp`）的 WebView2 启动参数：wry 的默认参数，外加远程调试端口与关掉后台节流
+/// （验收时窗口在断开的远程会话里，会被当成不可见）。设了这个就会替换掉 wry 的默认值，所以默认值要一起带上。
+/// 同一个 WebView2 环境里所有窗口的参数必须一致，所以每个窗口都用这一份。
+#[cfg(all(windows, feature = "verify-cdp"))]
+const VERIFY_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+    --autoplay-policy=no-user-gesture-required --remote-debugging-port=9222 \
+    --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling";
+
+/// 建一个应用窗口，所有窗口共用同一套导航策略
+fn build_window(app: &AppHandle, label: &str, url: WebviewUrl) -> tauri::Result<()> {
+    let navigation_app = app.clone();
+    let new_window_app = app.clone();
+    let builder = WebviewWindowBuilder::new(app, label, url);
+    #[cfg(all(windows, feature = "verify-cdp"))]
+    let builder = builder.additional_browser_args(VERIFY_BROWSER_ARGS);
+    builder
+        .title("Tools Master")
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(360.0, 480.0)
+        .center()
+        .on_navigation(move |url| {
+            if is_external_web_url(&navigation_app, url) {
+                open_in_browser(&navigation_app, url);
+                return false;
+            }
+            true
+        })
+        .on_new_window(move |url, _features| {
+            if is_external_web_url(&new_window_app, &url) {
+                open_in_browser(&new_window_app, &url);
+                NewWindowResponse::Deny
+            } else if is_app_url(&new_window_app, &url) {
+                open_app_window(&new_window_app, &url);
+                NewWindowResponse::Deny
+            } else {
+                NewWindowResponse::Allow
+            }
+        })
+        .build()?;
+    Ok(())
+}
+
+/// 同源页面另开一个应用窗口。
+///
+/// WebView2 默认弹出的窗口不走 Tauri 的资源处理，页面会打不开，所以拒绝原请求、自己建窗口。
+/// 调用方（录屏页）带了 noopener，本来就不需要拿回窗口句柄。
+fn open_app_window(app: &AppHandle, url: &Url) {
+    let mut path = url.path().trim_start_matches('/').to_string();
+    if let Some(query) = url.query() {
+        path.push('?');
+        path.push_str(query);
+    }
+    if let Some(fragment) = url.fragment() {
+        path.push('#');
+        path.push_str(fragment);
+    }
+    let label = format!("window-{}", WINDOW_SEQ.fetch_add(1, Ordering::Relaxed) + 1);
+    let app = app.clone();
+    // 在别的线程里建窗口：在 webview 的事件回调里同步建 webview 可能死锁（见 WebviewBuilder::new 的文档）
+    std::thread::spawn(move || {
+        if let Err(error) = build_window(&app, &label, WebviewUrl::App(path.into())) {
+            eprintln!("打开新窗口失败：{error}");
+        }
+    });
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        // 关掉 opener 默认注入的链接点击拦截脚本：它会 preventDefault 后走 IPC 打开链接，
+        // 而前端没有开放任何 IPC 权限（capabilities 只有 core:default），结果是链接点了没反应，
+        // 连同源的 target=_blank 链接也会被它拦下。外链统一由上面的导航回调在 Rust 侧处理。
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
+        .setup(|app| {
+            build_window(app.handle(), "main", WebviewUrl::default())?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("启动 Tools Master 失败");
+}

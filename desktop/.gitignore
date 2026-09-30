@@ -1,0 +1,6 @@
+# 构建产物，随时可删（pnpm -C desktop clean），见 AGENTS.md「目录约定」
+.stage/
+dist/
+node_modules/
+src-tauri/target/
+src-tauri/gen/

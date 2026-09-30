@@ -1,0 +1,17 @@
+{
+  "name": "tool-master-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tools Master 的 Windows 桌面版（Tauri 2），规范见 AGENTS.md",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "dev": "tauri dev",
+    "build:win": "node scripts/build-win.mjs",
+    "clean": "node scripts/clean.mjs",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.11.5",
+    "@tldraw/assets": "3.11.1"
+  }
+}
