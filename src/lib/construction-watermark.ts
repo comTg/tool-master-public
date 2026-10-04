@@ -291,11 +291,14 @@ export function normalizeTemplate(raw: unknown): WatermarkTemplate | null {
 // 拍摄时间
 // ---------------------------------------------------------------------------
 
-export type PhotoTimeSource = "exif" | "file";
+export type PhotoTimeSource = "exif" | "file" | "paste";
 
 export interface PhotoTime {
   date: Date;
-  /** exif = 照片自带的拍摄时间；file = 没有 EXIF（截图、微信转发过的图），退回文件修改时间 */
+  /**
+   * exif = 照片自带的拍摄时间；file = 没有 EXIF（截图、微信转发过的图），退回文件修改时间；
+   * paste = 从剪贴板粘贴的截图 / 复制的图片，只有像素没有文件信息，用粘贴时刻
+   */
   source: PhotoTimeSource;
 }
 
@@ -323,10 +326,11 @@ export function formatPhotoTime(date: Date, format: TimeFormat): string {
 const EXIF_TIME_TAGS = ["DateTimeOriginal", "CreateDate", "ModifyDate"];
 
 /**
- * 读取照片的拍摄时间：EXIF 原始拍摄时间 → 数字化时间 → 修改时间，都没有就用文件修改时间。
+ * 读取照片的拍摄时间：EXIF 原始拍摄时间 → 数字化时间 → 修改时间；都没有时，
+ * 剪贴板粘贴来的图片（给了 pastedAt）用粘贴时刻，其余用文件修改时间。
  * EXIF 时间不带时区，exifr 按本地时间还原成 Date，再用本地字段格式化，显示的就是相机上的钟点。
  */
-export async function readPhotoTime(file: File): Promise<PhotoTime> {
+export async function readPhotoTime(file: File, pastedAt?: Date): Promise<PhotoTime> {
   try {
     const tags = (await exifr.parse(file, EXIF_TIME_TAGS)) as Record<string, unknown> | undefined;
     for (const key of EXIF_TIME_TAGS) {
@@ -336,6 +340,7 @@ export async function readPhotoTime(file: File): Promise<PhotoTime> {
   } catch {
     // 没有 EXIF 或格式不支持，走下面的兜底
   }
+  if (pastedAt) return { date: pastedAt, source: "paste" };
   return { date: new Date(file.lastModified || Date.now()), source: "file" };
 }
 

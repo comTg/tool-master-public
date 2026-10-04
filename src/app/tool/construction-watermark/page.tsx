@@ -6,7 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { copyImageToClipboard } from "@/lib/clipboard-image";
+import { useWindowContext } from "@/components/workspace/WindowContext";
+import {
+  buildFileName,
+  copyImageToClipboard,
+  extractImagesFromDataTransfer,
+  readImagesFromClipboard,
+} from "@/lib/clipboard-image";
 import {
   CARD_CORNERS,
   CORNER_TEXT_LIMITS,
@@ -21,6 +27,7 @@ import {
   MAX_VALUE_LENGTH,
   type OutputFormat,
   type PhotoTime,
+  type PhotoTimeSource,
   type PreviewSource,
   STYLE_RANGES,
   THEME_SWATCHES,
@@ -52,6 +59,7 @@ import {
   ArrowDown,
   ArrowUp,
   Camera,
+  ClipboardPaste,
   Clock,
   Copy,
   Download,
@@ -65,7 +73,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 interface PhotoItem {
@@ -81,6 +89,12 @@ const MAX_PHOTOS = 50;
 const PREVIEW_MAX_SIDE = 1600;
 /** 时间格式下拉里的示例时刻 */
 const SAMPLE_TIME = new Date(2026, 8, 28, 16, 20, 47);
+/** 预览上方说明当前照片的时间从哪来：粘贴的截图没有拍摄时间，要让人知道那是粘贴时刻 */
+const TIME_SOURCE_HINT: Record<PhotoTimeSource, string> = {
+  exif: "时间取自照片 EXIF",
+  file: "照片无 EXIF，时间用文件修改时间",
+  paste: "粘贴的图片不带拍摄时间，用粘贴时刻",
+};
 
 function photoKey(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
@@ -88,6 +102,11 @@ function photoKey(file: File): string {
 
 function isImageFile(file: File): boolean {
   return file.type.startsWith("image/") || /\.(jpe?g|png|webp|bmp|gif|avif|heic|heif)$/i.test(file.name);
+}
+
+/** 截图、「复制图片」进剪贴板的只是位图：浏览器统一叫它 image.png，主动读剪贴板拿到的连名字都没有 */
+function isClipboardBitmap(blob: Blob): boolean {
+  return !(blob instanceof File) || /^(image\.\w+)?$/i.test(blob.name);
 }
 
 function decodeErrorMessage(file: File, error: unknown): string {
@@ -123,7 +142,11 @@ export default function ConstructionWatermarkPage() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [canCapture, setCanCapture] = useState(false);
+  const [canReadClipboard, setCanReadClipboard] = useState(false);
+  const [pasting, setPasting] = useState(false);
   const [focusRowId, setFocusRowId] = useState<string | null>(null);
+  // 工作台里同一 React 树可能挂着多个工具，只有本窗口激活时才接整页的粘贴
+  const { isActive } = useWindowContext();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backdropRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -140,6 +163,8 @@ export default function ConstructionWatermarkPage() {
     setNow(new Date());
     // 触屏设备才给「拍照」按钮：桌面浏览器忽略 capture，按钮会变成重复的「选择照片」
     setCanCapture(window.matchMedia?.("(pointer: coarse)").matches ?? false);
+    // 能主动读剪贴板才给「粘贴图片」按钮（手机上没有 ⌘V 可按）；不支持时照样能直接按 Ctrl+V
+    setCanReadClipboard(typeof navigator.clipboard?.read === "function");
     setHydrated(true);
   }, []);
 
@@ -199,7 +224,8 @@ export default function ConstructionWatermarkPage() {
     drawWatermark(ctx, base.width, base.height, template, timeText);
   }, [template, preview, timeText, hydrated]);
 
-  const addFiles = async (candidates: File[]) => {
+  // 只读 ref 和 setter，引用保持稳定，整页的粘贴监听不必每次渲染都重挂。返回实际新增的张数
+  const addFiles = useCallback(async (candidates: File[], pastedAt?: Date) => {
     const images = candidates.filter(isImageFile);
     if (images.length < candidates.length) toast.warning("已忽略非图片文件");
     const known = new Set(photosRef.current.map((item) => item.id));
@@ -207,17 +233,76 @@ export default function ConstructionWatermarkPage() {
     const room = Math.max(0, MAX_PHOTOS - photosRef.current.length);
     if (fresh.length > room) toast.warning(`一次最多处理 ${MAX_PHOTOS} 张照片`);
     const accepted = fresh.slice(0, room);
-    if (!accepted.length) return;
+    if (!accepted.length) return 0;
     const items = await Promise.all(
       accepted.map(async (file) => ({
         id: photoKey(file),
         file,
         url: URL.createObjectURL(file),
-        time: await readPhotoTime(file),
+        time: await readPhotoTime(file, pastedAt),
       })),
     );
     setPhotos((prev) => [...prev, ...items.filter((item) => !prev.some((existing) => existing.id === item.id))]);
     setActiveId(items[0].id);
+    return items.length;
+  }, []);
+
+  const addPasted = useCallback(
+    async (blobs: Blob[]) => {
+      let added: number;
+      if (blobs.some(isClipboardBitmap)) {
+        // 位图没有文件信息：起个带粘贴时刻的名字，免得导出一串 image-水印-N.jpg；读不到 EXIF 时间就用粘贴时刻
+        const at = new Date();
+        const files = blobs.map(
+          (blob, index) =>
+            new File([blob], buildFileName(blob.type, at, index), { type: blob.type, lastModified: at.getTime() }),
+        );
+        added = await addFiles(files, at);
+      } else {
+        // 从资源管理器 / 访达复制的图片文件带着原名和 EXIF，跟拖进来的文件一样处理
+        added = await addFiles(blobs.filter((blob): blob is File => blob instanceof File));
+      }
+      // 粘贴没有按钮可看，新图又可能在视野外（窄屏预览在页面顶部），给个明确反馈
+      if (added) toast.success(`已粘贴 ${added} 张图片`);
+    },
+    [addFiles],
+  );
+
+  // Ctrl+V / ⌘V 直接粘贴截图或复制的图片，不用先存成文件
+  useEffect(() => {
+    if (!isActive) return;
+    const onPaste = (event: ClipboardEvent) => {
+      const data = event.clipboardData;
+      if (!data) return;
+      const target = event.target as HTMLElement | null;
+      const editing = Boolean(target?.closest?.("input, textarea, [contenteditable='true']"));
+      // 输入框里照常粘文字；剪贴板里没有文字时输入框本来就接不住，才当作添加照片——
+      // 截完图切回浏览器，焦点常常还停在刚才填的输入框里
+      if (editing && data.getData("text/plain").trim()) return;
+      const { blobs, remoteUrls } = extractImagesFromDataTransfer(data);
+      if (blobs.length) {
+        event.preventDefault();
+        void addPasted(blobs);
+      } else if (remoteUrls.length) {
+        toast.info("剪贴板里只有图片链接，请在原页面右键「复制图片」后再粘贴");
+      }
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [isActive, addPasted]);
+
+  const pasteFromClipboard = async () => {
+    setPasting(true);
+    try {
+      const { blobs, remoteUrls } = await readImagesFromClipboard();
+      if (blobs.length) await addPasted(blobs);
+      else if (remoteUrls.length) toast.info("剪贴板里只有图片链接，请在原页面右键「复制图片」后再试");
+      else toast.info("剪贴板里没有图片");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "读取剪贴板失败");
+    } finally {
+      setPasting(false);
+    }
   };
 
   const removePhoto = (id: string) => {
@@ -392,7 +477,7 @@ export default function ConstructionWatermarkPage() {
 
   const previewInfo = activePhoto
     ? `${preview?.id === activePhoto.id ? `${preview.source.width}×${preview.source.height} · ` : ""}${
-        activePhoto.time.source === "exif" ? "时间取自照片 EXIF" : "照片无 EXIF，时间用文件修改时间"
+        TIME_SOURCE_HINT[activePhoto.time.source]
       }`
     : "示例底图";
 
@@ -489,7 +574,8 @@ export default function ConstructionWatermarkPage() {
                 </div>
               ) : (
                 <p className="text-[11px] leading-4 text-muted-foreground">
-                  现在是示例底图。选择或拖入照片（可多选，最多 {MAX_PHOTOS} 张），每张照片会填上它自己的拍摄时间。
+                  现在是示例底图。选择或拖入照片（可多选，最多 {MAX_PHOTOS} 张），也可以按 Ctrl+V / ⌘V
+                  粘贴截图和复制的图片；每张照片会填上它自己的拍摄时间。
                 </p>
               )}
 
@@ -507,6 +593,18 @@ export default function ConstructionWatermarkPage() {
                   <Button size="sm" variant="outline" onClick={() => cameraInputRef.current?.click()} disabled={busy}>
                     <Camera className="size-4" />
                     拍照
+                  </Button>
+                )}
+                {canReadClipboard && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    title="读取剪贴板里的截图或复制的图片，也可以直接按 Ctrl+V / ⌘V"
+                    onClick={() => void pasteFromClipboard()}
+                    disabled={busy || pasting}
+                  >
+                    {pasting ? <Loader2 className="size-4 animate-spin" /> : <ClipboardPaste className="size-4" />}
+                    粘贴图片
                   </Button>
                 )}
                 {photos.length > 0 && (
