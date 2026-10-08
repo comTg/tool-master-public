@@ -14,12 +14,14 @@ import {
   readImagesFromClipboard,
 } from "@/lib/clipboard-image";
 import {
-  CARD_CORNERS,
+  CARD_POSITIONS,
   CORNER_TEXT_LIMITS,
+  CORNER_TEXT_SCALE,
   type CardStyle,
   type CornerText,
   DEFAULT_STYLE,
   DEFAULT_TEMPLATE,
+  type ElementAnchor,
   type InfoRow,
   MAX_LABEL_LENGTH,
   MAX_ROWS,
@@ -28,20 +30,25 @@ import {
   type OutputFormat,
   type PhotoTime,
   type PhotoTimeSource,
+  type Placement,
   type PreviewSource,
+  type Rect,
   STYLE_RANGES,
   THEME_SWATCHES,
   TIME_FORMAT_LIST,
   type TimeFormat,
+  type WatermarkElement,
   type WatermarkTemplate,
   buildOutputName,
   createPreviewSource,
   createRow,
   createSampleBackdrop,
-  drawWatermark,
+  drawWatermarkScene,
   formatPhotoTime,
+  layoutWatermark,
   readPhotoTime,
   renderWatermarkedPhoto,
+  transformElement,
 } from "@/lib/construction-watermark";
 import {
   type SavedTemplate,
@@ -96,6 +103,63 @@ const TIME_SOURCE_HINT: Record<PhotoTimeSource, string> = {
   paste: "粘贴的图片不带拍摄时间，用粘贴时刻",
 };
 
+const ELEMENT_LABEL: Record<WatermarkElement, string> = { card: "信息卡", cornerText: "右下角文字" };
+
+type FrameHandle = "nw" | "ne" | "sw" | "se";
+
+/** 四角把手在元素里的相对位置；拖哪个角，对角就固定不动 */
+const FRAME_HANDLES: { key: FrameHandle; u: number; v: number; cursor: string }[] = [
+  { key: "nw", u: 0, v: 0, cursor: "cursor-nwse-resize" },
+  { key: "ne", u: 1, v: 0, cursor: "cursor-nesw-resize" },
+  { key: "sw", u: 0, v: 1, cursor: "cursor-nesw-resize" },
+  { key: "se", u: 1, v: 1, cursor: "cursor-nwse-resize" },
+];
+
+/** 按下后挪动不到这么多屏幕像素算轻点：只选中、不改位置，免得点一下就把没拖过的右下角文字变成手动位置 */
+const DRAG_THRESHOLD = 4;
+
+/** 预览上一次拖动 / 缩放手势的起点。坐标都是预览底图的像素 */
+interface FrameGesture {
+  /** tap = 按在空白处：没挪动就抬起则取消选中；期间第二根手指落下，转成对选中元素的双指缩放 */
+  mode: "tap" | "move" | "resize" | "pinch";
+  element: WatermarkElement | null;
+  handle: FrameHandle | null;
+  startRect: Rect;
+  startScale: number;
+  startClient: { x: number; y: number };
+  startPoint: { x: number; y: number };
+  moved: boolean;
+  /** 双指：起始间距，以及两指中点在元素里的相对位置 */
+  pinch: { distance: number; u: number; v: number } | null;
+  /** 手势开始时底图的尺寸：中途换了照片，起点就作废 */
+  imageWidth: number;
+  imageHeight: number;
+}
+
+function elementScale(template: WatermarkTemplate, element: WatermarkElement): number {
+  return element === "card" ? template.style.scale : template.cornerText.scale;
+}
+
+/** 滚轮、加减键缩放：和滑杆一样只改大小、不改位置比例，元素按自己所在的位置就地缩放（贴角的仍然贴角） */
+function rescaleElement(
+  template: WatermarkTemplate,
+  element: WatermarkElement,
+  next: (scale: number) => number,
+): WatermarkTemplate {
+  const clamp = (value: number, range: { min: number; max: number }) => Math.min(range.max, Math.max(range.min, value));
+  return element === "card"
+    ? { ...template, style: { ...template.style, scale: clamp(next(template.style.scale), STYLE_RANGES.scale) } }
+    : {
+        ...template,
+        cornerText: { ...template.cornerText, scale: clamp(next(template.cornerText.scale), CORNER_TEXT_SCALE) },
+      };
+}
+
+/** 拖到角上时比例会被夹成精确的 0 / 1，直接比较就能认出是哪个角 */
+function samePlacement(a: Placement, b: Placement): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
 function photoKey(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
@@ -147,11 +211,16 @@ export default function ConstructionWatermarkPage() {
   const [focusRowId, setFocusRowId] = useState<string | null>(null);
   // 工作台里同一 React 树可能挂着多个工具，只有本窗口激活时才接整页的粘贴
   const { isActive } = useWindowContext();
+  // 预览上选中的水印元素：显示四角把手；触屏上整块预览改由手势接管（双指缩放），不再滚动页面
+  const [selected, setSelected] = useState<WatermarkElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const backdropRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const photosRef = useRef<PhotoItem[]>([]);
+  /** 按在预览上的指针（屏幕坐标），双指缩放要两根一起看 */
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const gestureRef = useRef<FrameGesture | null>(null);
 
   const { style } = template;
   const hasAutoTime = template.rows.some((row) => row.autoTime);
@@ -210,19 +279,245 @@ export default function ConstructionWatermarkPage() {
   const timeFor = (date: Date | null | undefined) => (date ? formatPhotoTime(date, style.timeFormat) : "");
   const timeText = timeFor(activePhoto?.time.date ?? now);
 
+  // 示例底图和量字用的画布只能在浏览器里建
+  const backdrop = useMemo(() => (hydrated ? createSampleBackdrop() : null), [hydrated]);
+  const measureCtx = useMemo(() => (hydrated ? document.createElement("canvas").getContext("2d") : null), [hydrated]);
+  const base = preview?.source.canvas ?? backdrop;
+  // 排版在渲染时算好：画布按它画、拖动框按它摆，两者永远对得上
+  const scene = useMemo(
+    () => (base && measureCtx ? layoutWatermark(measureCtx, base.width, base.height, template, timeText) : null),
+    [base, measureCtx, template, timeText],
+  );
+  // 选中的元素被关掉（如右下角文字停用、信息卡内容清空）后自然不再算选中
+  const activeElement = selected && scene?.[selected] ? selected : null;
+
   // 预览：参数一变就在缩小的位图上重画一遍，画法与导出完全相同
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !hydrated) return;
-    if (!backdropRef.current) backdropRef.current = createSampleBackdrop();
-    const base = preview?.source.canvas ?? backdropRef.current;
+    if (!canvas || !base || !scene) return;
     canvas.width = base.width;
     canvas.height = base.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(base, 0, 0);
-    drawWatermark(ctx, base.width, base.height, template, timeText);
-  }, [template, preview, timeText, hydrated]);
+    drawWatermarkScene(ctx, scene, template.style);
+  }, [base, scene, template.style]);
+
+  // ---- 预览上直接拖动、缩放水印。改的是模板参数，对所有照片生效 ----
+
+  /** 屏幕坐标 → 预览底图像素（画布被 CSS 缩放显示，按它的可视矩形换算） */
+  const toImagePoint = (clientX: number, clientY: number) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!base || !rect?.width || !rect.height) return null;
+    return {
+      x: ((clientX - rect.left) * base.width) / rect.width,
+      y: ((clientY - rect.top) * base.height) / rect.height,
+    };
+  };
+
+  const elementRect = (element: WatermarkElement): Rect | null =>
+    (element === "card" ? scene?.card?.rect : scene?.cornerText?.rect) ?? null;
+
+  const transform = (element: WatermarkElement, scale: number, anchor: ElementAnchor) => {
+    if (!base || !scene || !measureCtx) return;
+    setTemplate((prev) => transformElement(measureCtx, base.width, base.height, prev, scene, element, scale, anchor));
+  };
+
+  const deselect = () => {
+    setSelected(null);
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && stageRef.current?.contains(focused)) focused.blur();
+  };
+
+  const onStagePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const point = toImagePoint(event.clientX, event.clientY);
+    if (!base || !point) return;
+    const pointers = pointersRef.current;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    if (pointers.size === 2) {
+      // 第二根手指：对正在拖的、或已选中的元素做双指缩放，两指不必都按在元素上
+      const element = gestureRef.current?.element ?? activeElement;
+      const rect = element && elementRect(element);
+      const [a, b] = [...pointers.values()].map((item) => toImagePoint(item.x, item.y));
+      if (!element || !rect || !a || !b) {
+        gestureRef.current = null;
+        return;
+      }
+      const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      gestureRef.current = {
+        mode: "pinch",
+        element,
+        handle: null,
+        startRect: rect,
+        startScale: elementScale(template, element),
+        startClient: { x: event.clientX, y: event.clientY },
+        startPoint: center,
+        moved: true,
+        pinch: {
+          distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+          u: (center.x - rect.x) / rect.width,
+          v: (center.y - rect.y) / rect.height,
+        },
+        imageWidth: base.width,
+        imageHeight: base.height,
+      };
+      setSelected(element);
+      return;
+    }
+    if (pointers.size > 2) return;
+
+    const target = event.target as HTMLElement;
+    const frame = target.closest<HTMLElement>("[data-element]");
+    const element = (frame?.dataset.element as WatermarkElement | undefined) ?? null;
+    const rect = element && elementRect(element);
+    const handle = (target.closest<HTMLElement>("[data-handle]")?.dataset.handle as FrameHandle | undefined) ?? null;
+    if (frame && element && rect) {
+      // 鼠标按下的默认行为会改焦点、拖出文字选区；拦掉后手动把焦点给拖动框，方向键微调要用
+      event.preventDefault();
+      frame.focus({ preventScroll: true });
+      setSelected(element);
+    }
+    gestureRef.current = {
+      mode: !rect ? "tap" : handle ? "resize" : "move",
+      element: rect ? element : null,
+      handle,
+      startRect: rect ?? { x: 0, y: 0, width: 0, height: 0 },
+      startScale: element ? elementScale(template, element) : 1,
+      startClient: { x: event.clientX, y: event.clientY },
+      startPoint: point,
+      moved: false,
+      pinch: null,
+      imageWidth: base.width,
+      imageHeight: base.height,
+    };
+  };
+
+  const onStagePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const pointers = pointersRef.current;
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const gesture = gestureRef.current;
+    if (!gesture || !base) return;
+    if (gesture.imageWidth !== base.width || gesture.imageHeight !== base.height) {
+      gestureRef.current = null;
+      return;
+    }
+    if (!gesture.moved) {
+      const distance = Math.hypot(event.clientX - gesture.startClient.x, event.clientY - gesture.startClient.y);
+      if (distance < DRAG_THRESHOLD) return;
+      gesture.moved = true;
+    }
+    const { element, startRect } = gesture;
+    if (!element || gesture.mode === "tap") return;
+
+    if (gesture.mode === "pinch") {
+      const [a, b] = [...pointers.values()].map((item) => toImagePoint(item.x, item.y));
+      if (!a || !b || !gesture.pinch) return;
+      const { distance, u, v } = gesture.pinch;
+      const scale = gesture.startScale * ((Math.hypot(a.x - b.x, a.y - b.y) || 1) / distance);
+      transform(element, scale, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, u, v });
+      return;
+    }
+    const point = toImagePoint(event.clientX, event.clientY);
+    if (!point) return;
+    if (gesture.mode === "move") {
+      transform(element, gesture.startScale, {
+        x: startRect.x + point.x - gesture.startPoint.x,
+        y: startRect.y + point.y - gesture.startPoint.y,
+        u: 0,
+        v: 0,
+      });
+      return;
+    }
+    // 拖把手：对角固定；新尺寸取指针在「固定角 → 把手角」对角线上的投影，相对按下时的投影算倍数，起手不跳
+    const handle = FRAME_HANDLES.find((item) => item.key === gesture.handle);
+    if (!handle) return;
+    const fixed = { u: 1 - handle.u, v: 1 - handle.v };
+    const fx = startRect.x + fixed.u * startRect.width;
+    const fy = startRect.y + fixed.v * startRect.height;
+    const dx = (handle.u - fixed.u) * startRect.width;
+    const dy = (handle.v - fixed.v) * startRect.height;
+    const reach = (p: { x: number; y: number }) => (p.x - fx) * dx + (p.y - fy) * dy;
+    // 元素极小、又按在把手热区外沿时，按下点的投影可能接近 0，给个下限免得一动就放大几十倍
+    const startReach = Math.max(reach(gesture.startPoint), (dx * dx + dy * dy) / 4);
+    transform(element, gesture.startScale * (reach(point) / startReach), { x: fx, y: fy, ...fixed });
+  };
+
+  const onStagePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    const pointers = pointersRef.current;
+    if (!pointers.delete(event.pointerId)) return;
+    const gesture = gestureRef.current;
+    if (pointers.size > 0) {
+      // 双指松开一根就结束缩放；剩下那根抬起前不再改动，免得松手时顺带平移一下
+      if (gesture?.mode === "pinch") gestureRef.current = null;
+      return;
+    }
+    gestureRef.current = null;
+    if (gesture?.mode === "tap" && !gesture.moved && event.type === "pointerup") deselect();
+  };
+
+  const onFrameKeyDown = (element: WatermarkElement, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const rect = elementRect(element);
+    if (!base || !rect) return;
+    const arrows: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const arrow = arrows[event.key];
+    if (arrow) {
+      event.preventDefault();
+      // 一步是短边的 0.5%，按住 Shift 走十倍
+      const step = Math.min(base.width, base.height) * (event.shiftKey ? 0.05 : 0.005);
+      transform(element, elementScale(template, element), {
+        x: rect.x + arrow[0] * step,
+        y: rect.y + arrow[1] * step,
+        u: 0,
+        v: 0,
+      });
+    } else if (["+", "=", "-", "_"].includes(event.key)) {
+      event.preventDefault();
+      const delta = event.key === "-" || event.key === "_" ? -0.05 : 0.05;
+      setTemplate((prev) => rescaleElement(prev, element, (scale) => scale + delta));
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      deselect();
+    }
+  };
+
+  // Ctrl / ⌘ + 滚轮缩放，触控板双指捏合在浏览器里也是这个事件；普通滚轮照常滚动页面。
+  // React 的 onWheel 是 passive 的，拦不住浏览器缩放整页，只能原生 non-passive 监听
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      const frame = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-element]");
+      const element = (frame?.dataset.element as WatermarkElement | undefined) ?? activeElement;
+      if (!element) return;
+      event.preventDefault();
+      // 鼠标滚轮一格的 deltaY 比触控板捏合大得多，夹一下免得一格跳太多
+      const delta = Math.max(-25, Math.min(25, event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY));
+      setSelected(element);
+      setTemplate((prev) => rescaleElement(prev, element, (scale) => scale * Math.exp(-delta * 0.01)));
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [activeElement]);
+
+  // 点到预览以外就取消选中。iOS 上点空白处不会让拖动框失焦，不能只靠 blur
+  useEffect(() => {
+    if (!activeElement) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!stageRef.current?.contains(event.target as Node)) setSelected(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [activeElement]);
 
   // 只读 ref 和 setter，引用保持稳定，整页的粘贴监听不必每次渲染都重挂。返回实际新增的张数
   const addFiles = useCallback(async (candidates: File[], pastedAt?: Date) => {
@@ -490,7 +785,8 @@ export default function ConstructionWatermarkPage() {
             工程记录水印
           </h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            给现场照片加施工记录信息卡及右下角文字，内容可存成模板，拍摄时间自动读取 EXIF，纯浏览器本地处理不上传
+            给现场照片加施工记录信息卡及右下角文字，可在预览上拖动、缩放，内容可存成模板，拍摄时间自动读取
+            EXIF，纯浏览器本地处理不上传
           </p>
         </div>
 
@@ -519,17 +815,52 @@ export default function ConstructionWatermarkPage() {
                   dragging && "border-primary ring-2 ring-primary/30",
                 )}
               >
-                <canvas
-                  ref={canvasRef}
-                  aria-label="水印效果预览"
-                  className="block h-auto max-h-[70vh] w-auto max-w-full"
-                />
+                {/* 拖动框叠在画布上，位置按底图像素折成百分比：画布怎么缩放显示都对得上 */}
+                <div
+                  ref={stageRef}
+                  onPointerDown={onStagePointerDown}
+                  onPointerMove={onStagePointerMove}
+                  onPointerUp={onStagePointerEnd}
+                  onPointerCancel={onStagePointerEnd}
+                  className={cn("relative max-w-full", activeElement && "touch-none")}
+                >
+                  <canvas
+                    ref={canvasRef}
+                    aria-label="水印效果预览"
+                    className="block h-auto max-h-[70vh] w-auto max-w-full"
+                  />
+                  {base &&
+                    scene &&
+                    (["card", "cornerText"] as const).map((element) => {
+                      const rect = element === "card" ? scene.card?.rect : scene.cornerText?.rect;
+                      if (!rect) return null;
+                      return (
+                        <ElementFrame
+                          key={element}
+                          element={element}
+                          rect={rect}
+                          imageWidth={base.width}
+                          imageHeight={base.height}
+                          selected={activeElement === element}
+                          onFocus={() => setSelected(element)}
+                          onBlur={(event) => {
+                            if (!stageRef.current?.contains(event.relatedTarget as Node | null)) setSelected(null);
+                          }}
+                          onKeyDown={(event) => onFrameKeyDown(element, event)}
+                        />
+                      );
+                    })}
+                </div>
                 {dragging && (
                   <div className="absolute inset-0 flex items-center justify-center bg-primary/10 text-sm font-medium text-primary">
                     松开即可添加照片
                   </div>
                 )}
               </div>
+              <p className="text-[11px] leading-4 text-muted-foreground">
+                在预览上拖动信息卡或右下角文字可改位置，拖四角、双指捏合或 Ctrl / ⌘ + 滚轮可缩放
+                <span className="hidden md:inline">，选中后方向键微调</span>；位置和大小对所有照片生效。
+              </p>
 
               {photos.length > 0 ? (
                 <div className="flex min-w-0 items-center gap-2">
@@ -840,7 +1171,7 @@ export default function ConstructionWatermarkPage() {
                 </div>
               </div>
               <p className="text-[11px] leading-4 text-muted-foreground">
-                仿照示例分为三行：大标题、普通文字加浅色底短语、小字附注。留空的部分不显示。
+                仿照示例分为三行：大标题、普通文字加浅色底短语、小字附注。留空的部分不显示。默认贴右下角、与信息卡重叠时自动挪到卡片上方，也可以在预览上拖到别处。
               </p>
               <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="min-w-0">
@@ -894,13 +1225,20 @@ export default function ConstructionWatermarkPage() {
               </div>
               <NumField
                 label="右下角文字大小"
-                min={0.5}
-                max={2}
-                step={0.05}
+                {...CORNER_TEXT_SCALE}
                 value={template.cornerText.scale}
                 display={`${Math.round(template.cornerText.scale * 100)}%`}
                 onChange={(scale) => patchCornerText({ scale })}
               />
+              {template.cornerText.position && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-muted-foreground">已在预览上拖到别处，不再自动避让信息卡</span>
+                  <Button variant="outline" size="sm" onClick={() => patchCornerText({ position: null })}>
+                    <RotateCcw className="size-4" />
+                    放回右下角
+                  </Button>
+                </div>
+              )}
             </Card>
 
             <Card className="gap-3 p-3 sm:p-4">
@@ -935,22 +1273,30 @@ export default function ConstructionWatermarkPage() {
                 </div>
               </div>
               <div className="min-w-0">
-                <span className="text-xs text-muted-foreground">位置</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">位置</span>
+                  {!CARD_POSITIONS.some((item) => samePlacement(item.position, style.position)) && (
+                    <span className="text-[11px] text-muted-foreground">已在预览上拖动调整</span>
+                  )}
+                </div>
                 <div className="mt-2 grid grid-cols-4 gap-2">
-                  {CARD_CORNERS.map((corner) => (
-                    <button
-                      key={corner.key}
-                      type="button"
-                      aria-pressed={style.corner === corner.key}
-                      onClick={() => patchStyle({ corner: corner.key })}
-                      className={cn(
-                        "min-h-9 rounded-md border px-2 text-xs transition-colors",
-                        style.corner === corner.key ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted/60",
-                      )}
-                    >
-                      {corner.label}
-                    </button>
-                  ))}
+                  {CARD_POSITIONS.map((item) => {
+                    const active = samePlacement(item.position, style.position);
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => patchStyle({ position: item.position })}
+                        className={cn(
+                          "min-h-9 rounded-md border px-2 text-xs transition-colors",
+                          active ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted/60",
+                        )}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
               <NumField
@@ -1001,13 +1347,78 @@ export default function ConstructionWatermarkPage() {
                 </div>
               )}
               <p className="text-[11px] leading-4 text-muted-foreground">
-                大小按照片短边等比换算：横图、竖图、不同分辨率的照片上，卡片占画面的比例都一样。
+                大小按照片短边等比换算、位置按比例记录：横图、竖图、不同分辨率的照片上，卡片占画面的比例和相对位置都一样。
               </p>
             </Card>
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * 预览上盖在水印元素上的拖动框。手势统一由外层预览接管（这里只标 data-element / data-handle），
+ * 自己只负责外观、焦点和键盘：选中后显示四角把手。
+ */
+function ElementFrame({
+  element,
+  rect,
+  imageWidth,
+  imageHeight,
+  selected,
+  onFocus,
+  onBlur,
+  onKeyDown,
+}: {
+  element: WatermarkElement;
+  rect: Rect;
+  imageWidth: number;
+  imageHeight: number;
+  selected: boolean;
+  onFocus: () => void;
+  onBlur: (event: React.FocusEvent<HTMLButtonElement>) => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
+}) {
+  const percent = (value: number, total: number) => `${(value / total) * 100}%`;
+  return (
+    <button
+      type="button"
+      data-element={element}
+      aria-label={`${ELEMENT_LABEL[element]}：拖动改位置，拖四角缩放；选中后方向键微调，加减号缩放`}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      onKeyDown={onKeyDown}
+      className={cn(
+        "absolute cursor-move touch-none select-none rounded-[3px] outline-none",
+        // 照片明暗不定：白线外再描一圈半透明黑，深浅底上都看得清
+        selected
+          ? "shadow-[0_0_0_1.5px_#fff,0_0_0_3px_rgba(0,0,0,0.4)]"
+          : "hover:shadow-[0_0_0_1px_rgba(255,255,255,0.9),0_0_0_2px_rgba(0,0,0,0.3)]",
+      )}
+      style={{
+        left: percent(rect.x, imageWidth),
+        top: percent(rect.y, imageHeight),
+        width: percent(rect.width, imageWidth),
+        height: percent(rect.height, imageHeight),
+      }}
+    >
+      {selected &&
+        FRAME_HANDLES.map((handle) => (
+          // 看得见的方块只有 10px，热区放大到 28px，触屏 40px
+          <span
+            key={handle.key}
+            data-handle={handle.key}
+            className={cn(
+              "absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center [@media(pointer:coarse)]:size-10",
+              handle.cursor,
+            )}
+            style={{ left: `${handle.u * 100}%`, top: `${handle.v * 100}%` }}
+          >
+            <span className="size-2.5 rounded-[2px] border border-black/50 bg-white shadow-sm" />
+          </span>
+        ))}
+    </button>
   );
 }
 

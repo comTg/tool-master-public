@@ -17,12 +17,21 @@
 // em = 图片短边 × EM_PER_SHORT_SIDE × scale：横图竖图、大图小图上卡片占画面的比例一致。
 // 排版在固定的测量字号下完成、以 em 为单位保存，绘制时再乘实际 em ——
 // 预览（缩小的画布）与导出（原图）逐字折行一致，不会因为小字号下字宽取整而在预览里多折一行。
+//
+// 位置同理按比例存（见 Placement）：在预览上拖动、缩放后，导出原图和批量里的其他照片落在同一个相对位置。
 
 import exifr from "exifr";
 import { loadCanvasSource } from "./image-watermark";
 
-/** 卡片摆放在图片的哪个角 */
-export type CardCorner = "bottom-left" | "bottom-right" | "top-left" | "top-right";
+/**
+ * 元素在图片上的位置：左上角落在「活动范围」里的比例。活动范围 = 图片四周各扣掉边距、再扣掉元素自身后剩下的空间，
+ * 0 = 贴左 / 上边距，1 = 贴右 / 下边距，四个角就是 0 / 1 的组合。
+ * 存比例不存像素：批量导出时横图竖图、大图小图都落在同一个相对位置，元素也不会被拖出画面。
+ */
+export interface Placement {
+  x: number;
+  y: number;
+}
 
 /** 自动时间的格式：dot = 2026.09.28 16:20:47（样张）、dash = 2026-09-28 16:20:47、dot-minute = 2026.09.28 16:20、cn = 2026年09月28日 16:20 */
 export type TimeFormat = "dot" | "dash" | "dot-minute" | "cn";
@@ -51,8 +60,9 @@ export interface CardStyle {
   scale: number;
   /** 卡片宽度（em）。标签太长放不下内容时会自动加宽 */
   widthEm: number;
-  corner: CardCorner;
-  /** 距图片边缘（em） */
+  /** 卡片位置；四个角的预设只是它的特例 */
+  position: Placement;
+  /** 距图片边缘（em），即活动范围四周留出的边距 */
   marginEm: number;
   timeFormat: TimeFormat;
 }
@@ -65,6 +75,8 @@ export interface CornerText {
   badge: string;
   note: string;
   scale: number;
+  /** 在预览上拖过的位置；null = 自动：贴右下角，与信息卡重叠时挪到卡片上方 */
+  position: Placement | null;
 }
 
 export interface WatermarkTemplate {
@@ -142,6 +154,9 @@ export const STYLE_RANGES = {
   marginEm: { min: 0, max: 4, step: 0.05 },
 } as const;
 
+/** 右下角文字的大小范围，含义同 STYLE_RANGES */
+export const CORNER_TEXT_SCALE = { min: 0.5, max: 2, step: 0.05 } as const;
+
 export const DEFAULT_STYLE: CardStyle = {
   // 样张蓝：实测底色约 rgb(22,170,252)，是 96% 不透明度叠在照片上的结果
   themeColor: "#12acff",
@@ -149,7 +164,7 @@ export const DEFAULT_STYLE: CardStyle = {
   bgOpacity: 0.96,
   scale: 1,
   widthEm: 17.9,
-  corner: "bottom-left",
+  position: { x: 0, y: 1 },
   marginEm: 0.63,
   timeFormat: "dot",
 };
@@ -161,6 +176,7 @@ export const DEFAULT_CORNER_TEXT: CornerText = {
   badge: "施工留痕",
   note: "编号：请填写",
   scale: 1,
+  position: null,
 };
 
 /** 默认示例：字数与样张逐行一致（12 / 4 / 时间 / 空 / 13 / 6 字），折行位置也就与样张相同 */
@@ -187,12 +203,21 @@ export const THEME_SWATCHES: { color: string; label: string }[] = [
   { color: "#334155", label: "石墨" },
 ];
 
-export const CARD_CORNERS: { key: CardCorner; label: string }[] = [
-  { key: "bottom-left", label: "左下" },
-  { key: "bottom-right", label: "右下" },
-  { key: "top-left", label: "左上" },
-  { key: "top-right", label: "右上" },
+/** 卡片位置的四个快捷角 */
+export const CARD_POSITIONS: { label: string; position: Placement }[] = [
+  { label: "左下", position: { x: 0, y: 1 } },
+  { label: "右下", position: { x: 1, y: 1 } },
+  { label: "左上", position: { x: 0, y: 0 } },
+  { label: "右上", position: { x: 1, y: 0 } },
 ];
+
+/** 旧版本只能选四个角，草稿和模板里存的是 corner 字段，读出时换算成比例 */
+const LEGACY_CORNERS = new Map<unknown, Placement>([
+  ["bottom-left", { x: 0, y: 1 }],
+  ["bottom-right", { x: 1, y: 1 }],
+  ["top-left", { x: 0, y: 0 }],
+  ["top-right", { x: 1, y: 0 }],
+]);
 
 export const TIME_FORMAT_LIST: TimeFormat[] = ["dot", "dash", "dot-minute", "cn"];
 
@@ -222,6 +247,16 @@ function clampNumber(value: unknown, range: { min: number; max: number }, fallba
   return Math.min(range.max, Math.max(range.min, value));
 }
 
+const UNIT_RANGE = { min: 0, max: 1 };
+
+function normalizePlacement(raw: unknown): Placement | null {
+  if (!raw || typeof raw !== "object") return null;
+  const { x, y } = raw as Record<string, unknown>;
+  const nx = clampNumber(x, UNIT_RANGE, Number.NaN);
+  const ny = clampNumber(y, UNIT_RANGE, Number.NaN);
+  return Number.isNaN(nx) || Number.isNaN(ny) ? null : { x: nx, y: ny };
+}
+
 function normalizeStyle(raw: unknown): CardStyle {
   const s = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const d = DEFAULT_STYLE;
@@ -234,7 +269,7 @@ function normalizeStyle(raw: unknown): CardStyle {
     bgOpacity: clampNumber(s.bgOpacity, STYLE_RANGES.bgOpacity, d.bgOpacity),
     scale: clampNumber(s.scale, STYLE_RANGES.scale, d.scale),
     widthEm: clampNumber(s.widthEm, STYLE_RANGES.widthEm, d.widthEm),
-    corner: CARD_CORNERS.some((item) => item.key === s.corner) ? (s.corner as CardCorner) : d.corner,
+    position: normalizePlacement(s.position) ?? LEGACY_CORNERS.get(s.corner) ?? d.position,
     marginEm: clampNumber(s.marginEm, STYLE_RANGES.marginEm, d.marginEm),
     timeFormat: TIME_FORMAT_LIST.includes(s.timeFormat as TimeFormat) ? (s.timeFormat as TimeFormat) : d.timeFormat,
   };
@@ -253,7 +288,8 @@ function normalizeCornerText(raw: unknown): CornerText {
     badge:
       typeof value.badge === "string" ? clipText(value.badge, CORNER_TEXT_LIMITS.badge) : DEFAULT_CORNER_TEXT.badge,
     note: typeof value.note === "string" ? clipText(value.note, CORNER_TEXT_LIMITS.note) : DEFAULT_CORNER_TEXT.note,
-    scale: clampNumber(value.scale, { min: 0.5, max: 2 }, DEFAULT_CORNER_TEXT.scale),
+    scale: clampNumber(value.scale, CORNER_TEXT_SCALE, DEFAULT_CORNER_TEXT.scale),
+    position: normalizePlacement(value.position),
   };
 }
 
@@ -652,6 +688,76 @@ export function layoutCard(
 }
 
 // ---------------------------------------------------------------------------
+// 摆放：信息卡和右下角文字共用一套「比例 ↔ 像素」换算
+// ---------------------------------------------------------------------------
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** 元素在某个缩放下的像素尺寸，以及活动范围四周留出的边距（px） */
+export interface ElementBox {
+  width: number;
+  height: number;
+  margin: number;
+}
+
+/** 比例 → 元素左上角（px）。元素比活动范围还大时范围是负的：0 / 1 仍分别对齐左 / 右边距，多出来的部分伸出画面 */
+export function placementOrigin(
+  imageWidth: number,
+  imageHeight: number,
+  box: ElementBox,
+  placement: Placement,
+): { x: number; y: number } {
+  return {
+    x: box.margin + placement.x * (imageWidth - box.margin * 2 - box.width),
+    y: box.margin + placement.y * (imageHeight - box.margin * 2 - box.height),
+  };
+}
+
+/**
+ * 元素左上角（px）→ 比例，夹在 0~1，所以拖到边上会停在边距处。
+ * 某一轴的活动范围不足 1px 时这一轴动不了，比例沿用 fallback。
+ */
+export function placementFromOrigin(
+  imageWidth: number,
+  imageHeight: number,
+  box: ElementBox,
+  origin: { x: number; y: number },
+  fallback: Placement,
+): Placement {
+  const axis = (value: number, image: number, size: number, previous: number) => {
+    const travel = image - box.margin * 2 - size;
+    if (Math.abs(travel) < 1) return previous;
+    return Math.min(1, Math.max(0, (value - box.margin) / travel));
+  };
+  return {
+    x: axis(origin.x, imageWidth, box.width, fallback.x),
+    y: axis(origin.y, imageHeight, box.height, fallback.y),
+  };
+}
+
+/** 图片尺寸 → 1em 对应的像素 */
+export function cardEm(imageWidth: number, imageHeight: number, scale: number): number {
+  return EM_PER_SHORT_SIDE * Math.min(imageWidth, imageHeight) * scale;
+}
+
+/** 信息卡在指定缩放下的尺寸与边距（px）。版式本身与缩放无关，边距也以 em 计、随缩放一起变 */
+export function cardBox(
+  imageWidth: number,
+  imageHeight: number,
+  layout: CardLayout,
+  style: CardStyle,
+  scale: number = style.scale,
+): ElementBox {
+  const em = cardEm(imageWidth, imageHeight, scale);
+  return { width: layout.width * em, height: layout.height * em, margin: style.marginEm * em };
+}
+
+// ---------------------------------------------------------------------------
 // 绘制
 // ---------------------------------------------------------------------------
 
@@ -680,28 +786,6 @@ function roundRectPath(ctx: CanvasRenderingContext2D, w: number, h: number, radi
   ctx.lineTo(0, r);
   ctx.arcTo(0, 0, r, 0, r);
   ctx.closePath();
-}
-
-/** 卡片在图片上的左上角（px） */
-export function placeCard(
-  imageWidth: number,
-  imageHeight: number,
-  layout: CardLayout,
-  style: CardStyle,
-  em: number,
-): { x: number; y: number } {
-  const margin = style.marginEm * em;
-  const cardWidth = layout.width * em;
-  const cardHeight = layout.height * em;
-  return {
-    x: style.corner.endsWith("left") ? margin : imageWidth - margin - cardWidth,
-    y: style.corner.startsWith("top") ? margin : imageHeight - margin - cardHeight,
-  };
-}
-
-/** 图片尺寸 → 1em 对应的像素 */
-export function cardEm(imageWidth: number, imageHeight: number, scale: number): number {
-  return EM_PER_SHORT_SIDE * Math.min(imageWidth, imageHeight) * scale;
 }
 
 export function drawCard(
@@ -769,20 +853,68 @@ export function drawCard(
   ctx.restore();
 }
 
-/** 右下角文字按图片短边定字号；文字过长时整体缩小，避免在竖图和小图上越界。 */
-export function drawCornerText(
+/** 右下角文字没拖过时的位置：贴右下角 */
+const CORNER_TEXT_AUTO: Placement = { x: 1, y: 1 };
+
+const cornerFont = (sizePx: number) => `700 ${sizePx}px ${FONT_FAMILY}`;
+
+function boldWidth(ctx: CanvasRenderingContext2D, text: string, sizePx: number): number {
+  if (!text) return 0;
+  ctx.save();
+  ctx.font = cornerFont(sizePx);
+  const { width } = ctx.measureText(text);
+  ctx.restore();
+  return width;
+}
+
+/** 右下角文字量出来的尺寸。各行宽高都是未缩放的自然尺寸，整块再统一乘 fit */
+interface CornerTextMetrics {
+  em: number;
+  title: string;
+  subtitle: string;
+  badge: string;
+  note: string;
+  titleSize: number;
+  secondSize: number;
+  noteSize: number;
+  badgePadX: number;
+  badgePadY: number;
+  /** 第二行普通文字与浅色底短语之间的空隙 */
+  gap: number;
+  titleWidth: number;
+  subtitleWidth: number;
+  badgeWidth: number;
+  secondWidth: number;
+  noteWidth: number;
+  titleHeight: number;
+  secondHeight: number;
+  noteHeight: number;
+  naturalWidth: number;
+  /** 文字过长时整体缩小的倍数，避免在竖图和小图上越界 */
+  fit: number;
+  /** 乘过 fit 的整块尺寸与边距 */
+  box: ElementBox;
+}
+
+export interface CornerTextLayout extends CornerTextMetrics {
+  rect: Rect;
+  /** 各行在块内的对齐：贴右下角时靠右；拖到别处后按所在位置靠左 / 居中 / 靠右 */
+  align: "left" | "center" | "right";
+}
+
+/** 按图片短边定字号并量出各行宽度；没有可画的内容返回 null */
+function measureCornerText(
   ctx: CanvasRenderingContext2D,
   imageWidth: number,
   imageHeight: number,
   content: CornerText,
-  avoidBottomCardTop?: number,
-): void {
-  if (!content.enabled) return;
+): CornerTextMetrics | null {
+  if (!content.enabled) return null;
   const title = content.title.trim();
   const subtitle = content.subtitle.trim();
   const badge = content.badge.trim();
   const note = content.note.trim();
-  if (!title && !subtitle && !badge && !note) return;
+  if (!title && !subtitle && !badge && !note) return null;
 
   const em = cardEm(imageWidth, imageHeight, content.scale);
   const margin = Math.max(4, em * 0.45);
@@ -793,92 +925,217 @@ export function drawCornerText(
   const badgePadY = secondSize * 0.09;
   const gap = subtitle && badge ? secondSize * 0.18 : 0;
 
+  const titleWidth = boldWidth(ctx, title, titleSize);
+  const subtitleWidth = boldWidth(ctx, subtitle, secondSize);
+  const badgeWidth = badge ? boldWidth(ctx, badge, secondSize) + badgePadX * 2 : 0;
+  const secondWidth = subtitleWidth + gap + badgeWidth;
+  const noteWidth = boldWidth(ctx, note, noteSize);
+  const naturalWidth = Math.max(titleWidth, secondWidth, noteWidth);
+  if (naturalWidth <= 0) return null;
+
+  const maxWidth = Math.max(1, Math.min(imageWidth - margin * 2, imageWidth * (imageWidth < imageHeight ? 0.85 : 0.6)));
+  const fit = Math.min(1, Math.max(0.01, maxWidth / naturalWidth));
+  const titleHeight = title ? titleSize * 1.26 : 0;
+  const secondHeight = secondWidth ? secondSize + badgePadY * 2 + secondSize * 0.13 : 0;
+  const noteHeight = note ? noteSize * 1.18 : 0;
+  return {
+    em,
+    title,
+    subtitle,
+    badge,
+    note,
+    titleSize,
+    secondSize,
+    noteSize,
+    badgePadX,
+    badgePadY,
+    gap,
+    titleWidth,
+    subtitleWidth,
+    badgeWidth,
+    secondWidth,
+    noteWidth,
+    titleHeight,
+    secondHeight,
+    noteHeight,
+    naturalWidth,
+    fit,
+    box: { width: naturalWidth * fit, height: (titleHeight + secondHeight + noteHeight) * fit, margin },
+  };
+}
+
+function rectsOverlap(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+/**
+ * 右下角文字的位置与对齐。没拖过时贴右下角，与信息卡重叠就挪到卡片上方（上方放得下才挪）；
+ * 拖过就按记下的比例摆，不再自动避让——放在哪就是哪。
+ */
+export function layoutCornerText(
+  ctx: CanvasRenderingContext2D,
+  imageWidth: number,
+  imageHeight: number,
+  content: CornerText,
+  card: Rect | null,
+): CornerTextLayout | null {
+  const metrics = measureCornerText(ctx, imageWidth, imageHeight, content);
+  if (!metrics) return null;
+  const { box } = metrics;
+  const { position } = content;
+  const origin = placementOrigin(imageWidth, imageHeight, box, position ?? CORNER_TEXT_AUTO);
+  if (!position && card && rectsOverlap(card, { ...origin, width: box.width, height: box.height })) {
+    const above = card.y - metrics.em * 0.25;
+    if (above - box.height >= box.margin) origin.y = above - box.height;
+  }
+  const align = !position || position.x > 2 / 3 ? "right" : position.x < 1 / 3 ? "left" : "center";
+  return { ...metrics, rect: { ...origin, width: box.width, height: box.height }, align };
+}
+
+function drawCornerText(ctx: CanvasRenderingContext2D, layout: CornerTextLayout): void {
+  const { rect, fit, em, naturalWidth, align } = layout;
+  // 每行在块内的起点：较短的行按对齐方式推到左 / 中 / 右
+  const lineLeft = (width: number) =>
+    align === "left" ? 0 : align === "center" ? (naturalWidth - width) / 2 : naturalWidth - width;
+
   ctx.save();
   try {
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    ctx.font = `700 ${titleSize}px ${FONT_FAMILY}`;
-    const titleWidth = title ? ctx.measureText(title).width : 0;
-    ctx.font = `700 ${secondSize}px ${FONT_FAMILY}`;
-    const subtitleWidth = subtitle ? ctx.measureText(subtitle).width : 0;
-    const badgeWidth = badge ? ctx.measureText(badge).width + badgePadX * 2 : 0;
-    const secondWidth = subtitleWidth + gap + badgeWidth;
-    ctx.font = `700 ${noteSize}px ${FONT_FAMILY}`;
-    const noteWidth = note ? ctx.measureText(note).width : 0;
-    const naturalWidth = Math.max(titleWidth, secondWidth, noteWidth);
-    if (naturalWidth <= 0) return;
-
-    const maxWidth = Math.max(
-      1,
-      Math.min(imageWidth - margin * 2, imageWidth * (imageWidth < imageHeight ? 0.85 : 0.6)),
-    );
-    const fit = Math.min(1, Math.max(0.01, maxWidth / naturalWidth));
-    const titleHeight = title ? titleSize * 1.26 : 0;
-    const secondHeight = secondWidth ? secondSize + badgePadY * 2 + secondSize * 0.13 : 0;
-    const noteHeight = note ? noteSize * 1.18 : 0;
-    const height = (titleHeight + secondHeight + noteHeight) * fit;
-    let bottom = imageHeight - margin;
-    if (avoidBottomCardTop !== undefined && bottom > avoidBottomCardTop) {
-      const above = avoidBottomCardTop - em * 0.25;
-      if (above - height >= margin) bottom = above;
-    }
-
-    ctx.translate(imageWidth - margin, bottom);
+    ctx.translate(rect.x, rect.y);
     ctx.scale(fit, fit);
-    let y = -(titleHeight + secondHeight + noteHeight);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
     ctx.fillStyle = "#ffffff";
     ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
     ctx.shadowBlur = Math.max(1, em * 0.09);
     ctx.shadowOffsetY = em * 0.025;
 
-    if (title) {
-      ctx.font = `700 ${titleSize}px ${FONT_FAMILY}`;
-      ctx.fillText(title, 0, y + titleHeight / 2);
-      y += titleHeight;
+    let y = 0;
+    if (layout.title) {
+      ctx.font = cornerFont(layout.titleSize);
+      ctx.fillText(layout.title, lineLeft(layout.titleWidth), y + layout.titleHeight / 2);
+      y += layout.titleHeight;
     }
-    if (secondWidth) {
-      ctx.font = `700 ${secondSize}px ${FONT_FAMILY}`;
-      const centerY = y + secondHeight / 2;
-      if (badge) {
-        const badgeHeight = secondSize + badgePadY * 2;
+    if (layout.secondWidth) {
+      ctx.font = cornerFont(layout.secondSize);
+      const centerY = y + layout.secondHeight / 2;
+      const left = lineLeft(layout.secondWidth);
+      // 先画浅色底短语再画普通文字：普通文字的阴影会略微压到短语底色上，与原来的效果保持一致
+      if (layout.badge) {
+        const badgeLeft = left + layout.subtitleWidth + layout.gap;
+        const badgeHeight = layout.secondSize + layout.badgePadY * 2;
         ctx.save();
         ctx.shadowColor = "transparent";
         ctx.fillStyle = "rgba(255, 255, 255, 0.84)";
-        ctx.fillRect(-badgeWidth, centerY - badgeHeight / 2, badgeWidth, badgeHeight);
+        ctx.fillRect(badgeLeft, centerY - badgeHeight / 2, layout.badgeWidth, badgeHeight);
         ctx.fillStyle = "#263238";
-        ctx.fillText(badge, -badgePadX, centerY);
+        ctx.fillText(layout.badge, badgeLeft + layout.badgePadX, centerY);
         ctx.restore();
       }
-      if (subtitle) ctx.fillText(subtitle, -badgeWidth - gap, centerY);
-      y += secondHeight;
+      if (layout.subtitle) ctx.fillText(layout.subtitle, left, centerY);
+      y += layout.secondHeight;
     }
-    if (note) {
-      ctx.font = `700 ${noteSize}px ${FONT_FAMILY}`;
-      ctx.fillText(note, 0, y + noteHeight / 2);
+    if (layout.note) {
+      ctx.font = cornerFont(layout.noteSize);
+      ctx.fillText(layout.note, lineLeft(layout.noteWidth), y + layout.noteHeight / 2);
     }
   } finally {
     ctx.restore();
   }
 }
 
-/** 在已画好照片的画布上叠加信息卡和右下角文字；返回信息卡版式。 */
+/** 一张图上排好的水印：信息卡与右下角文字各自的版式和位置（px）。预览拿它画画布、摆拖动框，导出拿它直接画 */
+export interface WatermarkScene {
+  card: { layout: CardLayout; em: number; rect: Rect } | null;
+  cornerText: CornerTextLayout | null;
+}
+
+export function layoutWatermark(
+  ctx: CanvasRenderingContext2D,
+  imageWidth: number,
+  imageHeight: number,
+  template: WatermarkTemplate,
+  timeText: string,
+): WatermarkScene {
+  const layout = layoutCard(ctx, template, timeText);
+  let card: WatermarkScene["card"] = null;
+  if (layout) {
+    const box = cardBox(imageWidth, imageHeight, layout, template.style);
+    const origin = placementOrigin(imageWidth, imageHeight, box, template.style.position);
+    card = {
+      layout,
+      em: cardEm(imageWidth, imageHeight, template.style.scale),
+      rect: { ...origin, width: box.width, height: box.height },
+    };
+  }
+  return { card, cornerText: layoutCornerText(ctx, imageWidth, imageHeight, template.cornerText, card?.rect ?? null) };
+}
+
+export function drawWatermarkScene(ctx: CanvasRenderingContext2D, scene: WatermarkScene, style: CardStyle): void {
+  if (scene.card) drawCard(ctx, scene.card.layout, style, scene.card.rect, scene.card.em);
+  if (scene.cornerText) drawCornerText(ctx, scene.cornerText);
+}
+
+/** 在已画好照片的画布上叠加信息卡和右下角文字 */
 export function drawWatermark(
   ctx: CanvasRenderingContext2D,
   imageWidth: number,
   imageHeight: number,
   template: WatermarkTemplate,
   timeText: string,
-): CardLayout | null {
-  const layout = layoutCard(ctx, template, timeText);
-  let cardTop: number | undefined;
-  if (layout) {
-    const em = cardEm(imageWidth, imageHeight, template.style.scale);
-    const origin = placeCard(imageWidth, imageHeight, layout, template.style, em);
-    drawCard(ctx, layout, template.style, origin, em);
-    if (template.style.corner === "bottom-right") cardTop = origin.y;
+): WatermarkScene {
+  const scene = layoutWatermark(ctx, imageWidth, imageHeight, template, timeText);
+  drawWatermarkScene(ctx, scene, template.style);
+  return scene;
+}
+
+// ---------------------------------------------------------------------------
+// 拖动与缩放：预览上的手势换算回模板参数
+// ---------------------------------------------------------------------------
+
+export type WatermarkElement = "card" | "cornerText";
+
+/**
+ * 缩放后要停在图片 (x, y) 处的那个点，在元素里的相对位置是 (u, v)：
+ * 拖右下角把手时是左上角 (0, 0)（对角不动），双指捏合时是两指中点，单纯平移时是左上角。
+ */
+export interface ElementAnchor {
+  x: number;
+  y: number;
+  u: number;
+  v: number;
+}
+
+/**
+ * 手势落回模板：新缩放（超出范围先夹紧）+ 锚点 → 元素的缩放与位置比例。坐标都在 scene 所在的那张图上。
+ * 信息卡的版式与缩放无关，直接复用 scene 里的；右下角文字要按新字号重新量（过长时的整体缩小会跟着变）。
+ * 拖过的右下角文字从此按比例摆放，不再自动避让信息卡。元素不存在时原样返回。
+ */
+export function transformElement(
+  ctx: CanvasRenderingContext2D,
+  imageWidth: number,
+  imageHeight: number,
+  template: WatermarkTemplate,
+  scene: WatermarkScene,
+  element: WatermarkElement,
+  scale: number,
+  anchor: ElementAnchor,
+): WatermarkTemplate {
+  const originOf = (box: ElementBox) => ({ x: anchor.x - anchor.u * box.width, y: anchor.y - anchor.v * box.height });
+  if (element === "card") {
+    if (!scene.card) return template;
+    const { style } = template;
+    const nextScale = clampNumber(scale, STYLE_RANGES.scale, style.scale);
+    const box = cardBox(imageWidth, imageHeight, scene.card.layout, style, nextScale);
+    const position = placementFromOrigin(imageWidth, imageHeight, box, originOf(box), style.position);
+    return { ...template, style: { ...style, scale: nextScale, position } };
   }
-  drawCornerText(ctx, imageWidth, imageHeight, template.cornerText, cardTop);
-  return layout;
+  const content = template.cornerText;
+  const nextScale = clampNumber(scale, CORNER_TEXT_SCALE, content.scale);
+  const metrics = measureCornerText(ctx, imageWidth, imageHeight, { ...content, scale: nextScale });
+  if (!metrics) return template;
+  const fallback = content.position ?? CORNER_TEXT_AUTO;
+  const position = placementFromOrigin(imageWidth, imageHeight, metrics.box, originOf(metrics.box), fallback);
+  return { ...template, cornerText: { ...content, scale: nextScale, position } };
 }
 
 // ---------------------------------------------------------------------------
