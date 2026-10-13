@@ -1,10 +1,12 @@
 'use client';
 
-import React, { ChangeEvent, useRef, DragEvent, useState, useEffect } from 'react';
+import React, { ChangeEvent, useRef, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { FileDropOverlay } from '@/components/shared/FileDropOverlay';
+import { useFileDrop } from '@/hooks/use-file-drop';
 import { BinaryImageConverter, ColorImageConverter, initSync } from 'vtracer';
 import { Slider } from '@/components/ui/slider';
 import { toast } from 'sonner';
@@ -21,7 +23,17 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const { dragging: isDragging, dropTarget } = useFileDrop((files) => {
+    const file = files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (e.target?.result) {
+        setSourceAndProcess(e.target.result as string);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
   const [imagePreviewSrc, setImagePreviewSrc] = useState<string>('');
   const [svgOutput, setSvgOutput] = useState<string>('');
   const [progress, setProgress] = useState<number>(0);
@@ -91,37 +103,6 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
       document.removeEventListener('paste', handlePaste);
     };
   }, []);
-
-  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setIsDragging(false);
-    if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
-      const file = event.dataTransfer.files[0];
-      const reader = new FileReader();
-      
-      reader.onload = (e) => {
-        if (e.target?.result) {
-          setSourceAndProcess(e.target.result as string);
-        }
-      };
-      
-      reader.readAsDataURL(file);
-      event.dataTransfer.clearData();
-    }
-  };
 
   // 设置图片源并准备处理
   const setSourceAndProcess = (source: string) => {
@@ -293,9 +274,6 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
       {/* 左侧上传区和预览 */}
       <div className="flex-1">
         <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
           className={cn(
             "flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-md transition-colors min-h-[450px] relative",
             isDragging ? "border-primary bg-primary/10" : "border-yellow-400 hover:border-primary/70",
@@ -610,6 +588,9 @@ const ImageVectorizer: React.FC<ImageVectorizerProps> = ({
           </div>
         )}
       </div>
+      <FileDropOverlay show={isDragging} target={dropTarget}>
+        松开即可打开图片
+      </FileDropOverlay>
     </div>
   );
 };

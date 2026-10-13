@@ -20,6 +20,7 @@ import {
   Upload,
 } from "lucide-react"
 import { toast } from "sonner"
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -33,6 +34,7 @@ import {
   type RenderedWatermark,
   type TextWatermarkOptions,
 } from "@/components/tool/video-watermark/TextWatermarkCanvas"
+import { useFileDrop } from "@/hooks/use-file-drop"
 import {
   FFMPEG_CORE_SIZE_HINT,
   FFmpegTaskCancelledError,
@@ -158,6 +160,11 @@ export default function VideoWatermark() {
     setOutput(null)
     setMeta(null)
   }
+
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const dropped = files[0]
+    if (dropped) void acceptVideo(dropped)
+  })
 
   const onVideoLoaded = (e: React.SyntheticEvent<HTMLVideoElement>) => {
     const el = e.currentTarget
@@ -340,12 +347,6 @@ export default function VideoWatermark() {
         <Card
           className="mb-4 flex cursor-pointer items-center justify-center gap-2 border-2 border-dashed p-4 text-center text-sm sm:p-6"
           onClick={() => videoInputRef.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault()
-            const dropped = e.dataTransfer.files?.[0]
-            if (dropped) void acceptVideo(dropped)
-          }}
         >
           <Upload className="size-4 text-muted-foreground" />
           {file ? (
@@ -823,6 +824,9 @@ export default function VideoWatermark() {
           <TextWatermarkCanvas options={textOptions} videoHeight={meta.height} onRender={onMarkRendered} />
         )}
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开视频
+      </FileDropOverlay>
     </div>
   )
 }

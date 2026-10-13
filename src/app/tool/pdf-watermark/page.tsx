@@ -1,10 +1,12 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { readPdfMeta } from "@/lib/pdf-merge";
 import { type PdfMarkPosition, type PdfWatermarkOptions, addPdfWatermark } from "@/lib/pdf-watermark";
 import { formatFileSize } from "@/lib/utils";
@@ -49,7 +51,10 @@ export default function PdfWatermarkPage() {
   const [file, setFile] = useState<File | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [options, setOptions] = useState<PdfWatermarkOptions>(DEFAULT_OPTIONS);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const dropped = files[0];
+    if (dropped) void pickFile(dropped);
+  });
   const [processing, setProcessing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -115,17 +120,6 @@ export default function PdfWatermarkPage() {
             className={`flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-3 text-center transition-colors ${
               dragging ? "border-primary bg-primary/5" : "hover:bg-muted/50"
             }`}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              const dropped = event.dataTransfer.files?.[0];
-              if (dropped) void pickFile(dropped);
-            }}
           >
             <FileUp className="size-7 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">点击选择 PDF，或拖拽文件到这里</p>
@@ -323,6 +317,9 @@ export default function PdfWatermarkPage() {
           </Button>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开 PDF
+      </FileDropOverlay>
     </div>
   );
 }

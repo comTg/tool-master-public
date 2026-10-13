@@ -5,12 +5,14 @@ import { saveAs } from "file-saver";
 import JSZip from "jszip";
 import { toast } from "sonner";
 import { FileUp, Loader2, Lock, Scissors } from "lucide-react";
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PdfPageGrid } from "@/components/tool/pdf-split/PdfPageGrid";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { readPdfMeta } from "@/lib/pdf-merge";
 import { openPdfDocument, type PdfDocumentHandle } from "@/lib/pdf-thumbnail";
 import {
@@ -36,13 +38,21 @@ export default function PdfSplitPage() {
   const [encrypted, setEncrypted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
 
   const [handle, setHandle] = useState<PdfDocumentHandle | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [rangeText, setRangeText] = useState("");
   const [chunkSize, setChunkSize] = useState(1);
   const [working, setWorking] = useState(false);
+  const { dragging: isDragging, dropTarget } = useFileDrop(
+    (files) => {
+      const uploaded = files[0];
+      if (uploaded) {
+        void handleUpload(uploaded);
+      }
+    },
+    { busy: working },
+  );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handleRef = useRef<PdfDocumentHandle | null>(null);
@@ -124,18 +134,6 @@ export default function PdfSplitPage() {
         void handleUpload(uploaded);
       }
       event.target.value = "";
-    },
-    [handleUpload],
-  );
-
-  const onDrop = useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      setIsDragging(false);
-      const uploaded = event.dataTransfer.files?.[0];
-      if (uploaded) {
-        void handleUpload(uploaded);
-      }
     },
     [handleUpload],
   );
@@ -280,12 +278,6 @@ export default function PdfSplitPage() {
         <Card>
           <CardContent className="pt-6">
             <div
-              onDragOver={(event) => {
-                event.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={onDrop}
               onClick={() => fileInputRef.current?.click()}
               className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-10 cursor-pointer transition-colors ${
                 isDragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
@@ -484,6 +476,9 @@ export default function PdfSplitPage() {
       <p className="mt-4 text-center text-xs text-muted-foreground">
         提示：拆分不会修改原文件；导出多个文件时会自动打包为 ZIP。
       </p>
+      <FileDropOverlay show={isDragging} target={dropTarget} busy={working}>
+        松开即可打开 PDF
+      </FileDropOverlay>
     </div>
   );
 }

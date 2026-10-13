@@ -14,11 +14,13 @@ import {
   X,
   Download,
 } from "lucide-react"
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useFileDrop } from "@/hooks/use-file-drop"
 import { readPdfMeta } from "@/lib/pdf-merge"
 import {
   renderPdfToImages,
@@ -34,28 +36,18 @@ function Dropzone({
   accept,
   multiple,
   hint,
+  dragging,
   onFiles,
 }: {
   accept: string
   multiple?: boolean
   hint: string
+  dragging: boolean
   onFiles: (files: File[]) => void
 }) {
-  const [dragging, setDragging] = useState(false)
   const ref = useRef<HTMLInputElement>(null)
   return (
     <div
-      onDragOver={(e) => {
-        e.preventDefault()
-        setDragging(true)
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(e) => {
-        e.preventDefault()
-        setDragging(false)
-        const files = Array.from(e.dataTransfer.files || [])
-        if (files.length) onFiles(files)
-      }}
       onClick={() => ref.current?.click()}
       className={cn(
         "flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 sm:p-10 cursor-pointer transition-colors",
@@ -107,6 +99,13 @@ function PdfToImages() {
     }
   }, [])
 
+  const { dragging, dropTarget } = useFileDrop(
+    (files) => {
+      if (files.length) onFile(files[0])
+    },
+    { busy: working },
+  )
+
   const convert = async () => {
     if (!file) return
     setWorking(true)
@@ -138,7 +137,19 @@ function PdfToImages() {
   }
 
   if (!file) {
-    return <Dropzone accept="application/pdf,.pdf" hint="选择要转换为图片的 PDF" onFiles={(f) => onFile(f[0])} />
+    return (
+      <>
+        <Dropzone
+          accept="application/pdf,.pdf"
+          hint="选择要转换为图片的 PDF"
+          dragging={dragging}
+          onFiles={(f) => onFile(f[0])}
+        />
+        <FileDropOverlay show={dragging} target={dropTarget} busy={working}>
+          松开即可打开 PDF
+        </FileDropOverlay>
+      </>
+    )
   }
 
   return (
@@ -215,6 +226,9 @@ function PdfToImages() {
             : "转换并下载"}
         </Button>
       </Card>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={working}>
+        松开即可打开 PDF
+      </FileDropOverlay>
     </div>
   )
 }
@@ -253,6 +267,10 @@ function ImagesToPdf() {
       })),
     ])
   }
+
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    if (files.length) addFiles(files)
+  })
 
   const remove = (id: string) => {
     setItems((prev) => {
@@ -293,12 +311,18 @@ function ImagesToPdf() {
 
   if (items.length === 0) {
     return (
-      <Dropzone
-        accept="image/*"
-        multiple
-        hint="选择多张图片，可拖拽多选；生成后每张一页"
-        onFiles={addFiles}
-      />
+      <>
+        <Dropzone
+          accept="image/*"
+          multiple
+          hint="选择多张图片，可拖拽多选；生成后每张一页"
+          dragging={dragging}
+          onFiles={addFiles}
+        />
+        <FileDropOverlay show={dragging} target={dropTarget}>
+          松开即可添加图片
+        </FileDropOverlay>
+      </>
     )
   }
 
@@ -393,6 +417,9 @@ function ImagesToPdf() {
           {working && progress ? `生成中 ${progress.done}/${progress.total}` : "生成 PDF"}
         </Button>
       </Card>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可添加图片
+      </FileDropOverlay>
     </div>
   )
 }

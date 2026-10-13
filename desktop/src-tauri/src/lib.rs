@@ -3,9 +3,11 @@
 //! 导航策略（方案第六节）：
 //! - 外部 http(s) 链接：交给系统浏览器打开，应用内不跳转；
 //! - 同源页面新开窗口（如录屏页的 `window.open("/tool/video-transcoder")`）：另开一个应用窗口；
+//! - 本地文件（`file:`）：一律拒绝，文件误拖到页面上时窗口不会被导航走；
 //! - 其余新窗口（如 Markdown 导出 PDF 用的 `about:blank`）：放行，交给 WebView2 默认处理。
 //!
 //! 注意 wry 在没设 new-window 回调时会拒绝一切 `window.open`，所以这个回调不能省。
+//! 拖放交给 WebView2 自己处理（方案第六节「拖放」），Tauri 的原生拖放开着时页面收不到任何拖放事件。
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -65,7 +67,15 @@ fn build_window(app: &AppHandle, label: &str, url: WebviewUrl) -> tauri::Result<
         .inner_size(1280.0, 820.0)
         .min_inner_size(360.0, 480.0)
         .center()
+        // Tauri 默认的原生拖放会对 WebView2 关掉外部拖入、换上自己的 IDropTarget，文件只变成 Rust 侧事件，
+        // 前端不接这些事件，页面又收不到 drop，各工具的拖放区就全都拖不进文件
+        .disable_drag_drop_handler()
         .on_navigation(move |url| {
+            // 文件拖到没有拖放区的地方时，WebView2 默认把整个窗口导航过去，应用又没有后退按钮。
+            // 前端的拖放守卫（DesktopBridge）已经拦了，这里兜底；应用自己从不导航到本地文件
+            if url.scheme() == "file" {
+                return false;
+            }
             if is_external_web_url(&navigation_app, url) {
                 open_in_browser(&navigation_app, url);
                 return false;

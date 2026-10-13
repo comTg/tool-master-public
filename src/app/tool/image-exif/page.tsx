@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { saveAs } from "file-saver"
 import { toast } from "sonner"
 import { FileImage, FileUp, MapPin, ShieldCheck, Loader2, Eraser } from "lucide-react"
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { useFileDrop } from "@/hooks/use-file-drop"
 import { readMetadata, stripMetadata, type MetadataResult } from "@/lib/image-metadata"
 import { formatFileSize } from "@/lib/utils"
 
@@ -20,7 +22,13 @@ export default function ImageExif() {
   const [meta, setMeta] = useState<MetadataResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [stripping, setStripping] = useState(false)
-  const [isDragging, setIsDragging] = useState(false)
+  const { dragging: isDragging, dropTarget } = useFileDrop(
+    (files) => {
+      const f = files[0]
+      if (f) void handleFile(f)
+    },
+    { busy: stripping },
+  )
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // 释放 objectURL，避免内存泄漏
@@ -60,13 +68,6 @@ export default function ImageExif() {
     e.target.value = ""
   }
 
-  const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    setIsDragging(false)
-    const f = e.dataTransfer.files?.[0]
-    if (f) void handleFile(f)
-  }
-
   const download = async () => {
     if (!file) return
     setStripping(true)
@@ -104,12 +105,6 @@ export default function ImageExif() {
         {!file ? (
           <Card className="p-4 sm:p-6">
             <div
-              onDragOver={(e) => {
-                e.preventDefault()
-                setIsDragging(true)
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={onDrop}
               onClick={() => fileInputRef.current?.click()}
               className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 sm:p-10 cursor-pointer transition-colors ${
                 isDragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
@@ -235,6 +230,9 @@ export default function ImageExif() {
           提示：JPEG/PNG 采用无损剔除，不改变画质；其他格式会重新编码为 PNG。全程本地处理，图片不上传。
         </p>
       </div>
+      <FileDropOverlay show={isDragging} target={dropTarget} busy={stripping}>
+        松开即可打开图片
+      </FileDropOverlay>
     </div>
   )
 }

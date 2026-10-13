@@ -21,6 +21,7 @@ import {
   Upload,
 } from "lucide-react"
 import { toast } from "sonner"
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -28,6 +29,7 @@ import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { SignaturePad, type SignaturePadHandle } from "@/components/tool/pdf-sign/SignaturePad"
+import { useFileDrop } from "@/hooks/use-file-drop"
 import {
   applySignatures,
   HANDWRITING_FONTS,
@@ -151,6 +153,11 @@ export default function PdfSign() {
       setBusy(false)
     }
   }
+
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const dropped = files[0]
+    if (dropped) void acceptPdf(dropped)
+  })
 
   const addAsset = async (blob: Blob, source: SignatureAsset["source"], label: string) => {
     try {
@@ -331,12 +338,6 @@ export default function PdfSign() {
         <Card
           className="mb-4 flex cursor-pointer items-center justify-center gap-2 border-2 border-dashed p-4 text-center text-sm sm:p-6"
           onClick={() => pdfInputRef.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault()
-            const dropped = e.dataTransfer.files?.[0]
-            if (dropped) void acceptPdf(dropped)
-          }}
         >
           <Upload className="size-4 text-muted-foreground" />
           {file ? (
@@ -655,6 +656,9 @@ export default function PdfSign() {
           </Card>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开 PDF
+      </FileDropOverlay>
     </div>
   )
 }

@@ -10,6 +10,7 @@ const MONACO_VS = process.env.NEXT_PUBLIC_DESKTOP_MONACO_VS;
 
 if (typeof window !== "undefined") {
   installApiGuard();
+  installDropGuard();
   hideUnusableTranslationApis();
   // @monaco-editor/react 没配 loader 时会去 jsdelivr 拉 monaco，断网后编辑器一直停在骨架屏。
   // 它和这里用的是同一个 @monaco-editor/loader 实例，所以在这里配一次就对所有编辑器生效。
@@ -51,6 +52,50 @@ function installApiGuard() {
     }
     return nativeFetch(input, init);
   };
+}
+
+/** 浏览器原生就能把拖进来的文字插进去的 <input> 类型 */
+const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "tel", "email", "password", "number"]);
+
+/**
+ * 拖放守卫：拖到没有拖放区接手的地方时，取消浏览器的默认处理，光标显示为禁止。
+ *
+ * 壳把拖放交还给 WebView2 之后（方案第六节「拖放」），文件、链接、页面里的图片拖到没人接的地方，
+ * WebView2 默认会把整个窗口导航过去：应用没有地址栏和后退按钮，用户就困在那里，手上的编辑也丢了；
+ * 拖的是外部链接时，还会被导航策略转去系统浏览器打开。
+ *
+ * 拖放区接手时都会 preventDefault，守卫看到 defaultPrevented 就不动，所以它必须排在所有拖放监听之后。
+ * React 的事件委托挂在 document 上，天然比 window 先执行；工具自己挂在 window 上的监听，靠拖动每进入
+ * 一个元素（dragenter）就把守卫重新挂到队尾来保证——否则守卫先把 dropEffect 置成 none，那个工具就收不到 drop。
+ */
+function installDropGuard() {
+  const guard = (event: DragEvent) => {
+    if (event.defaultPrevented || acceptsNativeDrop(event)) return;
+    event.preventDefault();
+    if (event.type === "dragover" && event.dataTransfer) event.dataTransfer.dropEffect = "none";
+  };
+  window.addEventListener(
+    "dragenter",
+    () => {
+      for (const type of ["dragover", "drop"] as const) {
+        window.removeEventListener(type, guard);
+        window.addEventListener(type, guard);
+      }
+    },
+    true,
+  );
+}
+
+/** 浏览器原生就接得住的拖放：文件拖到 <input type="file"> 上，文字、链接拖进文本框或可编辑区域 */
+function acceptsNativeDrop(event: DragEvent): boolean {
+  const { target } = event;
+  const types: readonly string[] = event.dataTransfer?.types ?? [];
+  if (target instanceof HTMLInputElement && target.type === "file") return types.includes("Files");
+  const editable =
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(target.type)) ||
+    (target instanceof HTMLElement && target.isContentEditable);
+  return editable && (types.includes("text/plain") || types.includes("text/uri-list"));
 }
 
 export default function DesktopBridge() {

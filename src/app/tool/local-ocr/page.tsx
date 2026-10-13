@@ -1,8 +1,10 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { type OcrLanguage, type OcrResult, recognizeImageText } from "@/lib/local-ocr";
 import { saveAs } from "file-saver";
 import { Copy, Download, FileImage, FileUp, Languages, Loader2, RotateCcw, ScanText } from "lucide-react";
@@ -26,7 +28,10 @@ export default function LocalOcrPage() {
   const [result, setResult] = useState<OcrResult | null>(null);
   const [working, setWorking] = useState(false);
   const [progress, setProgress] = useState({ status: "", value: 0 });
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const dropped = files[0];
+    if (dropped) selectFile(dropped);
+  });
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(
@@ -106,17 +111,6 @@ export default function LocalOcrPage() {
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  const dropped = event.dataTransfer.files?.[0];
-                  if (dropped) selectFile(dropped);
-                }}
                 className={`flex min-h-36 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
               >
                 <FileUp className="size-7 text-muted-foreground" />
@@ -234,6 +228,9 @@ export default function LocalOcrPage() {
           </Button>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开图片
+      </FileDropOverlay>
     </div>
   );
 }

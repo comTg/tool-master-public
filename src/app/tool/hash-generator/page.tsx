@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
@@ -9,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Copy, FileUp, Hash, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { useFileDrop } from "@/hooks/use-file-drop"
 import { HASH_ALGOS, hashAllBuffer, hashAllText, type HashAlgo } from "@/lib/hash-utils"
 
 type HashResult = Record<HashAlgo, string> | null
@@ -83,7 +85,14 @@ export default function HashGenerator() {
   const [file, setFile] = useState<File | null>(null)
   const [fileResult, setFileResult] = useState<HashResult>(null)
   const [fileComputing, setFileComputing] = useState(false)
-  const [isDragging, setIsDragging] = useState(false)
+  const [tab, setTab] = useState("text")
+  // 停在「文本」页时拖入文件，切到「文件」页，结果才看得见
+  const { dragging: isDragging, dropTarget } = useFileDrop((files) => {
+    const f = files[0]
+    if (!f) return
+    setTab("file")
+    handleFile(f)
+  })
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -127,16 +136,6 @@ export default function HashGenerator() {
     [handleFile]
   )
 
-  const onDrop = useCallback(
-    (e: React.DragEvent<HTMLDivElement>) => {
-      e.preventDefault()
-      setIsDragging(false)
-      const f = e.dataTransfer.files?.[0]
-      if (f) handleFile(f)
-    },
-    [handleFile]
-  )
-
   return (
     <div className="mx-auto p-6 py-8 max-w-3xl">
       <h1 className="text-3xl font-bold mb-6 text-center flex items-center justify-center gap-2">
@@ -150,7 +149,7 @@ export default function HashGenerator() {
           <CardDescription>支持 MD5、SHA-1、SHA-256、SHA-512，输入文本或选择文件即可计算</CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="text" className="w-full">
+          <Tabs value={tab} onValueChange={setTab} className="w-full">
             <TabsList className="mb-4">
               <TabsTrigger value="text">文本</TabsTrigger>
               <TabsTrigger value="file">文件</TabsTrigger>
@@ -184,12 +183,6 @@ export default function HashGenerator() {
 
             <TabsContent value="file" className="space-y-4">
               <div
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setIsDragging(true)
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={onDrop}
                 onClick={() => fileInputRef.current?.click()}
                 className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 cursor-pointer transition-colors ${
                   isDragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
@@ -232,6 +225,9 @@ export default function HashGenerator() {
           </Tabs>
         </CardContent>
       </Card>
+      <FileDropOverlay show={isDragging} target={dropTarget}>
+        松开即可计算文件哈希
+      </FileDropOverlay>
     </div>
   )
 }

@@ -1,11 +1,13 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { formatFileSize } from "@/lib/utils";
 import {
   type LoadedZipArchive,
@@ -31,8 +33,12 @@ export default function ZipToolPage() {
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
   const [working, setWorking] = useState(false);
   const [progress, setProgress] = useState<ZipProgress | null>(null);
-  const [draggingFiles, setDraggingFiles] = useState(false);
-  const [draggingZip, setDraggingZip] = useState(false);
+  const [tab, setTab] = useState("compress");
+  // 拖进窗口的文件按当前标签页处理：创建 ZIP 时加进待打包列表，打开 ZIP 时读第一个文件
+  const { dragging, dropTarget } = useFileDrop((dropped) => {
+    if (tab === "compress") addFiles(dropped);
+    else if (dropped[0]) void readArchive(dropped[0]);
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const zipInputRef = useRef<HTMLInputElement>(null);
   const archiveFiles = useMemo(() => archive?.entries.filter((entry) => !entry.isDirectory) ?? [], [archive]);
@@ -103,7 +109,7 @@ export default function ZipToolPage() {
             创建 ZIP、查看压缩包目录并选择性提取，全程在浏览器本地完成不上传
           </p>
         </div>
-        <Tabs defaultValue="compress">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full sm:w-auto">
             <TabsTrigger value="compress" className="flex-1 sm:flex-none">
               <FolderArchive className="size-4" />
@@ -134,17 +140,7 @@ export default function ZipToolPage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDraggingFiles(true);
-                }}
-                onDragLeave={() => setDraggingFiles(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDraggingFiles(false);
-                  addFiles(event.dataTransfer.files);
-                }}
-                className={`flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center ${draggingFiles ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
+                className={`flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center ${dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
               >
                 <FileUp className="size-7 text-muted-foreground" />
                 <span className="text-sm text-muted-foreground">选择多个文件，或直接拖拽到这里</span>
@@ -181,18 +177,7 @@ export default function ZipToolPage() {
               <button
                 type="button"
                 onClick={() => zipInputRef.current?.click()}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDraggingZip(true);
-                }}
-                onDragLeave={() => setDraggingZip(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDraggingZip(false);
-                  const file = event.dataTransfer.files?.[0];
-                  if (file) void readArchive(file);
-                }}
-                className={`flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center ${draggingZip ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
+                className={`flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center ${dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
               >
                 <FileUp className="size-7 text-muted-foreground" />
                 <span className="text-sm text-muted-foreground">选择或拖拽 ZIP 文件</span>
@@ -267,6 +252,9 @@ export default function ZipToolPage() {
             </Button>
           </TabsContent>
         </Tabs>
+        <FileDropOverlay show={dragging} target={dropTarget}>
+          {tab === "compress" ? "松开即可添加文件" : "松开即可打开 ZIP"}
+        </FileDropOverlay>
         {working && progress && (
           <p className="text-center text-xs text-muted-foreground">
             处理中 {progress.current} / {progress.total}：{progress.fileName}

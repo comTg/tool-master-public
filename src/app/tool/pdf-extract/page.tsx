@@ -1,11 +1,13 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { serializeCsv } from "@/lib/csv-json";
 import { type OcrLanguage, recognizeImageText } from "@/lib/local-ocr";
 import {
@@ -57,12 +59,18 @@ export default function PdfExtractPage() {
   const [result, setResult] = useState<ExtractResult | null>(null);
   const [working, setWorking] = useState(false);
   const [progressText, setProgressText] = useState("");
-  const [dragging, setDragging] = useState(false);
 
   const [tablePage, setTablePage] = useState(0);
   const [ocrLanguage, setOcrLanguage] = useState<OcrLanguage>("chi_sim+eng");
   const [ocrText, setOcrText] = useState("");
   const [ocrWorking, setOcrWorking] = useState(false);
+  const { dragging, dropTarget } = useFileDrop(
+    (files) => {
+      const dropped = files[0];
+      if (dropped) void selectFile(dropped);
+    },
+    { busy: working || ocrWorking },
+  );
 
   const ranges = useMemo(() => parsePageRanges(rangeText, totalPages || 1), [rangeText, totalPages]);
   const pageNumbers = rangeText.trim() && !ranges.error ? ranges.indices.map((index) => index + 1) : [];
@@ -232,17 +240,6 @@ export default function PdfExtractPage() {
                 <button
                   type="button"
                   onClick={() => document.getElementById("pdf-extract-input")?.click()}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    setDragging(false);
-                    const dropped = event.dataTransfer.files?.[0];
-                    if (dropped) void selectFile(dropped);
-                  }}
                   className={cn(
                     "flex min-h-52 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
@@ -562,6 +559,9 @@ export default function PdfExtractPage() {
           }}
         />
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={working || ocrWorking}>
+        松开即可打开 PDF
+      </FileDropOverlay>
     </div>
   );
 }

@@ -2,10 +2,12 @@
 
 import { useState, useRef } from "react";
 import jsQR from "jsqr";
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFileDrop } from "@/hooks/use-file-drop";
 
 export function QRScanner() {
   const [result, setResult] = useState<string>("");
@@ -13,6 +15,9 @@ export function QRScanner() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [imageUrl, setImageUrl] = useState<string>("");
   const [isCopied, setIsCopied] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    if (files[0]) processImage(files[0]);
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pasteZoneRef = useRef<HTMLDivElement>(null);
   
@@ -116,18 +121,6 @@ export function QRScanner() {
     }
   };
   
-  const handleDrop = (event: React.DragEvent) => {
-    event.preventDefault();
-    
-    if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
-      processImage(event.dataTransfer.files[0]);
-    }
-  };
-  
-  const handleDragOver = (event: React.DragEvent) => {
-    event.preventDefault();
-  };
-  
   return (
     <Card className="w-full">
       <CardHeader>
@@ -140,8 +133,6 @@ export function QRScanner() {
             className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-all ${isProcessing ? 'bg-muted' : ''}`}
             onClick={() => fileInputRef.current?.click()}
             onPaste={handlePasteCapture}
-            onDrop={handleDrop}
-            onDragOver={handleDragOver}
           >
             <div className="mb-2">
               {isProcessing ? (
@@ -225,6 +216,9 @@ export function QRScanner() {
           )}
         </CardFooter>
       )}
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可识别二维码
+      </FileDropOverlay>
     </Card>
   );
 } 

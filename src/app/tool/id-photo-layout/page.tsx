@@ -1,9 +1,11 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   type IdPhotoLayoutOptions,
   type IdPhotoSheet,
@@ -46,7 +48,10 @@ export default function IdPhotoLayoutPage() {
   const [result, setResult] = useState<(IdPhotoSheet & { url: string }) | null>(null);
   const [options, setOptions] = useState<IdPhotoLayoutOptions>(DEFAULT_OPTIONS);
   const [working, setWorking] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const dropped = files[0];
+    if (dropped) selectFile(dropped);
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
   const resultRef = useRef<(IdPhotoSheet & { url: string }) | null>(null);
@@ -131,17 +136,6 @@ export default function IdPhotoLayoutPage() {
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  const dropped = event.dataTransfer.files?.[0];
-                  if (dropped) selectFile(dropped);
-                }}
                 className={`flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors ${dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
               >
                 <FileUp className="size-7 text-muted-foreground" />
@@ -359,6 +353,9 @@ export default function IdPhotoLayoutPage() {
           </div>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开照片
+      </FileDropOverlay>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   DEFAULT_HEIC_OPTIONS,
   HEIC_FORMAT_LABELS,
@@ -63,7 +65,7 @@ export default function HeicConverterPage() {
   const [options, setOptions] = useState<HeicConvertOptions>(DEFAULT_HEIC_OPTIONS);
   const [busy, setBusy] = useState(false);
   const [runtimeReady, setRuntimeReady] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => addFiles(files));
   const seq = useRef(0);
   // 预览用的 objectURL 要在替换与卸载时统一回收，避免大图内存一直挂着
   const urlsRef = useRef<string[]>([]);
@@ -75,7 +77,7 @@ export default function HeicConverterPage() {
     [],
   );
 
-  const addFiles = (fileList: FileList | null) => {
+  const addFiles = (fileList: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
     const accepted: Item[] = [];
     let rejected = 0;
@@ -166,19 +168,7 @@ export default function HeicConverterPage() {
           </p>
         </div>
 
-        <Card
-          className={cn("p-3 transition-colors sm:p-4", dragging && "border-primary bg-primary/5")}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            addFiles(event.dataTransfer.files);
-          }}
-        >
+        <Card className={cn("p-3 transition-colors sm:p-4", dragging && "border-primary bg-primary/5")}>
           <div className="flex flex-col items-center gap-2 py-4 text-center">
             <Upload className="size-6 text-muted-foreground" />
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -392,6 +382,9 @@ export default function HeicConverterPage() {
           </div>
         </Card>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可添加 HEIC 文件
+      </FileDropOverlay>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   INPAINT_FORMAT_LABELS,
   INPAINT_MODEL,
@@ -154,7 +156,10 @@ export default function ImageWatermarkRemoverPage() {
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState(0);
   const [comparing, setComparing] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const file = files[0];
+    if (file) void loadFile(file);
+  });
   const [exporting, setExporting] = useState(false);
 
   const setWorkingState = (value: boolean) => {
@@ -628,17 +633,6 @@ export default function ImageWatermarkRemoverPage() {
                   "flex min-h-[240px] flex-col items-center justify-center gap-3 border-dashed p-6 text-center transition sm:min-h-[360px]",
                   dragging && "border-primary bg-primary/5",
                 )}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  const file = event.dataTransfer.files?.[0];
-                  if (file) void loadFile(file);
-                }}
               >
                 <ImagePlus className="h-10 w-10 text-muted-foreground" />
                 <div>
@@ -970,6 +964,9 @@ export default function ImageWatermarkRemoverPage() {
           </div>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开图片
+      </FileDropOverlay>
     </div>
   );
 }

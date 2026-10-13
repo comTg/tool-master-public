@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, ChangeEvent, useRef, DragEvent } from 'react';
+import React, { useState, ChangeEvent, useRef } from 'react';
 import SvgToPngConverterTab from '@/components/tool/svg-png-converter/SvgToPngConverterTab';
 import PngToSvgConverterTab from '@/components/tool/svg-png-converter/PngToSvgConverterTab';
 import { Button } from '@/components/ui/button';
@@ -75,16 +75,8 @@ const SvgPngConverterPage = () => {
     }
   };
 
-  const handleSvgFileChange = (event: ChangeEvent<HTMLInputElement> | DragEvent<HTMLDivElement>) => {
-    let file: File | null | undefined = null;
-    if ('dataTransfer' in event) {
-      event.preventDefault();
-      event.stopPropagation();
-      file = event.dataTransfer.files?.[0];
-    } else {
-      file = event.target.files?.[0];
-    }
-
+  // 文件选择框和整窗拖入（在 SvgToPngConverterTab 里）共用
+  const loadSvgFile = (file: File | null | undefined) => {
     if (file) {
       if (file.type !== "image/svg+xml") {
         toast.error("请上传有效的 SVG 文件");
@@ -110,6 +102,8 @@ const SvgPngConverterPage = () => {
       textReader.readAsText(file);
     }
   };
+
+  const handleSvgFileChange = (event: ChangeEvent<HTMLInputElement>) => loadSvgFile(event.target.files?.[0]);
 
   const handleSvgTextChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     const currentRawText = event.target.value;
@@ -217,6 +211,7 @@ const SvgPngConverterPage = () => {
             svgInputValue={rawSvgText}
             svgPreviewSrc={svgInput}
             handleSvgFileChange={handleSvgFileChange}
+            loadSvgFile={loadSvgFile}
             handleSvgTextChange={handleSvgTextChange}
             svgPreviewRef={svgPreviewRef}
             convertSvgToPng={convertSvgToPng}

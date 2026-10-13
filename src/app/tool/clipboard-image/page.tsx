@@ -1,9 +1,11 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   type ClipboardExportFormat,
   buildDownloadUrlPayload,
@@ -57,7 +59,6 @@ export default function ClipboardImagePage() {
   const [items, setItems] = useState<ClipItem[]>([]);
   const [format, setFormat] = useState<ClipboardExportFormat>("original");
   const [quality, setQuality] = useState(0.92);
-  const [dragging, setDragging] = useState(false);
   const [reading, setReading] = useState(false);
   const [zipping, setZipping] = useState(false);
   const itemsRef = useRef<ClipItem[]>([]);
@@ -110,6 +111,17 @@ export default function ClipboardImagePage() {
     });
     toast.success(`已添加 ${created.length} 张图片`);
   }, []);
+
+  /** 拖进来的图片：本地文件直接添加；只拖了网页图片链接的给出提示 */
+  const addDropped = (transfer: DataTransfer) => {
+    const { blobs, remoteUrls } = extractImagesFromDataTransfer(transfer);
+    if (blobs.length) void addBlobs(blobs);
+    else if (remoteUrls.length) toast.info("拖进来的只是图片链接，请改为拖拽本地图片文件");
+    else toast.error("没有识别到图片");
+  };
+
+  // 带文件的拖放整窗接收；页面里自己拖出去的图片（见 onItemDragStart）不会被当成新图加回来
+  const { dragging, dropTarget } = useFileDrop((_files, transfer) => addDropped(transfer));
 
   // 全局粘贴：无需先点中某个元素，Ctrl+V / ⌘+V 直接接住剪贴板里的图片
   useEffect(() => {
@@ -251,20 +263,16 @@ export default function ClipboardImagePage() {
         </div>
 
         <Card className="p-3 sm:p-4">
-          {/* 粘贴由 document 级监听接管，这里只做拖拽落区与操作入口 */}
+          {/* 粘贴由 document 级监听接管，带文件的拖放由整窗的 useFileDrop 接收；
+              这里只接从网页拖来、没有文件的图片，给出提示，免得浏览器把整页导航到图片链接 */}
           <div
             onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
+              if (!event.dataTransfer.types.includes("Files")) event.preventDefault();
             }}
-            onDragLeave={() => setDragging(false)}
             onDrop={(event) => {
+              if (event.dataTransfer.types.includes("Files")) return;
               event.preventDefault();
-              setDragging(false);
-              const { blobs, remoteUrls } = extractImagesFromDataTransfer(event.dataTransfer);
-              if (blobs.length) void addBlobs(blobs);
-              else if (remoteUrls.length) toast.info("拖进来的只是图片链接，请改为拖拽本地图片文件");
-              else toast.error("没有识别到图片");
+              addDropped(event.dataTransfer);
             }}
             className={cn(
               "flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-5 text-center transition-colors sm:p-8",
@@ -422,6 +430,9 @@ export default function ClipboardImagePage() {
           </span>
         </p>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可添加图片
+      </FileDropOverlay>
     </div>
   );
 }

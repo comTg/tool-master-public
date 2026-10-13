@@ -5,11 +5,13 @@ import { saveAs } from "file-saver";
 import { arrayMove } from "@dnd-kit/sortable";
 import { FilePlus2, FileStack, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PdfFileList, type PdfListItem } from "@/components/tool/pdf-merge/PdfFileList";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { mergePdfs, readPdfMeta } from "@/lib/pdf-merge";
 import { renderFirstPageThumbnail } from "@/lib/pdf-thumbnail";
 import { formatFileSize, generateId } from "@/lib/utils";
@@ -26,7 +28,11 @@ export default function PdfMergePage() {
   const [entries, setEntries] = useState<PdfEntry[]>([]);
   const [merging, setMerging] = useState(false);
   const [outputName, setOutputName] = useState("merged");
-  const [isDragging, setIsDragging] = useState(false);
+  const { dragging: isDragging, dropTarget } = useFileDrop((files) => {
+    if (files.length) {
+      addFiles(files);
+    }
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 组件卸载时释放所有缩略图 object URL，避免内存泄漏。
@@ -130,17 +136,6 @@ export default function PdfMergePage() {
     [addFiles],
   );
 
-  const onDrop = useCallback(
-    (event: React.DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      setIsDragging(false);
-      if (event.dataTransfer.files?.length) {
-        addFiles(event.dataTransfer.files);
-      }
-    },
-    [addFiles],
-  );
-
   const handleRemove = useCallback((id: string) => {
     setEntries((previous) => {
       const target = previous.find((entry) => entry.id === id);
@@ -231,12 +226,6 @@ export default function PdfMergePage() {
         </CardHeader>
         <CardContent className="space-y-5">
           <div
-            onDragOver={(event) => {
-              event.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={onDrop}
             onClick={() => fileInputRef.current?.click()}
             className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 cursor-pointer transition-colors ${
               isDragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
@@ -318,6 +307,9 @@ export default function PdfMergePage() {
         提示：加密 PDF（含仅带权限限制的文件）无法直接合并，因为浏览器端合并库不解密内容。
         可先用浏览器打开该 PDF，再「打印 → 另存为 PDF」生成未加密副本后重试。
       </p>
+      <FileDropOverlay show={isDragging} target={dropTarget}>
+        松开即可添加 PDF
+      </FileDropOverlay>
     </div>
   );
 }

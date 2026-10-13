@@ -1,7 +1,9 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { readPdfMeta } from "@/lib/pdf-merge";
 import { type PdfPageEdit, organizePdfPages } from "@/lib/pdf-page-organizer";
 import { type PdfDocumentHandle, openPdfDocument } from "@/lib/pdf-thumbnail";
@@ -227,7 +229,13 @@ export default function PdfOrganizerPage() {
   const [working, setWorking] = useState(false);
   const [encrypted, setEncrypted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop(
+    (files) => {
+      const uploaded = files[0];
+      if (uploaded) void readFile(uploaded);
+    },
+    { busy: working || loading },
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const handleRef = useRef<PdfDocumentHandle | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -287,13 +295,6 @@ export default function PdfOrganizerPage() {
     [reset],
   );
 
-  const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setDragging(false);
-    const uploaded = event.dataTransfer.files?.[0];
-    if (uploaded) void readFile(uploaded);
-  };
-
   const onDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -350,12 +351,6 @@ export default function PdfOrganizerPage() {
         {!file ? (
           <Card className="p-4 sm:p-6">
             <div
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
               className={cn(
                 "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 text-center transition-colors sm:p-12",
                 dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
@@ -465,6 +460,9 @@ export default function PdfOrganizerPage() {
           提示：导出生成新的副本，不会修改你的原始 PDF。
         </p>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={working || loading}>
+        松开即可打开 PDF
+      </FileDropOverlay>
     </div>
   );
 }

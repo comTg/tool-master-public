@@ -1,10 +1,12 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   DEFAULT_DOCX_CONVERT_OPTIONS,
   type DocxConvertResult,
@@ -50,7 +52,7 @@ export default function DocxToMarkdownPage() {
   const [tab, setTab] = useState<OutputTab>("markdown");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => pick(files[0]));
 
   const run = async (target: File, mode: DocxImageMode, ignore: boolean) => {
     setBusy(true);
@@ -140,19 +142,7 @@ export default function DocxToMarkdownPage() {
           </p>
         </div>
 
-        <Card
-          className={cn("p-3 transition-colors sm:p-4", dragging && "border-primary bg-primary/5")}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            pick(event.dataTransfer.files?.[0]);
-          }}
-        >
+        <Card className={cn("p-3 transition-colors sm:p-4", dragging && "border-primary bg-primary/5")}>
           <div className="flex flex-col items-center gap-2 py-4 text-center">
             <Upload className="size-6 text-muted-foreground" />
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -318,6 +308,9 @@ export default function DocxToMarkdownPage() {
           </div>
         </Card>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开文档
+      </FileDropOverlay>
     </div>
   );
 }

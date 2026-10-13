@@ -1,10 +1,12 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   type WatermarkKind,
   type WatermarkOptions,
@@ -56,7 +58,7 @@ export default function ImageWatermarkPage() {
   const [rotation, setRotation] = useState(0);
   const [outputFormat, setOutputFormat] = useState<WatermarkOutputFormat>("original");
   const [quality, setQuality] = useState(0.92);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((dropped) => addFiles(dropped));
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [working, setWorking] = useState(false);
@@ -247,16 +249,6 @@ export default function ImageWatermarkPage() {
           <div className="min-w-0 space-y-3 sm:space-y-4">
             <Card className="p-3 sm:p-4">
               <div
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  addFiles(Array.from(event.dataTransfer.files));
-                }}
                 className={cn(
                   "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors sm:p-8",
                   dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
@@ -542,6 +534,9 @@ export default function ImageWatermarkPage() {
           提示：处理后的图片会重新编码并移除元数据；为保护动画内容，暂不支持 GIF。
         </p>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可添加图片
+      </FileDropOverlay>
     </div>
   );
 }

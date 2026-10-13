@@ -1,5 +1,6 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { useWindowContext } from "@/components/workspace/WindowContext";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   buildFileName,
   copyImageToClipboard,
@@ -204,7 +206,6 @@ export default function ConstructionWatermarkPage() {
   const [quality, setQuality] = useState(0.92);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [canCapture, setCanCapture] = useState(false);
   const [canReadClipboard, setCanReadClipboard] = useState(false);
   const [pasting, setPasting] = useState(false);
@@ -563,6 +564,15 @@ export default function ConstructionWatermarkPage() {
     [addFiles],
   );
 
+  // 照片拖到窗口任意位置都能添加（工作台里是本窗口内）；松手的地方离预览可能很远，同样给个反馈
+  const { dragging, dropTarget } = useFileDrop(
+    async (files) => {
+      const added = await addFiles(files);
+      if (added) toast.success(`已添加 ${added} 张照片`);
+    },
+    { busy: busy },
+  );
+
   // Ctrl+V / ⌘V 直接粘贴截图或复制的图片，不用先存成文件
   useEffect(() => {
     if (!isActive) return;
@@ -800,16 +810,6 @@ export default function ConstructionWatermarkPage() {
               </div>
 
               <div
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  void addFiles(Array.from(event.dataTransfer.files));
-                }}
                 className={cn(
                   "relative flex w-full min-w-0 items-center justify-center overflow-hidden rounded-md border bg-muted/30",
                   dragging && "border-primary ring-2 ring-primary/30",
@@ -851,11 +851,6 @@ export default function ConstructionWatermarkPage() {
                       );
                     })}
                 </div>
-                {dragging && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-primary/10 text-sm font-medium text-primary">
-                    松开即可添加照片
-                  </div>
-                )}
               </div>
               <p className="text-[11px] leading-4 text-muted-foreground">
                 在预览上拖动信息卡或右下角文字可改位置，拖四角、双指捏合或 Ctrl / ⌘ + 滚轮可缩放
@@ -905,7 +900,7 @@ export default function ConstructionWatermarkPage() {
                 </div>
               ) : (
                 <p className="text-[11px] leading-4 text-muted-foreground">
-                  现在是示例底图。选择或拖入照片（可多选，最多 {MAX_PHOTOS} 张），也可以按 Ctrl+V / ⌘V
+                  现在是示例底图。选择照片或直接拖进来（可多选，最多 {MAX_PHOTOS} 张），也可以按 Ctrl+V / ⌘V
                   粘贴截图和复制的图片；每张照片会填上它自己的拍摄时间。
                 </p>
               )}
@@ -1353,6 +1348,9 @@ export default function ConstructionWatermarkPage() {
           </div>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={busy}>
+        松开即可添加照片
+      </FileDropOverlay>
     </div>
   );
 }

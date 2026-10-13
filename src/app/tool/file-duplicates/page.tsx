@@ -1,7 +1,9 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { type DuplicateScanProgress, type DuplicateScanResult, findDuplicateFiles } from "@/lib/file-duplicates";
 import { cn, formatFileSize } from "@/lib/utils";
 import { Copy, FileSearch, FileUp, FolderOpen, Loader2, RotateCcw } from "lucide-react";
@@ -16,8 +18,8 @@ export default function FileDuplicatesPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [result, setResult] = useState<DuplicateScanResult | null>(null);
   const [progress, setProgress] = useState<DuplicateScanProgress | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((dropped) => addFiles(dropped), { busy: scanning });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const directoryInputRef = useRef<HTMLInputElement>(null);
 
@@ -78,16 +80,6 @@ export default function FileDuplicatesPage() {
               "flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center transition-colors",
               dragging ? "border-primary bg-primary/5" : "hover:bg-muted/50",
             )}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              addFiles(event.dataTransfer.files);
-            }}
           >
             <FileUp className="size-7 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">选择多个文件，或把文件拖拽到这里</p>
@@ -227,6 +219,9 @@ export default function FileDuplicatesPage() {
           </Card>
         )}
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={scanning}>
+        松开即可添加文件
+      </FileDropOverlay>
     </div>
   );
 }

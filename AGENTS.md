@@ -43,6 +43,17 @@
 - **表格等宽内容**放进 `overflow-x-auto` 容器内单独横向滚动，页面主体不得出现横向滚动条。
 - 提交前在窄视口（≈360–414px）自测一遍。
 
+## 文件拖入
+
+接收图片等文件的工具，拖入要**整窗接收**：用 `src/hooks/use-file-drop.ts` 的 `useFileDrop`，遮罩用 `src/components/shared/FileDropOverlay.tsx`。不要只在预览框、上传框这类小区域上接收：拖偏了就进不去，没接住的文件还会让浏览器把整页导航到这个文件，正在编辑的内容全丢。参考 `src/app/tool/construction-watermark/page.tsx`。
+
+- **范围**：独立页面是整个窗口（含侧边栏）；工作台组件模式下只是本工具的浮窗，同一页面里可能开着几个工具。iframe 模式本身是独立文档，按独立页面算。
+- **接法**：`const { dragging, dropTarget } = useFileDrop((files) => …)`，回调做的事和点「选择文件」一样；`<FileDropOverlay show={dragging} target={dropTarget}>松开即可…</FileDropOverlay>` 在组件树哪一层渲染都行（会挂到 body 或浮窗上）。原来的上传框保留点击选择，`dragging` 可以继续用来高亮它，但不要再给它挂 `onDragOver` / `onDrop`。
+- **处理中**：工具自己的「选择 / 重新选择」按钮在处理中是禁用的，就把同样的条件传给 `useFileDrop(…, { busy })` 和 `FileDropOverlay` 的 `busy`。拖放照样接住、不让浏览器跳走，但只提示「完成后再拖入」，不会中途换掉正在处理的文件。拖入的文件属于某个标签页时，回调里先切到那一页，结果才看得见。
+- **一个工具同一时刻只能有一处调用**，否则一次拖放会被处理两遍。分标签页、各标签页收不同文件的，放进各自的标签页组件里（没激活的标签页不挂载），或者在页面里调用一次、按当前标签页分发。
+- **只接外部拖进来的文件**：页面自己拖出来的缩略图、选中的文字不算；文字、链接拖进输入框照常走浏览器默认行为。
+- 自己写拖放时的几个坑见 hook 的注释。
+
 ## 桌面端
 
 `desktop/` 是 Windows 桌面版（Tauri 2），规范见 [desktop/AGENTS.md](desktop/AGENTS.md)，方案见 [docs/desktop-tauri-plan.md](docs/desktop-tauri-plan.md)。它把 web 源码复制到暂存区后再改，**web 代码不用为它做任何事，也不能 import `desktop/` 下的文件**。

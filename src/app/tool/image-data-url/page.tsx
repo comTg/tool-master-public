@@ -1,11 +1,13 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   DEFAULT_SNIPPET_OPTIONS,
   type DataUrlEncoding,
@@ -34,7 +36,13 @@ export default function ImageDataUrlPage() {
   const [result, setResult] = useState<DataUrlResult | null>(null);
   const [selector, setSelector] = useState(DEFAULT_SNIPPET_OPTIONS.selector);
   const [alt, setAlt] = useState(DEFAULT_SNIPPET_OPTIONS.alt);
-  const [dragging, setDragging] = useState(false);
+  // 停在「解码」页时拖入图片，切回「编码」页，结果才看得见
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const dropped = files[0];
+    if (!dropped) return;
+    setMode("encode");
+    void encode(dropped, encoding);
+  });
   const [decodeInput, setDecodeInput] = useState("");
 
   const snippetOptions = { selector: selector || ".icon", alt };
@@ -120,17 +128,6 @@ export default function ImageDataUrlPage() {
                 <button
                   type="button"
                   onClick={() => document.getElementById("data-url-input")?.click()}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    setDragging(false);
-                    const dropped = event.dataTransfer.files?.[0];
-                    if (dropped) void encode(dropped, encoding);
-                  }}
                   className={cn(
                     "flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
@@ -327,6 +324,9 @@ export default function ImageDataUrlPage() {
           }}
         />
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开图片
+      </FileDropOverlay>
     </div>
   );
 }

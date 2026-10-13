@@ -167,8 +167,8 @@ export function FloatingWindow({
         </div>
       </div>
 
-      {/* 工具内容 */}
-      <div className="relative min-h-0 flex-1 overflow-auto">
+      {/* 工具内容。data-tool-window 供 useFileDrop 找到本窗口：拖放只在窗口内接收，遮罩也挂在这里 */}
+      <div data-tool-window={win.id} className="relative min-h-0 flex-1 overflow-auto">
         <WindowProvider value={{ instanceId: win.id, isActive }}>
           <ToolFrame toolId={win.toolId} />
         </WindowProvider>

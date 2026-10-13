@@ -1,8 +1,10 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   type BatchImageConvertOptions,
   type BatchImageOutputFormat,
@@ -40,7 +42,7 @@ export default function BatchImageConverterPage() {
   const [maxEdge, setMaxEdge] = useState("1920");
   const [quality, setQuality] = useState(0.9);
   const [jpegBackground, setJpegBackground] = useState("#ffffff");
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => addFiles(files));
   const [processing, setProcessing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -180,16 +182,6 @@ export default function BatchImageConverterPage() {
               "flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center transition-colors",
               dragging ? "border-primary bg-primary/5" : "hover:bg-muted/50",
             )}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              addFiles(event.dataTransfer.files);
-            }}
           >
             <FileUp className="size-7 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">选择多张图片，或直接拖拽到这里</p>
@@ -260,6 +252,9 @@ export default function BatchImageConverterPage() {
           </Button>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可添加图片
+      </FileDropOverlay>
     </div>
   );
 }

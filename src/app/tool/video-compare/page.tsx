@@ -1,9 +1,11 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   FFmpegVideoStackRuntime,
   VideoStackCancelledError,
@@ -120,7 +122,6 @@ export default function VideoComparePage() {
   const [currentTime, setCurrentTime] = useState(0);
   const [rate, setRate] = useState(1);
   const [loop, setLoop] = useState(false);
-  const [dragging, setDragging] = useState(false);
 
   const [cellLimit, setCellLimit] = useState<StackCellLimit>(480);
   const [fps, setFps] = useState<number>(30);
@@ -133,6 +134,7 @@ export default function VideoComparePage() {
   const [phase, setPhase] = useState<VideoStackPhase>("loading");
   const [progress, setProgress] = useState(0);
   const [working, setWorking] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => addFiles(files), { busy: working });
   const [cancelling, setCancelling] = useState(false);
 
   if (!runtimeRef.current) runtimeRef.current = new FFmpegVideoStackRuntime();
@@ -441,16 +443,6 @@ export default function VideoComparePage() {
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragging(false);
-                addFiles(Array.from(event.dataTransfer.files ?? []));
-              }}
               className={cn(
                 "flex min-h-52 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
@@ -508,16 +500,6 @@ export default function VideoComparePage() {
                 </div>
 
                 <div
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    setDragging(false);
-                    addFiles(Array.from(event.dataTransfer.files ?? []));
-                  }}
                   className={cn(
                     "flex h-[42vh] min-h-52 w-full gap-1 overflow-hidden rounded-md bg-black p-1 sm:h-[52vh]",
                     layout === "horizontal" ? "flex-row" : "flex-col",
@@ -954,6 +936,9 @@ export default function VideoComparePage() {
             event.target.value = "";
           }}
         />
+        <FileDropOverlay show={dragging} target={dropTarget} busy={working}>
+          松开即可添加视频
+        </FileDropOverlay>
       </div>
     </div>
   );

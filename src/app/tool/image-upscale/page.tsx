@@ -15,9 +15,11 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { saveAs } from "file-saver"
 import { Cpu, Download, Info, Loader2, Sparkles, Square, Upload, Zap } from "lucide-react"
 import { toast } from "sonner"
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
+import { useFileDrop } from "@/hooks/use-file-drop"
 import {
   estimateOutput,
   formatPixels,
@@ -67,6 +69,10 @@ export default function ImageUpscale() {
   const [result, setResult] = useState<{ url: string; blob: Blob; width: number; height: number } | null>(null)
   const [compare, setCompare] = useState(50)
   const [backendUsed, setBackendUsed] = useState<string | null>(null)
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const dropped = files[0]
+    if (dropped) void acceptFile(dropped)
+  })
 
   const inputRef = useRef<HTMLInputElement | null>(null)
   const runtimeRef = useRef<UpscaleRuntime | null>(null)
@@ -236,12 +242,6 @@ export default function ImageUpscale() {
         <Card
           className="mb-4 flex cursor-pointer items-center justify-center gap-2 border-2 border-dashed p-4 text-center text-sm sm:p-6"
           onClick={() => inputRef.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault()
-            const dropped = e.dataTransfer.files?.[0]
-            if (dropped) void acceptFile(dropped)
-          }}
         >
           <Upload className="size-4 text-muted-foreground" />
           {file && source ? (
@@ -486,6 +486,9 @@ export default function ImageUpscale() {
           </Card>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开图片
+      </FileDropOverlay>
     </div>
   )
 }

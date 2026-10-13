@@ -1,9 +1,11 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   type CsvDelimiter,
   type TableData,
@@ -79,7 +81,10 @@ export default function CsvJsonConverterPage() {
   const [jsonText, setJsonText] = useState("");
   const [delimiter, setDelimiter] = useState<CsvDelimiter>(",");
   const [hasHeader, setHasHeader] = useState(true);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const file = files[0];
+    if (file) void importFile(file);
+  });
   const inputRef = useRef<HTMLInputElement>(null);
 
   const csvResult = useMemo(() => {
@@ -159,17 +164,6 @@ export default function CsvJsonConverterPage() {
 
         <Card className="p-3 sm:p-4">
           <div
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              const file = event.dataTransfer.files?.[0];
-              if (file) void importFile(file);
-            }}
             className={cn(
               "flex cursor-pointer flex-wrap items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-3 text-center transition-colors",
               dragging ? "border-primary bg-primary/5" : "hover:bg-muted/50",
@@ -335,6 +329,9 @@ export default function CsvJsonConverterPage() {
           提示：JSON 中的嵌套对象或数组会保留为单元格中的 JSON 文本，转换过程不会联网或上传数据。
         </p>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可导入文件
+      </FileDropOverlay>
     </div>
   );
 }

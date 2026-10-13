@@ -10,10 +10,12 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { saveAs } from "file-saver"
 import { Check, Copy, Download, Info, Loader2, Upload } from "lucide-react"
 import { toast } from "sonner"
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { useFileDrop } from "@/hooks/use-file-drop"
 import {
   buildFontFaceSnippet,
   CHARSET_PRESETS,
@@ -75,6 +77,11 @@ export default function FontSubset() {
     setInfo(await describeFont(next).catch(() => ({ family: null, faces: 1 })))
   }
 
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const dropped = files[0]
+    if (dropped) void accept(dropped)
+  })
+
   const run = async () => {
     if (!file) return toast.error("请先选择字体文件")
     if (charset.size === 0) return toast.error("请先输入要保留的文字")
@@ -130,12 +137,6 @@ export default function FontSubset() {
         <Card
           className="mb-4 flex cursor-pointer flex-col items-center justify-center gap-1 border-2 border-dashed p-4 text-center text-sm sm:p-6"
           onClick={() => inputRef.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault()
-            const dropped = e.dataTransfer.files?.[0]
-            if (dropped) void accept(dropped)
-          }}
         >
           <Upload className="size-4 text-muted-foreground" />
           {file ? (
@@ -284,6 +285,9 @@ export default function FontSubset() {
           </Card>
         )}
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开字体
+      </FileDropOverlay>
     </div>
   )
 }

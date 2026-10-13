@@ -159,6 +159,8 @@ desktop/
 
 同一个模块还隐藏了 WebView2 里「有接口、不能用」的 `Translator` / `LanguageDetector`（实测见第十一节），让本地翻译工具走它现成的「不支持」提示，而不是卡在「翻译中…」。
 
+它还装了一个**拖放守卫**：拖动经过页面上没有拖放区接手的地方时（`dragover` / `drop` 冒泡到 window 时还没被 `preventDefault`），取消浏览器的默认处理，光标显示为禁止。原因见第六节「拖放」：壳把拖放交还 WebView2 之后，文件、链接、页面里的图片拖到没人接的地方，默认会把整个窗口导航过去，而应用没有地址栏和后退按钮。文字拖进文本框、文件拖到 `<input type="file">` 上是浏览器原生就接得住的，照常放行。守卫必须排在所有工具的拖放监听之后：React 的事件委托挂在 document 上，天然在 window 之前；工具自己挂在 window 上的监听，靠每次拖进窗口时把守卫重新挂到队尾来保证。
+
 它还把 monaco 的加载地址改到本地：`loader.config({ paths: { vs } })`，`vs` 指向暂存区自带的 `/noprecache/monaco/<版本>/vs`（原因见 4.6）。`@monaco-editor/react` 和这里用的是同一个 `@monaco-editor/loader` 实例（pnpm 里只有 1.5.0 一份），所以配置能生效。
 
 另新增 `src/desktop/tldraw-assets.ts`，用 `@tldraw/assets/selfHosted` 的 `getAssetUrls({ baseUrl })` 生成白板的本地资源地址，由 4.4 的补丁传给 `<Tldraw assetUrls>`。
@@ -218,6 +220,11 @@ desktop/
 | 外部 http(s) 链接 | EXIF 页的 OSM 链接（[image-exif](../src/app/tool/image-exif/page.tsx)） | 交给系统浏览器打开（`tauri-plugin-opener`），应用内不跳转 |
 | 同源页面新开窗口 | 录屏页里的 `window.open("/tool/video-transcoder")`（[screen-recorder](../src/app/tool/screen-recorder/page.tsx)） | 新建一个 Tauri 窗口。WebView2 默认弹出的窗口很可能不走 Tauri 的资源处理，页面会打不开（P4 验证） |
 | `about:blank` 弹窗 | Markdown 导出 PDF：先 `document.write` 再调起打印（[markdown-converter](../src/app/tool/markdown-converter/page.tsx)） | 放行 |
+| 本地文件（`file:`） | 照片拖到页面上没有拖放区的地方，WebView2 默认把窗口导航到 `file:///…` | 拒绝，页面不动（见下方「拖放」） |
+
+**拖放**：建窗口时调用 `disable_drag_drop_handler()`，关掉 Tauri 的原生拖放，交还 WebView2 处理。Tauri 默认开着它：wry 会对 WebView2 调 `SetAllowExternalDrop(false)`，再在窗口上挂自己的 `IDropTarget`，拖进来的文件只变成 Rust 侧带本地路径的 `DragDrop` 事件。前端不用 Tauri JS API，这些事件没人接，页面又收不到 `drop`，于是四十多个带拖放区的工具在桌面端都拖不进文件，页面内的 HTML5 拖拽（如 css-effects 的阴影层排序）也会失效。web 工具读的是 `dataTransfer.files`，用不着本地路径；交还 WebView2 之后行为和 Chrome 一致，web 代码不用改。
+
+交还之后要防误拖：文件拖到没有拖放区的地方，WebView2 默认会把整个窗口导航到这个文件，应用没有后退按钮，手上的编辑也丢了。前端由 DesktopBridge 的拖放守卫拦住（4.3）；壳再兜一层底，`file:` 导航一律拒绝（应用自己从不导航到本地文件），守卫还没装好的启动瞬间也不会被拖走。
 
 **安全面**：前端不用任何 Tauri JS API，`withGlobalTauri` 设为 false，capabilities 只保留 `core:default`，尽量少暴露 IPC。CSP 和 web 版一致，暂时不设。
 
@@ -268,6 +275,7 @@ desktop/
    - 本地翻译显示「不支持」，而不是报错；
    - OCR 联网时可用。
 10. **离线**：断网后，纯本地工具全部可用。
+11. **拖放**：从资源管理器把照片拖到工程记录水印窗口的任意位置都能添加；在没有拖放区的页面上，光标显示禁止，松手后窗口不跳转；css-effects 的阴影层能拖拽排序。自动化部分见 `verify/run.mjs` 的 `dragDrop`，从资源管理器拖入要人工确认（CDP 绕过了系统拖放层）。
 
 ---
 
@@ -323,6 +331,13 @@ desktop/
 - **验收要用专门的构建打开 CDP 端口**：WebView2 150 起，宿主进程提权时（151 上是内置 Administrator）会丢弃 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`；而且 wry 总会经 API 设置自己的启动参数，并且 API 参数优先，注册表策略同样不生效。所以壳加了一个默认关闭的 Cargo feature `verify-cdp`，经 API 带上 `--remote-debugging-port=9222`。`pnpm -C desktop build:win --verify` 产出 `dist/tools-master-verify.exe`，只用于自动化验收，不能分发。它的 identifier、数据目录和正式版相同，持久化类的验收照样成立。
 - **编辑器插图的覆盖版原本有时序 bug**：P4 实测发现，4.2 原来的写法「`onUpload` 直接 resolve 这个 File」会让图片插不进去。novel 在 `onUpload` 兑现后才把占位符换成图片，而占位符要等它自己的 FileReader 读完才插入；立即 resolve 时 `then` 一定先执行，找不到占位符，图片就被丢掉了（web 版要等网络返回，碰不到）。现在覆盖版自己读出 data URL，并让出一个宏任务后再 resolve。
 - **本地翻译在 WebView2 里会卡死**：WebView2 150 暴露了 `Translator`、`LanguageDetector` 接口，但 `Translator.availability` 对 en→zh、en→ja 都是 `unavailable`，`LanguageDetector.create()` 永远不返回。工具只按「接口在不在」判断，于是默认的自动检测一直停在「翻译中…」。DesktopBridge 把这两个接口藏了起来，工具走它现成的「不支持」提示（4.3）。
+
+### 2026-10-13 拖放交还 WebView2
+
+- **现象**：桌面端所有工具都拖不进文件（在工程记录水印上发现），web 版正常。
+- **原因**：原方案漏了 Tauri 的原生拖放。它默认开启，wry 0.55.1（`src/webview2/mod.rs`）会对 WebView2 调 `SetAllowExternalDrop(false)`，再用 `RevokeDragDrop` / `RegisterDragDrop` 换上自己的 `IDropTarget`，页面收不到任何拖放事件。源码里带 `onDrop` 的文件有 42 个，全部受影响。
+- **改法**：壳关掉原生拖放，并拒绝 `file:` 导航（第六节「拖放」）；DesktopBridge 加拖放守卫（4.3）；8.3 加第 11 项。没有走「保留原生拖放、经 IPC 把路径传给前端」的路子：那要开 IPC、还得在前端把路径还原成 File，而工具要的本来就是 `dataTransfer.files`。
+- **同时发现的 web 侧问题**：工程记录水印的拖放区本身只有约 1/3 的概率接得住（Chrome 实测 3/12）。拖到预览框上时弹出的遮罩会成为新的命中目标，预览框随即收到 dragleave、遮罩消失，如此往复；而目标切换的那一拍浏览器只发 dragenter，没人取消就算「没人接」。按需求改成了整窗接收（根目录 AGENTS.md「文件拖入」、`src/hooks/use-file-drop.ts`），这个问题一并消失（18/18）。这是 web 代码的改动，web 版同样受益。随后其余带拖放区的工具也都改成了整窗接收（连同工程记录水印共 42 处 `useFileDrop`；css-effects 的阴影层排序是页面内拖拽，不涉及文件，没动）：工作台里只接本浮窗，处理中照样接住、只提示「完成后再拖入」。
 
 ---
 

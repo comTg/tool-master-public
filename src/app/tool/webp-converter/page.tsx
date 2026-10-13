@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { UploadArea } from "@/components/tool/webp-converter/UploadArea";
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
+import { UploadArea, acceptWebpFile } from "@/components/tool/webp-converter/UploadArea";
 import { ConversionButtons, ConversionFormat } from "@/components/tool/webp-converter/ConversionButtons";
 import { ResultPreview } from "@/components/tool/webp-converter/ResultPreview";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { ImageConverter } from "@/lib/image-converter";
 import { replaceFileExtension } from "@/lib/utils";
 import { toast } from "sonner";
@@ -26,6 +28,9 @@ export default function WebpConverter() {
     setSelectedFormat(null);
     setConversionError(null);
   };
+
+  // 整窗拖入：上传后上传区换成了预览，拖进新图同样直接替换，相当于「重新上传」
+  const { dragging, dropTarget } = useFileDrop((files) => acceptWebpFile(files[0], handleImageUpload));
 
   const handleConvert = async (format: ConversionFormat) => {
     if (!uploadedFile) return;
@@ -99,7 +104,7 @@ export default function WebpConverter() {
               </div>
             </div>
           ) : (
-            <UploadArea onImageUpload={handleImageUpload} />
+            <UploadArea onImageUpload={handleImageUpload} isDragging={dragging} />
           )}
         </div>
 
@@ -140,6 +145,9 @@ export default function WebpConverter() {
           />
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开 WebP 图片
+      </FileDropOverlay>
     </div>
   );
 }

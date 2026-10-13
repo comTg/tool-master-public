@@ -1,10 +1,12 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   BG_FORMAT_LABELS,
   BG_MODELS,
@@ -83,7 +85,13 @@ export default function ImageBgRemovalPage() {
   const [status, setStatus] = useState<string>("");
   const [progress, setProgress] = useState(0);
   const [working, setWorking] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop(
+    (files) => {
+      const file = files[0];
+      if (file) void loadFile(file);
+    },
+    { busy: working },
+  );
   const [compare, setCompare] = useState(50);
 
   const engineRef = useRef<BgRemover | null>(null);
@@ -526,17 +534,6 @@ export default function ImageBgRemovalPage() {
                 className={`flex min-h-[240px] flex-col items-center justify-center gap-3 border-dashed p-6 text-center transition sm:min-h-[360px] ${
                   dragging ? "border-primary bg-primary/5" : ""
                 }`}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  const file = event.dataTransfer.files?.[0];
-                  if (file) void loadFile(file);
-                }}
               >
                 <ImagePlus className="h-10 w-10 text-muted-foreground" />
                 <div>
@@ -636,6 +633,9 @@ export default function ImageBgRemovalPage() {
           </div>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={working}>
+        松开即可打开图片
+      </FileDropOverlay>
     </div>
   );
 }

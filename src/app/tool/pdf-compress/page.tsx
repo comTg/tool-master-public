@@ -15,11 +15,13 @@ import {
   Upload,
 } from "lucide-react"
 import { toast } from "sonner"
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
+import { useFileDrop } from "@/hooks/use-file-drop"
 import {
   compressPdf,
   DEFAULT_COMPRESS_OPTIONS,
@@ -59,7 +61,10 @@ export default function PdfCompress() {
   const [result, setResult] = useState<PdfCompressResult | null>(null)
   const [beforeUrl, setBeforeUrl] = useState<string | null>(null)
   const [afterUrl, setAfterUrl] = useState<string | null>(null)
-  const [dragging, setDragging] = useState(false)
+  const { dragging, dropTarget } = useFileDrop((files) => {
+    const dropped = files[0]
+    if (dropped) void acceptFile(dropped)
+  })
   const inputRef = useRef<HTMLInputElement | null>(null)
   // 原始字节只读一次留着复用：pdfjs 会把传进去的 ArrayBuffer 转移掉，每次用都得给独立副本
   const sourceRef = useRef<ArrayBuffer | null>(null)
@@ -168,17 +173,6 @@ export default function PdfCompress() {
             dragging ? "border-primary bg-primary/5" : "border-border",
           )}
           onClick={() => inputRef.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDragging(true)
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault()
-            setDragging(false)
-            const dropped = e.dataTransfer.files?.[0]
-            if (dropped) void acceptFile(dropped)
-          }}
         >
           <Upload className="size-6 text-muted-foreground" />
           <div className="text-sm">
@@ -442,6 +436,9 @@ export default function PdfCompress() {
           </Card>
         )}
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开 PDF
+      </FileDropOverlay>
     </div>
   )
 }

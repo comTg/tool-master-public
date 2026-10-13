@@ -1,9 +1,11 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   type DocxCompressOptions,
   type DocxCompressProgress,
@@ -58,7 +60,7 @@ export default function DocxCompressorPage() {
   const [working, setWorking] = useState(false);
   const [progress, setProgress] = useState<DocxCompressProgress | null>(null);
   const [result, setResult] = useState<(DocxCompressResult & { fileName: string }) | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => acceptFile(files[0]));
   const inputRef = useRef<HTMLInputElement>(null);
 
   const pickPreset = (preset: Preset) => {
@@ -130,16 +132,6 @@ export default function DocxCompressorPage() {
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              acceptFile(event.dataTransfer.files?.[0]);
-            }}
             className={`flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center ${dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
           >
             <FileUp className="size-7 text-muted-foreground" />
@@ -287,6 +279,9 @@ export default function DocxCompressorPage() {
           </Button>
         </div>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可打开文档
+      </FileDropOverlay>
     </div>
   );
 }

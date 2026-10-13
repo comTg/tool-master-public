@@ -1,8 +1,10 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { FFmpegVideoRuntime, VideoTaskCancelledError, type VideoTranscodePhase } from "@/lib/ffmpeg-video-runtime";
 import { VIDEO_QUALITY_PROFILES, type VideoQuality } from "@/lib/media-video";
 import { cn, formatFileSize } from "@/lib/utils";
@@ -51,7 +53,13 @@ export default function VideoTranscoderPage() {
   const [progress, setProgress] = useState(0);
   const [working, setWorking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop(
+    (files) => {
+      const dropped = files[0];
+      if (dropped) selectFile(dropped);
+    },
+    { busy: working },
+  );
 
   if (!runtimeRef.current) runtimeRef.current = new FFmpegVideoRuntime();
 
@@ -146,17 +154,6 @@ export default function VideoTranscoderPage() {
                 <button
                   type="button"
                   onClick={() => inputRef.current?.click()}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    setDragging(false);
-                    const dropped = event.dataTransfer.files?.[0];
-                    if (dropped) selectFile(dropped);
-                  }}
                   className={cn(
                     "flex min-h-52 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
@@ -323,6 +320,9 @@ export default function VideoTranscoderPage() {
           }}
         />
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={working}>
+        松开即可打开视频
+      </FileDropOverlay>
     </div>
   );
 }

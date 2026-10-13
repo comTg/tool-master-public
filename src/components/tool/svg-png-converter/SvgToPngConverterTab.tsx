@@ -1,6 +1,6 @@
 'use client';
 
-import React, { ChangeEvent, useRef, DragEvent } from 'react';
+import React, { ChangeEvent, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,12 +8,15 @@ import { Download, Upload } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
+import { FileDropOverlay } from '@/components/shared/FileDropOverlay';
+import { useFileDrop } from '@/hooks/use-file-drop';
 import { toast } from 'sonner';
 
 interface SvgToPngConverterTabProps {
   svgInputValue: string;
   svgPreviewSrc: string;
-  handleSvgFileChange: (event: ChangeEvent<HTMLInputElement> | DragEvent<HTMLDivElement>) => void;
+  handleSvgFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  loadSvgFile: (file: File | null | undefined) => void;
   handleSvgTextChange: (event: ChangeEvent<HTMLTextAreaElement>) => void;
   svgPreviewRef: React.RefObject<HTMLImageElement | null>;
   convertSvgToPng: (resolutions: number[]) => void;
@@ -25,6 +28,7 @@ const SvgToPngConverterTab: React.FC<SvgToPngConverterTabProps> = ({
   svgInputValue,
   svgPreviewSrc,
   handleSvgFileChange,
+  loadSvgFile,
   handleSvgTextChange,
   svgPreviewRef,
   convertSvgToPng,
@@ -32,7 +36,7 @@ const SvgToPngConverterTab: React.FC<SvgToPngConverterTabProps> = ({
   downloadFile,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = React.useState(false);
+  const { dragging: isDragging, dropTarget } = useFileDrop((files) => loadSvgFile(files[0]));
 
   // 预设的分辨率选项
   const resolutionOptions = [
@@ -68,28 +72,6 @@ const SvgToPngConverterTab: React.FC<SvgToPngConverterTabProps> = ({
     fileInputRef.current?.click();
   };
 
-  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setIsDragging(false);
-    if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
-      handleSvgFileChange(event as unknown as DragEvent<HTMLDivElement>);
-      event.dataTransfer.clearData();
-    }
-  };
-
   return (
     <div className="space-y-6 p-4 border rounded-md">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -106,9 +88,6 @@ const SvgToPngConverterTab: React.FC<SvgToPngConverterTabProps> = ({
           />
         </div>
         <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
           className={cn(
             "flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-md transition-colors h-40 mt-6",
             isDragging ? "border-primary bg-primary/10" : "hover:border-primary/70"
@@ -210,6 +189,9 @@ const SvgToPngConverterTab: React.FC<SvgToPngConverterTabProps> = ({
           </div>
         </div>
       )}
+      <FileDropOverlay show={isDragging} target={dropTarget}>
+        松开即可打开 SVG
+      </FileDropOverlay>
     </div>
   );
 };

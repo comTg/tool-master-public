@@ -884,6 +884,75 @@ export const checks = {
       `当前权限状态 ${perm}；原生授权弹窗需在 151 桌面上点一次「从剪贴板读取」人工确认`,
     );
   },
+
+  /**
+   * 8.3-11 拖放。CDP 的 Input.dispatchDragEvent 直接交给渲染进程，绕过了系统的 IDropTarget（Tauri 原生拖放
+   * 截走的正是这一层），所以「从资源管理器拖进来」只能人工确认；这里验页面和导航策略：整窗拖入、
+   * 没有拖放区的地方不跳转（DesktopBridge 守卫）、file: 导航被壳拒绝。
+   * 真实拖动时 dragover 约 50ms 一拍，所以要连发几拍再松手，否则 drop 会被渲染进程当成「没人接」丢掉。
+   */
+  async dragDrop() {
+    const cdp = await mainPage();
+    const photo = { items: [], files: [fixture("photo.jpg")], dragOperationsMask: 1 | 2 | 16 };
+    const dropOn = async (selector) => {
+      const { x, y } = await cdp.eval(`(() => {
+        const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+        return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+      })()`);
+      await cdp.send("Input.dispatchDragEvent", { type: "dragEnter", x, y, data: photo });
+      for (let i = 0; i < 4; i += 1) {
+        await sleep(50);
+        await cdp.send("Input.dispatchDragEvent", { type: "dragOver", x, y, data: photo });
+      }
+      await cdp.send("Input.dispatchDragEvent", { type: "drop", x, y, data: photo });
+    };
+
+    // 整窗拖入：拖到工程记录水印的标题上（不在预览框里）也能添加
+    await goto(cdp, "/tool/construction-watermark");
+    await dropOn("h1");
+    const added = await waitFor(
+      () => cdp.eval(`document.querySelectorAll("button[aria-pressed] > img").length === 1`),
+      {
+        label: "缩略图",
+        timeout: 10000,
+      },
+    ).catch(() => false);
+
+    // 守卫：没有拖放区的页面上松手，窗口不跳转
+    await goto(cdp, "/tool");
+    await dropOn("section h2");
+    await sleep(1500);
+    const guarded = await cdp.eval("location.href");
+
+    // 壳拒绝 file: 导航：直接 Page.navigate 一次；再绕过守卫拖放一次（WebView2 默认会把窗口导航到拖进来的文件）
+    const requested = [];
+    cdp.on("Page.frameRequestedNavigation", (p) => requested.push(p.url));
+    await cdp
+      .send("Page.navigate", { url: `file:///${fixture("photo.jpg").replace(/\\/g, "/")}` })
+      .catch(() => undefined);
+    await sleep(1500);
+    const afterNavigate = await cdp.eval("location.href");
+    await cdp.eval(
+      `["dragover", "drop"].forEach((t) => window.addEventListener(t, (e) => e.stopImmediatePropagation(), true)), true`,
+    );
+    await dropOn("section h2");
+    await sleep(2000);
+    const afterBypass = await cdp.eval("location.href");
+    cdp.close();
+
+    record("拖放：整窗拖入", Boolean(added), "照片拖到工程记录水印的标题上（预览框外）");
+    record("拖放：无拖放区不跳转", guarded === `${ORIGIN}/tool`, `松手后 ${guarded}`);
+    record(
+      "拖放：壳拒绝 file: 导航",
+      afterNavigate.startsWith(ORIGIN) && afterBypass.startsWith(ORIGIN),
+      `Page.navigate 后 ${afterNavigate}；绕过守卫拖放后 ${afterBypass}；页面发起的导航请求：${requested.join(" ") || "无"}`,
+    );
+    record(
+      "拖放：从资源管理器拖入",
+      "manual",
+      "CDP 绕过了系统拖放层：在 Windows 桌面上从资源管理器把照片拖进工程记录水印任意位置、拖一次 css-effects 的阴影层排序，人工确认",
+    );
+  },
 };
 
 const wanted = process.argv.slice(2);

@@ -1,10 +1,12 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   type ImageStitchOptions,
   type StitchLayout,
@@ -95,7 +97,7 @@ export default function ImageStitcherPage() {
   const [gridColumns, setGridColumns] = useState(2);
   const [outputFormat, setOutputFormat] = useState<StitchOutputFormat>("image/png");
   const [quality, setQuality] = useState(0.92);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop((files) => addItems(files));
   const [working, setWorking] = useState(false);
   const [result, setResult] = useState<StitchResultState | null>(null);
   const itemsRef = useRef<StitchItem[]>([]);
@@ -221,16 +223,6 @@ export default function ImageStitcherPage() {
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  addItems(Array.from(event.dataTransfer.files));
-                }}
                 className={cn(
                   "flex w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-8",
                   dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
@@ -411,6 +403,9 @@ export default function ImageStitcherPage() {
           提示：默认保持原图像素，不会拉伸图片；不同尺寸在横向/纵向模式会自动居中留白。
         </p>
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget}>
+        松开即可添加图片
+      </FileDropOverlay>
     </div>
   );
 }

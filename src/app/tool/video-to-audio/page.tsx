@@ -1,8 +1,10 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { type AudioExtractPhase, FFmpegAudioRuntime, MediaTaskCancelledError } from "@/lib/ffmpeg-audio-runtime";
 import { type AudioOutputFormat, type MediaProbeInfo, estimateWavBytes, formatMediaDuration } from "@/lib/media-audio";
 import { cn, formatFileSize } from "@/lib/utils";
@@ -61,7 +63,13 @@ export default function VideoToAudioPage() {
   const [progress, setProgress] = useState(0);
   const [working, setWorking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const { dragging, dropTarget } = useFileDrop(
+    (files) => {
+      const dropped = files[0];
+      if (dropped) selectFile(dropped);
+    },
+    { busy: working },
+  );
 
   if (!runtimeRef.current) runtimeRef.current = new FFmpegAudioRuntime();
 
@@ -176,17 +184,6 @@ export default function VideoToAudioPage() {
                 <button
                   type="button"
                   onClick={() => inputRef.current?.click()}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    setDragging(false);
-                    const dropped = event.dataTransfer.files?.[0];
-                    if (dropped) selectFile(dropped);
-                  }}
                   className={cn(
                     "flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
@@ -389,6 +386,9 @@ export default function VideoToAudioPage() {
           }}
         />
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={working}>
+        松开即可打开视频
+      </FileDropOverlay>
     </div>
   );
 }

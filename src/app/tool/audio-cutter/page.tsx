@@ -1,11 +1,13 @@
 "use client";
 
+import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
 import { WaveformCanvas, type WaveformView } from "@/components/tool/audio-cutter/WaveformCanvas";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import {
   AUDIO_FILE_ACCEPT,
   type AudioRegion,
@@ -477,6 +479,14 @@ export default function AudioCutterPage() {
     }
   };
 
+  const { dragging, dropTarget } = useFileDrop(
+    (files) => {
+      const dropped = files[0];
+      if (dropped) void selectFile(dropped);
+    },
+    { busy: working },
+  );
+
   /* ---------- 分段操作 ---------- */
   const addRegionFromDrag = (start: number, end: number) => {
     const created = clampRegion(createRegion(start, end), duration);
@@ -842,12 +852,6 @@ export default function AudioCutterPage() {
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  const dropped = event.dataTransfer.files?.[0];
-                  if (dropped) void selectFile(dropped);
-                }}
                 className="flex min-h-64 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <FileUp className="size-8 text-muted-foreground" />
@@ -1865,6 +1869,9 @@ export default function AudioCutterPage() {
           }}
         />
       </div>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={working}>
+        松开即可打开音频
+      </FileDropOverlay>
     </div>
   );
 }
