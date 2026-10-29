@@ -1,5 +1,13 @@
 # 第三方许可声明
 
+## Markdown 转 HTML / PDF
+
+预览与打印导出用到的西文字体随仓库分发在 `public/fonts/open-sans/`，许可证全文见同目录的 `OFL.txt`：
+
+| 组件 | 版本 | 许可证 | 上游 |
+| --- | --- | --- | --- |
+| Open Sans（拉丁子集，常规与粗体，取自 `@fontsource/open-sans`） | 5.3.0 | OFL-1.1 | <https://github.com/googlefonts/opensans> |
+
 ## 视频提取音频工具
 
 本项目的视频提取音频工具使用以下第三方软件：

@@ -112,7 +112,8 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "pdf-split": { width: 900, height: 660 },
   "pdf-organizer": { width: 980, height: 700 },
   "pdf-image": { width: 900, height: 660 },
-  "markdown-converter": { width: 960, height: 640 },
+  // 编辑区 + 纸面预览并排，窗口给大些
+  "markdown-converter": { width: 1080, height: 760 },
   "md-to-wechat": { width: 1060, height: 740 },
   "csv-json-converter": { width: 1020, height: 700 },
   "json-type-generator": { width: 980, height: 700 },

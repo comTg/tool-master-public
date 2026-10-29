@@ -241,7 +241,7 @@ export const ToolApp = [
     list: [
       {
         title: "Markdown 转换",
-        description: "Markdown 实时预览，一键转 HTML 与导出 PDF",
+        description: "仿 Typora 导出：GitHub 主题排版、纸面实时预览，导出 HTML 或另存为 PDF，支持本地图片，纯浏览器本地处理不上传",
         icon: FileType2,
         href: "/tool/markdown-converter",
         bgColor: "bg-slate-50",
