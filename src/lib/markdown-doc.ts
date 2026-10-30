@@ -368,6 +368,53 @@ export function localImageName(src: string): string | null {
   return name ? name.toLowerCase() : null;
 }
 
+// 盘符（C:\、C:/）或网络共享（\\server）开头的 Windows 绝对路径
+const WINDOWS_ABSOLUTE_PATH = /^(?:[a-z]:[\\/]|\\\\)/i;
+
+/**
+ * 把图片地址解析成用户打开的文件夹里的路径（相对文件夹根目录、以 / 分隔），用来从文件夹里读出图片。
+ * docPath 是 Markdown 文件在文件夹里的路径，为 null 时按它就在根目录处理；folderName 是文件夹名。
+ * - ./head.jpg、head.jpg、assets\head.jpg、../images/a.png：相对 Markdown 文件所在的目录，反斜杠也算分隔符；
+ * - D:\resume\head.jpg、file:///D:/resume/head.jpg、/Users/me/resume/head.jpg 这类绝对路径：
+ *   路径里有打开的文件夹名（resume）时取它后面的部分，指向别处的读不到；
+ * - /assets/head.jpg 里没有文件夹名时按文件夹根目录解析，与 GitHub 显示仓库里的 Markdown 一致；
+ * - 网络、data、blob 地址，以及 .. 越出了文件夹的，返回 null。
+ * 路径里的百分号编码会解开：Typora 插入带空格、中文的文件名时会写成 %20 这类编码。
+ */
+export function resolveFolderPath(src: string, docPath: string | null, folderName: string): string | null {
+  const value = src.trim();
+  if (!value || NON_LOCAL_URL.test(value)) return null;
+  const path = value.replace(/^file:\/*/i, "").split(/[?#]/)[0];
+  const segments = path.split(/[\\/]/).map(decodeSegment);
+  const absolute = /^file:/i.test(value) || WINDOWS_ABSOLUTE_PATH.test(path);
+  if (absolute || /^[\\/]/.test(path)) {
+    const index = segments.map((segment) => segment.toLowerCase()).lastIndexOf(folderName.toLowerCase());
+    if (index >= 0) return joinPath([], segments.slice(index + 1));
+    return absolute ? null : joinPath([], segments);
+  }
+  return joinPath(docPath ? docPath.split("/").slice(0, -1) : [], segments);
+}
+
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    // 不是合法的百分号编码，按原样
+    return segment;
+  }
+}
+
+/** 从 base 目录依次走过 segments，处理 . 和 ..；越出根目录或什么都没剩下时返回 null */
+function joinPath(base: string[], segments: string[]): string | null {
+  const parts = [...base];
+  for (const segment of segments) {
+    if (segment === "" || segment === ".") continue;
+    if (segment !== "..") parts.push(segment);
+    else if (parts.pop() === undefined) return null;
+  }
+  return parts.length > 0 ? parts.join("/") : null;
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
