@@ -1,6 +1,6 @@
 {
   "name": "tool-master-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Tools Master 的 Windows 桌面版（Tauri 2），规范见 AGENTS.md",
   "scripts": {
