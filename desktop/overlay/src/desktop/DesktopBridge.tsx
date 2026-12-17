@@ -4,6 +4,7 @@
 // 顶替 web 版的 <SpeedInsights />。组件本身渲染为 null，逻辑都在模块加载时执行——
 // fetch 守卫必须赶在任何业务代码发请求之前装好，monaco 的加载地址也必须在编辑器初始化之前配好。
 import loader from "@monaco-editor/loader";
+import { toast } from "sonner";
 
 /** 暂存区自带的 monaco AMD 包目录，build-web.mjs 按实际安装的版本注入。 */
 const MONACO_VS = process.env.NEXT_PUBLIC_DESKTOP_MONACO_VS;
@@ -11,6 +12,7 @@ const MONACO_VS = process.env.NEXT_PUBLIC_DESKTOP_MONACO_VS;
 if (typeof window !== "undefined") {
   installApiGuard();
   installDropGuard();
+  installDownloadNotice();
   hideUnusableTranslationApis();
   // @monaco-editor/react 没配 loader 时会去 jsdelivr 拉 monaco，断网后编辑器一直停在骨架屏。
   // 它和这里用的是同一个 @monaco-editor/loader 实例，所以在这里配一次就对所有编辑器生效。
@@ -51,6 +53,37 @@ function installApiGuard() {
       );
     }
     return nativeFetch(input, init);
+  };
+}
+
+/** 壳在下载结束时注入的数据（src-tauri/src/lib.rs 的 notify_download） */
+type DownloadNotice = { ok: true; id: number; name: string; folder: string; reveal: string } | { ok: false };
+
+declare global {
+  interface Window {
+    __tmDesktopDownload?: (notice: DownloadNotice) => void;
+  }
+}
+
+/**
+ * 下载完成提示：桌面版没有浏览器的下载栏，壳接管下载后 WebView2 自带的下载浮窗也不再出现，
+ * 用户导出完不知道文件去了哪里。壳在保存结束时调用这里，弹出文件名和所在文件夹。
+ *
+ * 「打开文件夹」用同源的 window.open 回到壳里（new-window 回调拦下、不会真开窗口），
+ * 只带序号不带路径，壳只认本次运行里自己存下的文件。
+ */
+function installDownloadNotice() {
+  window.__tmDesktopDownload = (notice) => {
+    if (!notice.ok) {
+      toast.error("文件没有保存成功", { description: "请检查「下载」文件夹是否可写、磁盘空间是否足够后重试" });
+      return;
+    }
+    const revealUrl = `${notice.reveal}?id=${notice.id}`;
+    toast.success(`已保存：${notice.name}`, {
+      description: `保存位置：${notice.folder}`,
+      duration: 10000,
+      action: { label: "打开文件夹", onClick: () => window.open(revealUrl, "_blank", "noopener") },
+    });
   };
 }
 

@@ -40,7 +40,8 @@
 
 - **前端不用任何 Tauri JS API**：`withGlobalTauri` 为 false，capabilities 只有 `core:default`。要加前端能调的原生能力，先在方案里说明为什么要开 IPC。
 - **导航策略只在 Rust 侧**（`src/lib.rs`）：外部 http(s) 交给系统浏览器，同源 `window.open` 另开应用窗口，`about:blank` 放行，`file:` 拒绝。不要打开 opener 插件的 `open_js_links_on_click`，它注入的脚本会拦掉链接点击，而前端没有 IPC 权限，结果是链接点了没反应。
-- **`on_new_window` 不能删**：wry 在没有这个回调时会拒绝所有 `window.open`（Markdown 导出 PDF、录屏跳转码都会失效）。
+- **`on_new_window` 不能删**：wry 在没有这个回调时会拒绝所有 `window.open`（Markdown 导出 PDF、录屏跳转码都会失效）。下载提示的「打开文件夹」也走它（同源路径 `/__desktop/reveal-download`）。
+- **`on_download` 负责下载提示**：接管后 WebView2 自带的下载浮窗不再出现，保存位置只靠壳注入、DesktopBridge 弹出的提示告诉用户；删掉它用户就又不知道文件存到哪了（方案第六节「下载」）。
 - **`disable_drag_drop_handler()` 不能删**：Tauri 默认的原生拖放会截走 WebView2 的拖放，拖进来的文件只变成 Rust 侧事件，各工具的拖放区全部失效。交还 WebView2 之后，误拖到别处的兜底有两层：前端是 DesktopBridge 的拖放守卫，壳里是拒绝 `file:` 导航（方案第六节「拖放」）。
 - **「应用自身页面」的判定要包括 dev 服务器**：`tauri dev` 没配 devUrl 时会起一个内置静态服务器（127.0.0.1:1430），它的 origin 只在 `cfg!(dev)` 下算应用自身，否则开发时主窗口一加载就被当成外链拦掉。
 - **Tauri 版本整代一起升**：`Cargo.toml` 里带「只为锁版本」注释的内部 crate（runtime、utils、macros、codegen、plugin）要和 `tauri` 同一代，`@tauri-apps/cli` 也跟着同一个小版本。只升 `tauri` 会编译失败。

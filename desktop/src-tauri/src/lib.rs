@@ -8,11 +8,16 @@
 //!
 //! 注意 wry 在没设 new-window 回调时会拒绝一切 `window.open`，所以这个回调不能省。
 //! 拖放交给 WebView2 自己处理（方案第六节「拖放」），Tauri 的原生拖放开着时页面收不到任何拖放事件。
+//!
+//! 下载（方案第六节「下载」）：文件照旧存进「下载」文件夹，同名不覆盖；保存完成后壳往页面里注入一条提示，
+//! 写明文件名和所在文件夹，提示上的「打开文件夹」经 `window.open(REVEAL_PATH?id=…)` 回到壳里定位文件。
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 
-use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::{AppHandle, Runtime, Url, Webview, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
 #[cfg(all(windows, feature = "github-updater", not(feature = "verify-cdp")))]
@@ -20,6 +25,96 @@ mod updater;
 
 /// 新开应用窗口的序号，用来生成不重复的窗口 label
 static WINDOW_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+/// 下载提示上「打开文件夹」请求的同源路径（`?id=` 是 SAVED_FILES 里的序号）。
+/// 走 `window.open` 而不是 IPC：前端没有任何 IPC 权限，new-window 回调本来就在壳里。
+const REVEAL_PATH: &str = "/__desktop/reveal-download";
+
+/// 本次运行里保存成功的文件。页面只拿得到序号，没法让壳去定位任意路径
+static SAVED_FILES: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// 目标位置已有同名文件时，改成「名称 (1).扩展名」这样的新名字，不覆盖用户已有的文件
+fn avoid_overwrite(destination: &mut PathBuf) {
+    if destination.as_os_str().is_empty() || !destination.exists() {
+        return;
+    }
+    let stem = destination
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = destination
+        .extension()
+        .map(|ext| format!(".{}", ext.to_string_lossy()))
+        .unwrap_or_default();
+    for n in 1..10_000 {
+        let candidate = destination.with_file_name(format!("{stem} ({n}){ext}"));
+        if !candidate.exists() {
+            *destination = candidate;
+            return;
+        }
+    }
+}
+
+/// 下载结束后通知页面（DesktopBridge 的 `__tmDesktopDownload`）弹出提示。
+/// 页面没装好这个函数时（比如加载失败）什么也不做，文件照样已经存好了
+fn notify_download<R: Runtime>(webview: &Webview<R>, path: Option<PathBuf>, success: bool) {
+    let payload = match path.filter(|_| success) {
+        Some(path) => {
+            let name = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let folder = path
+                .parent()
+                .map(|folder| folder.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let id = {
+                let mut files = SAVED_FILES.lock().unwrap_or_else(PoisonError::into_inner);
+                files.push(path);
+                files.len() - 1
+            };
+            serde_json::json!({ "ok": true, "id": id, "name": name, "folder": folder, "reveal": REVEAL_PATH })
+        }
+        None => serde_json::json!({ "ok": false }),
+    };
+    let script = format!("window.__tmDesktopDownload && window.__tmDesktopDownload({payload})");
+    if let Err(error) = webview.eval(script) {
+        eprintln!("下载完成提示注入失败：{error}");
+    }
+}
+
+/// 在资源管理器里定位下载好的文件；文件已被移走时退而打开它原来所在的文件夹
+fn reveal_download(app: &AppHandle, url: &Url) {
+    let path = url
+        .query_pairs()
+        .find(|(key, _)| key == "id")
+        .and_then(|(_, id)| id.parse::<usize>().ok())
+        .and_then(|id| {
+            SAVED_FILES
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(id)
+                .cloned()
+        });
+    let Some(path) = path else {
+        return;
+    };
+    let app = app.clone();
+    // 资源管理器的调用可能要等一会儿，别卡住 webview 的事件回调
+    std::thread::spawn(move || {
+        let result = if path.exists() {
+            app.opener().reveal_item_in_dir(&path)
+        } else if let Some(folder) = path.parent().filter(|folder| folder.exists()) {
+            app.opener()
+                .open_path(folder.to_string_lossy(), None::<&str>)
+        } else {
+            return;
+        };
+        if let Err(error) = result {
+            eprintln!("打开 {} 所在文件夹失败：{error}", path.display());
+        }
+    });
+}
 
 /// 应用自身页面。打包后 Windows 上是 http://tauri.localhost，macOS / Linux 上是 tauri://localhost；
 /// `tauri dev` 下前端由 CLI 内置的静态服务器托管（没配 devUrl 时它自己起一个，地址注入到 devUrl），
@@ -90,11 +185,26 @@ fn build_window(app: &AppHandle, label: &str, url: WebviewUrl) -> tauri::Result<
                 open_in_browser(&new_window_app, &url);
                 NewWindowResponse::Deny
             } else if is_app_url(&new_window_app, &url) {
-                open_app_window(&new_window_app, &url);
+                if url.path() == REVEAL_PATH {
+                    reveal_download(&new_window_app, &url);
+                } else {
+                    open_app_window(&new_window_app, &url);
+                }
                 NewWindowResponse::Deny
             } else {
                 NewWindowResponse::Allow
             }
+        })
+        // 接管下载后 WebView2 不再显示它自己的下载浮窗（wry 会把下载标为已处理），提示改由页面弹出
+        .on_download(|webview, event| {
+            match event {
+                DownloadEvent::Requested { destination, .. } => avoid_overwrite(destination),
+                DownloadEvent::Finished { path, success, .. } => {
+                    notify_download(&webview, path, success)
+                }
+                _ => {}
+            }
+            true
         })
         .build()?;
     Ok(())

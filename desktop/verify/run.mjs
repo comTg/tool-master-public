@@ -583,6 +583,14 @@ export const checks = {
       { tries: 2, gap: 8000 },
     ).catch(() => undefined);
     const zip = await waitDownload((n) => n.startsWith("桌面端测试"));
+    // 壳在保存完成后注入的提示（DesktopBridge 的 installDownloadNotice）：写明文件名和保存位置
+    const notice = await waitFor(
+      () =>
+        cdp.eval(
+          `(() => { const t = [...document.querySelectorAll("[data-sonner-toast]")].map((e) => e.innerText).find((s) => s.includes("已保存") && s.includes("桌面端测试")); return t || null; })()`,
+        ),
+      { label: "保存位置提示", timeout: 10000 },
+    ).catch(() => null);
     cdp.close();
     record(
       "中文文件名 ZIP 导出",
@@ -590,6 +598,11 @@ export const checks = {
       zip
         ? `下载 ${zip.name}（${zip.bytes} 字节，内含「中文名-说明.txt」，解压校验见 Downloads 检查）`
         : "没收到下载事件",
+    );
+    record(
+      "下载完成提示（文件名 + 保存位置）",
+      Boolean(notice?.includes("保存位置")),
+      notice ? notice.replace(/\s+/g, " ") : "没看到提示",
     );
   },
 
