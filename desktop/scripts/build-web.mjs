@@ -61,7 +61,9 @@ function formatBytes(bytes) {
 }
 
 function sha256(file) {
-  return createHash("sha256").update(readFileSync(file)).digest("hex");
+  // 覆盖锚点都是文本；Git 在 Windows 上可能检出 CRLF，按仓库中的 LF 校验实际内容。
+  const text = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+  return createHash("sha256").update(text).digest("hex");
 }
 
 function countOccurrences(text, needle) {

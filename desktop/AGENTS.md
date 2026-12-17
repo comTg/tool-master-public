@@ -20,7 +20,7 @@
 | `verify/` | Windows 验收脚本（方案 8.3、第十二节）：经 SSH 在构建机上安装 / 启动应用，经 CDP 自动跑验收项。只放脚本和小体积素材，不放结果；结果和截图写进系统临时目录 |
 | `overlay/` | 路径就是它在暂存区里的路径（镜像规则见下） |
 | `overlay/src/desktop/` | 桌面端新增的前端模块。桌面专属的前端行为统一放进 `DesktopBridge.tsx` |
-| `src-tauri/` | Tauri 壳。Rust 侧只负责建窗口和导航策略，前端不用任何 Tauri JS API |
+| `src-tauri/` | Tauri 壳。Rust 侧负责窗口、导航和正式版更新，前端不用任何 Tauri JS API |
 | `.stage/`、`dist/`、`src-tauri/target/`、`src-tauri/gen/` | 构建产物，已 gitignore，随时可删 |
 
 命名：overlay 里新增的文件用 kebab-case（组件文件沿用 web 的 PascalCase）；构建产物目录不要放任何手写文件。
@@ -44,6 +44,7 @@
 - **`disable_drag_drop_handler()` 不能删**：Tauri 默认的原生拖放会截走 WebView2 的拖放，拖进来的文件只变成 Rust 侧事件，各工具的拖放区全部失效。交还 WebView2 之后，误拖到别处的兜底有两层：前端是 DesktopBridge 的拖放守卫，壳里是拒绝 `file:` 导航（方案第六节「拖放」）。
 - **「应用自身页面」的判定要包括 dev 服务器**：`tauri dev` 没配 devUrl 时会起一个内置静态服务器（127.0.0.1:1430），它的 origin 只在 `cfg!(dev)` 下算应用自身，否则开发时主窗口一加载就被当成外链拦掉。
 - **Tauri 版本整代一起升**：`Cargo.toml` 里带「只为锁版本」注释的内部 crate（runtime、utils、macros、codegen、plugin）要和 `tauri` 同一代，`@tauri-apps/cli` 也跟着同一个小版本。只升 `tauri` 会编译失败。
+- **正式版更新由 Rust 侧处理**：仅签名发版时启用 `github-updater`；本地与验收构建不检查更新。GitHub Actions、密钥设置和发布步骤见 [Windows 桌面版发版指南](../docs/desktop-release.md)。
 - **发布后不能改的两样**：`identifier`（决定 `%LOCALAPPDATA%\<identifier>` 数据目录）和页面 origin（Windows 上是 `http://tauri.localhost`，别打开 `useHttpsScheme`）。两者任一变化，用户已有的看板、笔记、模型缓存都会「消失」。
 
 ## 命令

@@ -15,6 +15,8 @@ name = "tools_master_lib"
 # 发布包不启用。不能用 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS 环境变量代替：
 # WebView2 150 起宿主进程提权时会丢弃它，而且 wry 经 API 设的参数优先（方案第十一节）。
 verify-cdp = []
+# 只随已配置 GitHub 更新源和签名公钥的正式版本启用。
+github-updater = ["dep:tauri-plugin-dialog", "dep:tauri-plugin-updater", "dep:tokio"]
 
 # 锁定小版本：Tauri 2.12.0 发布不足 7 天，按 .npmrc 的 min-release-age 暂不采用（方案第十一节）。
 #
@@ -27,12 +29,19 @@ tauri-codegen = "~2.6.3"   # 只为锁版本
 tauri-plugin = "~2.6.3"    # 只为锁版本（opener 插件的构建脚本用）
 
 [dependencies]
+# generate_context! 需要它来嵌入发布时合并的插件配置。
+serde_json = "1"
 tauri = { version = "=2.11.6", features = [] }
 tauri-plugin-opener = "=2.5.5"
 tauri-runtime = "~2.11.3"      # 只为锁版本
 tauri-runtime-wry = "~2.11.4"  # 只为锁版本
 tauri-utils = "~2.9.3"         # 只为锁版本
 tauri-macros = "~2.6.3"        # 只为锁版本
+
+[target.'cfg(windows)'.dependencies]
+tauri-plugin-dialog = { version = "=2.7.0", default-features = false, optional = true }
+tauri-plugin-updater = { version = "=2.12.0", default-features = false, features = ["native-tls", "system-proxy"], optional = true }
+tokio = { version = "1", features = ["sync", "time"], optional = true }
 
 # 壳体积优化；前端资源由 tauri 默认的 compression 特性以 brotli 压缩后嵌入
 [profile.release]

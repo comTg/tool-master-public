@@ -1,4 +1,4 @@
-//! Tools Master 桌面壳：只负责建窗口和导航策略，前端不用任何 Tauri JS API（见 desktop/AGENTS.md）。
+//! Tools Master 桌面壳：负责窗口、导航和正式版更新；前端不用 Tauri JS API（见 desktop/AGENTS.md）。
 //!
 //! 导航策略（方案第六节）：
 //! - 外部 http(s) 链接：交给系统浏览器打开，应用内不跳转；
@@ -14,6 +14,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
+
+#[cfg(all(windows, feature = "github-updater", not(feature = "verify-cdp")))]
+mod updater;
 
 /// 新开应用窗口的序号，用来生成不重复的窗口 label
 static WINDOW_SEQ: AtomicUsize = AtomicUsize::new(0);
@@ -133,6 +136,8 @@ pub fn run() {
         )
         .setup(|app| {
             build_window(app.handle(), "main", WebviewUrl::default())?;
+            #[cfg(all(windows, feature = "github-updater", not(feature = "verify-cdp")))]
+            updater::enable(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())

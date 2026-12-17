@@ -1,0 +1,117 @@
+name: Windows 桌面版
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'desktop-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 构建 Windows x64 安装包
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: 检查更新渠道可公开访问
+        if: github.event_name == 'push' && github.event.repository.private
+        run: throw '正式版需要公开的 GitHub Releases；私有仓库请使用手动构建'
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            desktop/pnpm-lock.yaml
+      - name: 安装 Node 依赖
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm -C desktop install --ignore-workspace --frozen-lockfile
+      - name: 准备 Rust 依赖
+        run: |
+          rustup default stable-x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo fetch --locked --manifest-path desktop/src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+      - name: 手动构建（不发布、不启用自动更新）
+        if: github.event_name == 'workflow_dispatch'
+        run: pnpm -C desktop build:win
+      - name: 上传手动构建产物
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-x64-installer
+          path: desktop/dist/*-setup.exe
+          if-no-files-found: error
+          compression-level: 0
+      - name: 生成正式版配置
+        if: github.event_name == 'push'
+        env:
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+        run: node desktop/scripts/github-release.mjs config "$env:RUNNER_TEMP/tauri-release.json"
+      - name: 静态导出正式版前端
+        if: github.event_name == 'push'
+        run: pnpm -C desktop build:web
+      - name: 构建正式版应用
+        if: github.event_name == 'push'
+        working-directory: desktop
+        run: node node_modules/@tauri-apps/cli/tauri.js build --ci --no-bundle --config "$env:RUNNER_TEMP/tauri-release.json" -- --locked
+      - name: 打包并签名正式版
+        if: github.event_name == 'push'
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw '缺少 TAURI_SIGNING_PRIVATE_KEY' }
+          node node_modules/@tauri-apps/cli/tauri.js bundle --ci --config "$env:RUNNER_TEMP/tauri-release.json"
+      - name: 生成更新清单
+        if: github.event_name == 'push'
+        env:
+          TAURI_SIGNING_PUBLIC_KEY: ${{ vars.TAURI_SIGNING_PUBLIC_KEY }}
+        run: node desktop/scripts/github-release.mjs assets desktop/src-tauri/target/release/bundle/nsis "$env:RUNNER_TEMP/desktop-release"
+      - name: 上传正式版产物
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-x64-release
+          path: ${{ runner.temp }}/desktop-release/*
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: 发布 GitHub Release
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    concurrency:
+      group: desktop-windows-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-x64-release
+          path: release
+      - name: 发布安装包、签名和更新清单
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $manifest = Get-Content -LiteralPath release/latest.json -Raw | ConvertFrom-Json
+          if ($env:GITHUB_REF_NAME -ne "desktop-v$($manifest.version)") { throw '更新清单版本与标签不符' }
+          $existing = gh release list --repo $env:GITHUB_REPOSITORY --exclude-drafts --exclude-pre-releases --limit 100 --json tagName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($item in ($existing | ConvertFrom-Json)) {
+            if ($item.tagName -match '^desktop-v(\d+\.\d+\.\d+)$' -and [version]$Matches[1] -ge [version]$manifest.version) {
+              throw '不能重复发布或把更新渠道指向更旧的桌面版本'
+            }
+          }
+          $installer = "release/Tools-Master_$($manifest.version)_x64-setup.exe"
+          gh release create $env:GITHUB_REF_NAME $installer "$installer.sig" release/latest.json --repo $env:GITHUB_REPOSITORY --verify-tag --latest --generate-notes --title "Tools Master $($manifest.version)"
