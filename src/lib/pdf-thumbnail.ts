@@ -11,10 +11,7 @@ export async function getPdfjs(): Promise<PdfjsModule> {
   if (!pdfjsPromise) {
     pdfjsPromise = import("pdfjs-dist").then((lib) => {
       // webpack 会将该 worker 文件作为静态资源发出，并把 URL 重写为最终产物地址。
-      lib.GlobalWorkerOptions.workerSrc = new URL(
-        "pdfjs-dist/build/pdf.worker.min.mjs",
-        import.meta.url,
-      ).toString();
+      lib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
       return lib;
     });
   }
@@ -32,10 +29,7 @@ export interface Thumbnail {
  * 注意：pdfjs 的 getDocument 会「转移」传入的 ArrayBuffer（detach），
  * 因此调用方需传入一份不会被复用的独立副本（例如 buffer.slice(0)）。
  */
-export async function renderFirstPageThumbnail(
-  bytes: ArrayBuffer,
-  maxWidth = 240,
-): Promise<Thumbnail> {
+export async function renderFirstPageThumbnail(bytes: ArrayBuffer, maxWidth = 240): Promise<Thumbnail> {
   const pdfjs = await getPdfjs();
   const loadingTask = pdfjs.getDocument({ data: bytes });
   const doc = await loadingTask.promise;
@@ -53,10 +47,7 @@ export async function renderFirstPageThumbnail(
     await page.render({ canvas, viewport }).promise;
 
     const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (result) => (result ? resolve(result) : reject(new Error("缩略图生成失败"))),
-        "image/png",
-      );
+      canvas.toBlob((result) => (result ? resolve(result) : reject(new Error("缩略图生成失败"))), "image/png");
     });
 
     return { blob, width: canvas.width, height: canvas.height };
@@ -76,23 +67,26 @@ export async function renderFirstPageThumbnail(
  */
 export interface PdfDocumentHandle {
   numPages: number;
-  /** pageIndex 为 0 基页码 */
-  renderPage(pageIndex: number, maxWidth?: number): Promise<Thumbnail>;
+  /** pageIndex 为 0 基页码；指定 maxHeight 时同时限制宽高，可用于高分辨率预览。 */
+  renderPage(pageIndex: number, maxWidth?: number, maxHeight?: number): Promise<Thumbnail>;
   destroy(): Promise<void>;
 }
 
 export async function openPdfDocument(bytes: ArrayBuffer): Promise<PdfDocumentHandle> {
   const pdfjs = await getPdfjs();
   const loadingTask = pdfjs.getDocument({ data: bytes });
-  const doc = await loadingTask.promise;
+  const doc = await loadingTask.promise.catch(async (error) => {
+    await loadingTask.destroy();
+    throw error;
+  });
 
   return {
     numPages: doc.numPages,
-    async renderPage(pageIndex: number, maxWidth = 200): Promise<Thumbnail> {
+    async renderPage(pageIndex: number, maxWidth = 200, maxHeight?: number): Promise<Thumbnail> {
       const page = await doc.getPage(pageIndex + 1); // pdfjs 页码从 1 开始
       try {
         const base = page.getViewport({ scale: 1 });
-        const scale = Math.min(maxWidth / base.width, 2);
+        const scale = Math.min(maxWidth / base.width, maxHeight ? maxHeight / base.height : 2);
         const viewport = page.getViewport({ scale });
 
         const canvas = document.createElement("canvas");
@@ -102,10 +96,7 @@ export async function openPdfDocument(bytes: ArrayBuffer): Promise<PdfDocumentHa
         await page.render({ canvas, viewport }).promise;
 
         const blob = await new Promise<Blob>((resolve, reject) => {
-          canvas.toBlob(
-            (result) => (result ? resolve(result) : reject(new Error("缩略图生成失败"))),
-            "image/png",
-          );
+          canvas.toBlob((result) => (result ? resolve(result) : reject(new Error("缩略图生成失败"))), "image/png");
         });
 
         return { blob, width: canvas.width, height: canvas.height };
@@ -113,8 +104,8 @@ export async function openPdfDocument(bytes: ArrayBuffer): Promise<PdfDocumentHa
         page.cleanup();
       }
     },
+    // destroy 会一并取消在途渲染并释放文档；并发调用 cleanup 可能在渲染中报错。
     async destroy() {
-      void doc.cleanup();
       await loadingTask.destroy();
     },
   };

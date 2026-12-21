@@ -289,7 +289,7 @@ export const ToolApp = [
       },
       {
         title: "PDF 页面整理",
-        description: "拖拽排序、旋转或删除 PDF 页面，纯浏览器本地处理不上传",
+        description: "放大预览、多选拖拽、旋转或删除页面，合并多个 PDF 并统一纸张大小，纯浏览器本地处理不上传",
         icon: FileCog,
         href: "/tool/pdf-organizer",
         bgColor: "bg-violet-50",

@@ -1,467 +1,539 @@
 "use client";
 
 import { FileDropOverlay } from "@/components/shared/FileDropOverlay";
+import { PageGrid } from "@/components/tool/pdf-organizer/PageGrid";
+import { PagePreview, type PdfSource } from "@/components/tool/pdf-organizer/PagePreview";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { useFileDrop } from "@/hooks/use-file-drop";
+import { normalizeRotation } from "@/lib/pdf-geometry";
 import { readPdfMeta } from "@/lib/pdf-merge";
-import { type PdfPageEdit, organizePdfPages } from "@/lib/pdf-page-organizer";
-import { type PdfDocumentHandle, openPdfDocument } from "@/lib/pdf-thumbnail";
+import {
+  type PaperSize,
+  type PdfPageEdit,
+  createPageEdits,
+  movePages,
+  organizePdfPages,
+} from "@/lib/pdf-page-organizer";
+import { openPdfDocument } from "@/lib/pdf-thumbnail";
 import { cn, formatFileSize } from "@/lib/utils";
-import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { saveAs } from "file-saver";
 import {
+  ArrowRightLeft,
+  Download,
   FileCog,
-  FileText,
+  FilePlus2,
   FileUp,
-  GripVertical,
   Loader2,
-  Lock,
   RotateCcw,
   RotateCw,
   Trash2,
-  Upload,
+  Undo2,
+  X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-function isPdfFile(file: File): boolean {
-  return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-}
+const paperLabels: Record<PaperSize, string> = {
+  original: "保留各页原尺寸",
+  first: "统一为整理后第 1 页的尺寸",
+  A4: "A4 · 210 × 297 mm",
+  A3: "A3 · 297 × 420 mm",
+  A5: "A5 · 148 × 210 mm",
+  Letter: "Letter · 8.5 × 11 英寸",
+};
 
-function createPageEdits(pageCount: number): PdfPageEdit[] {
-  return Array.from({ length: pageCount }, (_, sourceIndex) => ({
-    id: `page-${sourceIndex}`,
-    sourceIndex,
-    rotation: 0,
-  }));
-}
-
-// 多页 PDF 的缩略图按视口懒加载，并限制全局同时渲染数量，避免大文件瞬间占满主线程。
-class Semaphore {
-  private permits: number;
-  private queue: Array<() => void> = [];
-
-  constructor(maximum: number) {
-    this.permits = maximum;
-  }
-
-  async acquire(): Promise<void> {
-    if (this.permits > 0) {
-      this.permits -= 1;
-      return;
-    }
-    await new Promise<void>((resolve) => this.queue.push(resolve));
-  }
-
-  release(): void {
-    const next = this.queue.shift();
-    if (next) next();
-    else this.permits += 1;
-  }
-}
-
-const thumbnailSemaphore = new Semaphore(3);
-
-function Thumbnail({ handle, pageIndex }: { handle: PdfDocumentHandle | null; pageIndex: number }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(false);
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!handle || !container) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setInView(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "300px" },
-    );
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [handle]);
-
-  useEffect(() => {
-    if (!handle || !inView) return;
-    let cancelled = false;
-    let objectUrl: string | null = null;
-
-    void (async () => {
-      await thumbnailSemaphore.acquire();
-      if (cancelled) {
-        thumbnailSemaphore.release();
-        return;
-      }
-      try {
-        const thumbnail = await handle.renderPage(pageIndex, 190);
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(thumbnail.blob);
-        setUrl(objectUrl);
-      } catch {
-        if (!cancelled) setFailed(true);
-      } finally {
-        thumbnailSemaphore.release();
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [handle, inView, pageIndex]);
-
-  if (url) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return (
-      <div ref={containerRef} className="flex h-full w-full items-center justify-center">
-        <img src={url} alt={`原第 ${pageIndex + 1} 页`} className="pointer-events-none h-full w-full object-contain" />
-      </div>
-    );
-  }
-  return (
-    <div ref={containerRef} className="flex h-full w-full items-center justify-center">
-      {failed || !handle ? (
-        <FileText className="size-8 text-muted-foreground" />
-      ) : (
-        <Loader2 className="size-5 animate-spin text-muted-foreground" />
-      )}
-    </div>
-  );
-}
-
-interface SortablePageCardProps {
-  edit: PdfPageEdit;
-  position: number;
-  onRotate: (id: string, delta: number) => void;
-  onDelete: (id: string) => void;
-  handle: PdfDocumentHandle | null;
-  disabled: boolean;
-}
-
-function SortablePageCard({ edit, position, onRotate, onDelete, handle, disabled }: SortablePageCardProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: edit.id });
-  const style = { transform: CSS.Transform.toString(transform), transition };
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={cn(
-        "relative overflow-hidden rounded-lg border bg-card shadow-sm transition-shadow",
-        isDragging && "z-10 opacity-60 shadow-lg",
-      )}
-    >
-      <div className="relative flex aspect-[3/4] items-center justify-center overflow-hidden bg-muted p-2">
-        <div
-          className={cn("h-full w-full transition-transform", edit.rotation % 180 !== 0 && "scale-[0.76]")}
-          style={{ transform: `rotate(${edit.rotation}deg)` }}
-        >
-          <Thumbnail handle={handle} pageIndex={edit.sourceIndex} />
-        </div>
-        <span className="absolute left-1.5 top-1.5 rounded bg-background/90 px-1.5 py-0.5 text-[11px] font-medium shadow-sm">
-          {position + 1}
-        </span>
-        <button
-          type="button"
-          className="absolute right-1.5 top-1.5 flex size-7 touch-none items-center justify-center rounded bg-background/90 text-muted-foreground shadow-sm hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          aria-label={`拖拽调整原第 ${edit.sourceIndex + 1} 页的位置`}
-          disabled={disabled}
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical className="size-4" />
-        </button>
-      </div>
-      <div className="border-t p-2">
-        <div className="mb-2 text-center text-xs text-muted-foreground">原第 {edit.sourceIndex + 1} 页</div>
-        <div className="flex justify-center gap-1">
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="size-8"
-            aria-label="逆时针旋转 90 度"
-            onClick={() => onRotate(edit.id, -90)}
-            disabled={disabled}
-          >
-            <RotateCcw className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="size-8"
-            aria-label="顺时针旋转 90 度"
-            onClick={() => onRotate(edit.id, 90)}
-            disabled={disabled}
-          >
-            <RotateCw className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="size-8 text-destructive hover:text-destructive"
-            aria-label="删除此页"
-            onClick={() => onDelete(edit.id)}
-            disabled={disabled}
-          >
-            <Trash2 className="size-3.5" />
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
+function originalPages(sources: PdfSource[]) {
+  return sources.flatMap(({ pageCount }, id) => createPageEdits(id, pageCount));
 }
 
 export default function PdfOrganizerPage() {
-  const [file, setFile] = useState<File | null>(null);
-  const [pageCount, setPageCount] = useState(0);
+  const [sources, setSources] = useState<PdfSource[]>([]);
   const [pages, setPages] = useState<PdfPageEdit[]>([]);
-  const [handle, setHandle] = useState<PdfDocumentHandle | null>(null);
+  const [history, setHistory] = useState<PdfPageEdit[][]>([]);
+  const [selected, setSelected] = useState(new Set<string>());
+  const anchor = useRef<string | null>(null);
+  const [preview, setPreview] = useState<number | null>(null);
+  const [dialog, setDialog] = useState<"move" | "export" | "clear" | null>(null);
+  const [position, setPosition] = useState("");
+  const [size, setSize] = useState<PaperSize>("original");
+  const [landscape, setLandscape] = useState(false);
   const [loading, setLoading] = useState(false);
   const [working, setWorking] = useState(false);
-  const [encrypted, setEncrypted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { dragging, dropTarget } = useFileDrop(
-    (files) => {
-      const uploaded = files[0];
-      if (uploaded) void readFile(uploaded);
-    },
-    { busy: working || loading },
-  );
-  const inputRef = useRef<HTMLInputElement>(null);
-  const handleRef = useRef<PdfDocumentHandle | null>(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const [errors, setErrors] = useState<string[]>([]);
+  const busy = working || loading;
+  const input = useRef<HTMLInputElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const session = useRef(0);
+  const opened = useRef<PdfSource[]>([]);
+  const total = sources.reduce((sum, source) => sum + source.pageCount, 0);
+  const maxPosition = pages.length - selected.size + 1;
+  const { dragging, dropTarget } = useFileDrop((files) => void appendFiles(files), { busy });
 
-  const destroyHandle = useCallback(() => {
-    if (handleRef.current) {
-      void handleRef.current.destroy();
-      handleRef.current = null;
-    }
-  }, []);
+  // 编辑记录只引用来源编号，撤销删除或恢复全部时仍可使用原文档句柄。
+  function dispose() {
+    session.current++;
+    for (const source of opened.current) void source.handle?.destroy();
+    opened.current = [];
+  }
+  useEffect(() => dispose, []);
 
-  useEffect(() => destroyHandle, [destroyHandle]);
+  function select(ids = new Set<string>()) {
+    anchor.current = null;
+    setSelected(ids);
+  }
 
-  const reset = useCallback(() => {
-    destroyHandle();
-    setFile(null);
-    setPageCount(0);
+  function reset() {
+    dispose();
+    setSources([]);
     setPages([]);
-    setHandle(null);
-    setLoading(false);
-    setWorking(false);
-    setEncrypted(false);
-    setError(null);
-  }, [destroyHandle]);
+    setHistory([]);
+    select();
+    setErrors([]);
+    setDialog(null);
+    setSize("original");
+    setLandscape(false);
+  }
 
-  const readFile = useCallback(
-    async (uploaded: File) => {
-      if (!isPdfFile(uploaded)) {
-        toast.error("请选择 PDF 文件");
-        return;
+  async function appendFiles(files: File[]) {
+    if (busy || !files.length) return;
+    const token = session.current;
+    const added: PdfSource[] = [];
+    const warnings: string[] = [];
+    setLoading(true);
+    setErrors([]);
+    for (const file of files) {
+      if (session.current !== token) return;
+      if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+        warnings.push(`${file.name} 不是 PDF，已跳过`);
+        continue;
       }
-
-      reset();
-      setFile(uploaded);
-      setLoading(true);
       try {
-        const bytes = await uploaded.arrayBuffer();
-        const meta = await readPdfMeta(bytes);
-        setPageCount(meta.pageCount);
-        setEncrypted(meta.encrypted);
-        if (meta.encrypted) return;
-
-        setPages(createPageEdits(meta.pageCount));
-        try {
-          const opened = await openPdfDocument(bytes.slice(0));
-          handleRef.current = opened;
-          setHandle(opened);
-        } catch {
-          toast.warning("页面缩略图生成失败，仍可按页码整理并导出");
+        const bytes = await file.arrayBuffer();
+        const { pageCount, encrypted } = await readPdfMeta(bytes);
+        if (encrypted || !pageCount) {
+          warnings.push(`${file.name} ${encrypted ? "已加密，请先去除加密" : "没有可用页面"}，已跳过`);
+          continue;
         }
+        // 元信息读取完后，字节交给 pdfjs。导出时按需重读 File，避免常驻两份文件。
+        const handle = await openPdfDocument(bytes).catch(() => null);
+        if (session.current !== token) {
+          void handle?.destroy();
+          return;
+        }
+        if (!handle) warnings.push(`${file.name} 无法预览，仍可按页码整理并导出`);
+        const source = { file, pageCount, handle };
+        opened.current.push(source);
+        added.push(source);
       } catch {
-        setError("无法解析该 PDF（可能已损坏或带打开密码）");
-      } finally {
-        setLoading(false);
+        warnings.push(`${file.name} 无法解析，文件可能已损坏或需要密码，已跳过`);
       }
-    },
-    [reset],
-  );
+    }
+    if (session.current !== token) return;
+    if (added.length) {
+      const extra = added.flatMap(({ pageCount }, i) => createPageEdits(sources.length + i, pageCount));
+      setSources([...sources, ...added]);
+      setPages([...pages, ...extra]);
+      // 追加来源后撤销此前的编辑时也要保留新文件。
+      setHistory(history.map((snapshot) => [...snapshot, ...extra]));
+    }
+    setErrors(warnings);
+    setLoading(false);
+  }
 
-  const onDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    setPages((previous) => {
-      const from = previous.findIndex((item) => item.id === active.id);
-      const to = previous.findIndex((item) => item.id === over.id);
-      return from === -1 || to === -1 ? previous : arrayMove(previous, from, to);
-    });
-  };
+  function toggle(index: number, extend: boolean) {
+    const id = pages[index].id;
+    const next = new Set(selected);
+    const from = pages.findIndex((page) => page.id === anchor.current);
+    if (extend && from >= 0) {
+      for (let i = Math.min(from, index); i <= Math.max(from, index); i++) next.add(pages[i].id);
+    } else {
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      anchor.current = id;
+    }
+    setSelected(next);
+  }
 
-  const rotatePage = (id: string, delta: number) => {
-    setPages((previous) =>
-      previous.map((page) =>
-        page.id === id ? { ...page, rotation: (((page.rotation + delta) % 360) + 360) % 360 } : page,
-      ),
+  function update(next: PdfPageEdit[]) {
+    if (next === pages) return;
+    setHistory([...history.slice(-19), pages]);
+    setPages(next);
+  }
+
+  function rotate(ids: Set<string>, delta: number) {
+    update(
+      pages.map((page) => (ids.has(page.id) ? { ...page, rotation: normalizeRotation(page.rotation + delta) } : page)),
     );
-  };
+  }
 
-  const removePage = (id: string) => {
-    setPages((previous) => previous.filter((page) => page.id !== id));
-  };
+  function remove(ids: Set<string>) {
+    update(pages.filter(({ id }) => !ids.has(id)));
+    select(new Set([...selected].filter((id) => !ids.has(id))));
+  }
 
-  const restoreAll = () => setPages(createPageEdits(pageCount));
+  function moveTo(start: number) {
+    if (busy) return;
+    update(movePages(pages, selected, start - 1));
+    setDialog(null);
+    // 长文档直接跳转到移动结果，避免用户还要重新滚动查找选中页。
+    requestAnimationFrame(() => {
+      container.current?.querySelector(`[data-page-position="${start}"]`)?.scrollIntoView({ block: "center" });
+    });
+  }
 
-  const baseName = useMemo(() => file?.name.replace(/\.pdf$/i, "") || "document", [file]);
-
-  const download = async () => {
-    if (!file) return;
+  async function download() {
     setWorking(true);
     try {
-      const bytes = await organizePdfPages(await file.arrayBuffer(), pages);
-      saveAs(new Blob([bytes], { type: "application/pdf" }), `${baseName}-整理.pdf`);
+      const bytes = await organizePdfPages(
+        sources.map(({ file }) => file),
+        pages,
+        { size, landscape },
+      );
+      const name = sources.length > 1 ? "合并整理" : `${sources[0].file.name.replace(/\.pdf$/i, "")}-整理`;
+      saveAs(new Blob([bytes], { type: "application/pdf" }), `${name}.pdf`);
+      setDialog(null);
       toast.success(`已导出 ${pages.length} 页 PDF`);
-    } catch (downloadError) {
-      toast.error((downloadError as Error).message || "导出失败，请重试");
+    } catch (error) {
+      toast.error((error as Error).message || "导出失败，请重试");
     } finally {
       setWorking(false);
     }
-  };
+  }
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto">
+    <div ref={container} className="h-full min-h-0 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 p-2 sm:gap-4 sm:p-4 md:p-6">
-        <div className="shrink-0 text-center">
+        <div className="text-center">
           <h1 className="flex items-center justify-center gap-2 text-lg font-bold sm:text-2xl">
             <FileCog className="size-5 sm:size-6" />
             PDF 页面整理
           </h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            拖拽排序、旋转或删除页面，所有处理仅在浏览器本地完成，文件不会上传
+            <span className="hidden md:inline">合并多个 PDF，调整页面顺序、方向和尺寸。 </span>
+            仅在浏览器本地处理，文件不会上传
           </p>
         </div>
-
-        {!file ? (
+        <input
+          ref={input}
+          type="file"
+          multiple
+          accept="application/pdf,.pdf"
+          className="hidden"
+          disabled={busy}
+          onChange={(event) => {
+            void appendFiles(Array.from(event.target.files ?? []));
+            event.target.value = "";
+          }}
+        />
+        {errors.length > 0 && (
+          <div
+            role="alert"
+            className="max-h-36 overflow-auto rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm break-all"
+          >
+            {errors.map((error, i) => (
+              <p key={`${i}-${error}`}>{error}</p>
+            ))}
+          </div>
+        )}
+        {!sources.length ? (
           <Card className="p-4 sm:p-6">
-            <div
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => input.current?.click()}
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-8 text-center transition-colors sm:p-12",
-                dragging ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
+                "flex w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-12 text-center hover:bg-muted/50",
+                dragging && "border-primary bg-primary/5",
               )}
             >
-              <button
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                className="flex w-full flex-col items-center justify-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              {loading ? (
+                <Loader2 className="size-8 animate-spin" />
+              ) : (
                 <FileUp className="size-8 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">点击选择 PDF，或将文件拖拽到此处</span>
-              </button>
-              <input
-                ref={inputRef}
-                type="file"
-                accept="application/pdf,.pdf"
-                className="hidden"
-                onChange={(event) => {
-                  const uploaded = event.target.files?.[0];
-                  if (uploaded) void readFile(uploaded);
-                  event.target.value = "";
-                }}
-              />
-            </div>
+              )}
+              <span className="text-sm font-medium">{loading ? "正在解析 PDF…" : "点击选择或拖入一个或多个 PDF"}</span>
+              <span className="text-xs text-muted-foreground">可以继续追加文件，整理后合并导出</span>
+            </button>
           </Card>
         ) : (
-          <Card className="min-w-0 p-3 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
-              <div className="min-w-0">
-                <div className="truncate text-sm font-medium sm:text-base" title={file.name}>
-                  {file.name}
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {loading ? "正在解析…" : `${pageCount} 页 · ${formatFileSize(file.size)}`}
+          <Card className="min-w-0 gap-3 p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1 basis-44">
+                <p className="truncate text-sm font-medium sm:text-base">
+                  {sources.length === 1 ? sources[0].file.name : `${sources.length} 个 PDF 文件`}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  保留 {pages.length} / {total} 页 · {formatFileSize(sources.reduce((sum, s) => sum + s.file.size, 0))}
                 </p>
               </div>
-              <Button variant="outline" size="sm" onClick={reset} disabled={working || loading}>
-                <Upload className="size-4" />
-                重新上传
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" disabled={busy} onClick={() => input.current?.click()}>
+                  {loading ? <Loader2 className="animate-spin" /> : <FilePlus2 />} {loading ? "解析中…" : "添加 PDF"}
+                </Button>
+                <Button variant="ghost" disabled={busy} onClick={() => setDialog("clear")}>
+                  清空
+                </Button>
+              </div>
             </div>
-
-            {loading ? (
-              <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
-                <Loader2 className="size-5 animate-spin" />
-                正在解析 PDF…
+            {sources.length > 1 && (
+              <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+                {sources.map(({ file }, id) => (
+                  <Button
+                    key={`${id}-${file.name}`}
+                    variant="secondary"
+                    className="max-w-full px-2 text-xs"
+                    title={`选择 ${file.name} 的全部保留页`}
+                    disabled={busy}
+                    onClick={() => select(new Set(pages.filter((page) => page.sourceId === id).map((page) => page.id)))}
+                  >
+                    <span className="truncate">
+                      {id + 1} · {file.name}
+                    </span>
+                  </Button>
+                ))}
               </div>
-            ) : error ? (
-              <p className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-                {error}
-              </p>
-            ) : encrypted ? (
-              <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                <div className="flex items-center gap-2 font-medium">
-                  <Lock className="size-4" />该 PDF 已加密，无法整理
-                </div>
-                <p className="mt-1">请先使用原应用或浏览器“打印 → 另存为 PDF”生成未加密副本后重试。</p>
-              </div>
-            ) : (
-              <>
-                <div className="my-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-muted-foreground sm:text-sm">
-                    当前保留 {pages.length} / {pageCount} 页；拖动右上角手柄可调整顺序。
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" onClick={restoreAll} disabled={working}>
-                      <RotateCcw className="size-4" />
-                      恢复全部
+            )}
+            <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-1 border-y bg-card py-2 text-sm">
+              <div className="flex flex-wrap items-center gap-1">
+                <Button
+                  variant="ghost"
+                  className="gap-1 px-1 text-xs sm:px-2 sm:text-sm"
+                  aria-label={selected.size ? `取消选择 ${selected.size} 页` : "全选"}
+                  disabled={busy || !pages.length}
+                  onClick={() => select(selected.size ? new Set() : new Set(pages.map((p) => p.id)))}
+                >
+                  {selected.size ? (
+                    <>
+                      <X />
+                      已选 {selected.size} 页
+                    </>
+                  ) : (
+                    "全选"
+                  )}
+                </Button>
+                {selected.size > 0 && (
+                  <>
+                    <Button
+                      variant="outline"
+                      className="px-2"
+                      disabled={busy || maxPosition === 1}
+                      onClick={() => {
+                        setPosition("");
+                        setDialog("move");
+                      }}
+                    >
+                      <ArrowRightLeft className="hidden sm:inline" />
+                      移动到
                     </Button>
-                    <Button size="sm" onClick={() => void download()} disabled={working || pages.length === 0}>
-                      {working ? <Loader2 className="size-4 animate-spin" /> : <FileCog className="size-4" />}
-                      导出 PDF
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      disabled={busy}
+                      aria-label="逆时针旋转选中页"
+                      onClick={() => rotate(selected, -90)}
+                    >
+                      <RotateCcw />
                     </Button>
-                  </div>
-                </div>
-
-                {pages.length === 0 ? (
-                  <div className="rounded-lg border border-dashed py-14 text-center text-sm text-muted-foreground">
-                    没有保留的页面。点击“恢复全部”可重新开始。
-                  </div>
-                ) : (
-                  <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-                    <SortableContext items={pages.map((page) => page.id)} strategy={rectSortingStrategy}>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                        {pages.map((page, position) => (
-                          <SortablePageCard
-                            key={page.id}
-                            edit={page}
-                            position={position}
-                            handle={handle}
-                            disabled={working}
-                            onRotate={rotatePage}
-                            onDelete={removePage}
-                          />
-                        ))}
-                      </div>
-                    </SortableContext>
-                  </DndContext>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      disabled={busy}
+                      aria-label="顺时针旋转选中页"
+                      onClick={() => rotate(selected, 90)}
+                    >
+                      <RotateCw />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:text-destructive"
+                      disabled={busy}
+                      aria-label="删除选中页"
+                      onClick={() => remove(selected)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </>
                 )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <Button
+                  variant="ghost"
+                  className="px-2"
+                  disabled={busy || !history.length}
+                  onClick={() => {
+                    setPages(history[history.length - 1]);
+                    setHistory(history.slice(0, -1));
+                    select();
+                  }}
+                >
+                  <Undo2 />
+                  撤销
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="px-2"
+                  disabled={busy}
+                  onClick={() => {
+                    update(originalPages(sources));
+                    select();
+                  }}
+                >
+                  恢复全部
+                </Button>
+                <Button disabled={busy || !pages.length} onClick={() => setDialog("export")}>
+                  <Download />
+                  导出 PDF
+                </Button>
+              </div>
+            </div>
+            {pages.length ? (
+              <>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  点缩略图放大，勾选左上角可多选。拖动<span className="hidden md:inline">缩略图或</span>
+                  右上角手柄到蓝线位置。
+                  <span className="hidden md:inline">
+                    按住 Shift 连选，Ctrl / ⌘ 点选。{sources.length > 1 && "点击文件名可选中该文件的所有页面。"}
+                  </span>
+                </p>
+                <PageGrid
+                  pages={pages}
+                  sources={sources}
+                  selected={selected}
+                  disabled={busy}
+                  onSelect={toggle}
+                  onPreview={setPreview}
+                  onRotate={(id, delta) => rotate(new Set([id]), delta)}
+                  onDelete={(id) => remove(new Set([id]))}
+                  onMove={(next, ids) => {
+                    update(next);
+                    if (selected.size && ids !== selected) select();
+                  }}
+                />
               </>
+            ) : (
+              <p className="rounded-lg border border-dashed py-14 text-center text-sm text-muted-foreground">
+                没有保留的页面，可撤销、恢复全部或添加 PDF。
+              </p>
             )}
           </Card>
         )}
-
-        <p className="shrink-0 text-center text-xs text-muted-foreground">
-          提示：导出生成新的副本，不会修改你的原始 PDF。
-        </p>
+        <p className="text-center text-xs text-muted-foreground">导出生成新的副本，不会修改原始 PDF。</p>
       </div>
-      <FileDropOverlay show={dragging} target={dropTarget} busy={working || loading}>
-        松开即可打开 PDF
+      {preview !== null && <PagePreview sources={sources} pages={pages} index={preview} onChange={setPreview} />}
+      <Dialog
+        open={dialog !== null}
+        onOpenChange={(open) => {
+          if (!open && !working) setDialog(null);
+        }}
+      >
+        <DialogContent className="max-h-[92dvh] w-[94vw] max-w-md overflow-y-auto rounded-xl p-4 sm:p-6 [&>button.absolute]:size-9 [&>button.absolute]:flex [&>button.absolute]:items-center [&>button.absolute]:justify-center">
+          {dialog === "clear" && (
+            <>
+              <DialogTitle>清空全部文件？</DialogTitle>
+              <DialogDescription>
+                将移除已添加的 {sources.length} 个 PDF 和所有整理记录。此操作无法撤销。
+              </DialogDescription>
+              <DialogFooter className="gap-2">
+                <Button variant="outline" onClick={() => setDialog(null)}>
+                  取消
+                </Button>
+                <Button variant="destructive" disabled={busy} onClick={reset}>
+                  确认清空
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+          {dialog === "move" && (
+            <>
+              <DialogTitle>移动选中的 {selected.size} 页</DialogTitle>
+              <DialogDescription>按当前顺序排在一起，输入移动后第一张选中页面的页码。</DialogDescription>
+              <form
+                className="flex flex-col gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  moveTo(Number(position));
+                }}
+              >
+                <Input
+                  aria-label="目标页码"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={maxPosition}
+                  required
+                  placeholder={`第 1 至 ${maxPosition} 页`}
+                  value={position}
+                  onChange={(event) => setPosition(event.target.value)}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" disabled={busy} onClick={() => moveTo(1)}>
+                    移到开头
+                  </Button>
+                  <Button type="button" variant="outline" disabled={busy} onClick={() => moveTo(maxPosition)}>
+                    移到末尾
+                  </Button>
+                  <Button type="submit" className="ml-auto" disabled={busy || !position}>
+                    移动
+                  </Button>
+                </div>
+              </form>
+            </>
+          )}
+          {dialog === "export" && (
+            <>
+              <DialogTitle>导出 PDF</DialogTitle>
+              <DialogDescription>将全部 {pages.length} 个保留页按当前顺序导出为一个 PDF。</DialogDescription>
+              <label className="grid gap-2 text-sm">
+                页面大小
+                <select
+                  className="h-10 w-full rounded-md border bg-background px-2"
+                  value={size}
+                  disabled={busy}
+                  onChange={(event) => setSize(event.target.value as PaperSize)}
+                >
+                  {Object.entries(paperLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {size !== "original" && (
+                <>
+                  {size !== "first" && (
+                    <div className="flex flex-wrap gap-2">
+                      {["纵向", "横向"].map((label, i) => (
+                        <Button
+                          key={label}
+                          variant={landscape === !!i ? "default" : "outline"}
+                          aria-pressed={landscape === !!i}
+                          disabled={busy}
+                          onClick={() => setLandscape(!!i)}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    按比例缩放并居中，页面比例不同时保留白边，不裁剪内容。
+                  </p>
+                </>
+              )}
+              <Button disabled={busy} onClick={() => void download()}>
+                {working ? <Loader2 className="animate-spin" /> : <Download />}
+                {working ? "正在导出…" : "保存 PDF"}
+              </Button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      <FileDropOverlay show={dragging} target={dropTarget} busy={busy}>
+        松开即可添加 PDF
       </FileDropOverlay>
     </div>
   );
