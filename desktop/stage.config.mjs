@@ -27,19 +27,13 @@ export const copy = [
  * `optional: true` 的是本地构建才会生成的文件，干净的 clone 里本来就没有，没命中也不算规则失效。
  */
 export const exclude = [
-  { path: "src/app/api/", reason: "upload / generate / webp-to-gif 三个 Route Handler：静态导出不支持，桌面端也没有服务端" },
+  { path: "src/app/api/", reason: "generate Route Handler：静态导出不支持，桌面端也没有服务端" },
   { path: "src/middleware.ts", reason: "只设了 X-Frame-Options（next.config.js 与 vercel.json 已设过）；静态导出不支持 middleware" },
   { path: "src/app/actions.ts", reason: "web-push 的 server action，没有调用方；静态导出遇到 server action 会报 ExportError" },
   {
     path: "public/noprecache/",
     optional: true,
     reason: "全是生成物：models/ 改为运行时下载，其余 4 份运行时由 runtimeScripts 在暂存区里重新生成",
-  },
-  {
-    path: "public/monaco-editor-workers/",
-    // 源码里一旦出现这个字符串，说明 web 开始用它了，构建会失败并提示去掉这条排除
-    unreferenced: "monaco-editor-workers",
-    reason: "web 历史遗留，源码里没有引用（OPTIMIZATION.md PERF-15）；桌面端的 monaco 用暂存区自带的 min/vs，省 7MB",
   },
   { path: "public/sw.js", optional: true, reason: "PWA 历史构建产物" },
   { path: "public/sw.js.map", optional: true, reason: "PWA 历史构建产物" },
@@ -56,8 +50,6 @@ export const exclude = [
 export const overrides = {
   // server action → 普通函数，GoDashboard 把它当 <form action> 用
   "src/actions/navigation.ts": "733450ae4104cf9b09ee4a5ffa0d19139e25ffc4efed220ccb53d90207cc71d5",
-  // 上传到 Vercel Blob → 直接以本地数据插入
-  "src/components/novel-editor/image-upload.ts": "2123d3530ecd59b3e31fa2df8d88f5d20a5fe87afb48a7a6ad008ef18ad3ed9f",
 };
 
 /** 精确锚点补丁：`find` 在文件里出现的次数必须等于 `count`，否则构建失败。按顺序执行。 */

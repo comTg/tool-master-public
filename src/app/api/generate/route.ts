@@ -7,6 +7,11 @@ import { match } from "ts-pattern";
 // IMPORTANT! Set the runtime to edge: https://vercel.com/docs/functions/edge-functions/edge-runtime
 export const runtime = "edge";
 
+// AI 生成暂缓（见 OPTIMIZATION.md FUNC-03）。编辑器会把这段文字直接提示给用户；启用时换成下面注释掉的实现
+export async function POST(): Promise<Response> {
+  return new Response("AI 生成功能暂未启用", { status: 501 });
+}
+
 // export async function POST(req: Request): Promise<Response> {
 //   // Check if the OPENAI_API_KEY is set, if not return 400
 //   if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === "") {

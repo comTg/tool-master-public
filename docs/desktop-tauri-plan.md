@@ -82,8 +82,7 @@ desktop/
 │   └── src/
 │       ├── desktop/DesktopBridge.tsx                # 新增
 │       ├── desktop/tldraw-assets.ts                 # 新增：白板资源改读本地
-│       ├── actions/navigation.ts                    # 覆盖
-│       └── components/novel-editor/image-upload.ts  # 覆盖
+│       └── actions/navigation.ts                    # 覆盖
 ├── .stage/                # 暂存区（构建产物，已 gitignore）
 ├── dist/                  # build:win 取回的安装包（已 gitignore）
 └── src-tauri/             # Tauri 2 壳（用 tauri init 生成后裁剪）
@@ -137,25 +136,23 @@ desktop/
 
 | 路径 | 原因 |
 | --- | --- |
-| `src/app/api/`（upload、generate、webp-to-gif 三个 Route Handler） | 静态导出不支持，桌面端也没有服务端 |
+| `src/app/api/`（generate Route Handler） | 静态导出不支持，桌面端也没有服务端 |
 | [src/middleware.ts](../src/middleware.ts) | 只设置了 X-Frame-Options，而 [next.config.js](../next.config.js) 和 [vercel.json](../vercel.json) 里已经设过；静态导出不支持 middleware |
 | [src/app/actions.ts](../src/app/actions.ts) | web-push 的 server action，没有任何调用方。静态导出一遇到 server action 就报 `ExportError`（已在 Next 15.2.8 源码中确认） |
 | `public/noprecache/` 整个目录 | 里面全是 web 构建前生成的文件，不进 git。其中 `models/` 是 142MB 模型，改为运行时下载（第五节）；ffmpeg、ort、heic-to、harfbuzz 这 4 份运行时由 copy 脚本在暂存区里重新生成（第二节），这样产物不受根目录 `public/` 里残留文件的影响 |
 | `public/sw.js*`、`workbox-*`、`swe-worker-*`、`fallback-*` | PWA 历史构建留下的文件 |
-| `public/monaco-editor-workers/` | web 的历史遗留，源码里没有任何引用（[OPTIMIZATION.md](../OPTIMIZATION.md) PERF-15 已记为待删）。桌面端的 monaco 用暂存区自带的 `min/vs`，不需要它。排除后安装包少约 1.3MB（原始 7MB）。源码一旦引用这个路径，构建会失败并提示去掉这条排除 |
 
 ### 4.2 覆盖
 
 | 文件 | 桌面版行为 | 原因 |
 | --- | --- | --- |
 | [src/actions/navigation.ts](../src/actions/navigation.ts) | 改成普通函数：`goToToolHome()` 调用 `window.location.assign("/tool")` | 原版是 server action，[GoDashboard.tsx](../src/components/home/GoDashboard.tsx) 把它当 `<form action>` 用，静态导出会失败 |
-| [src/components/novel-editor/image-upload.ts](../src/components/novel-editor/image-upload.ts) | `onUpload` 自己读出 data URL 再 resolve，图片以本地数据插入。web 版在没配置 Blob 时本来也走本地读取。**不能立即 resolve**：novel 在 `onUpload` 兑现后才把占位符换成图片，而占位符要等它自己的 FileReader 读完才插入，立即 resolve 会找不到占位符、图片被丢掉（P4 实测踩到，见第十一节） | 原版会上传到 Vercel Blob |
 
 ### 4.3 注入
 
 新增 `src/desktop/DesktopBridge.tsx`，是一个 client 组件，渲染为 null。模块加载时它会装一个 fetch 守卫：**同源的 `/api/*` 请求立即返回 404**。
 
-为什么需要这个守卫：已查 Tauri 源码（`crates/tauri/src/manager/mod.rs` 的 `get_asset`）确认，找不到的路径会依次回退到 `x.html`、`x/index.html`，最后回退到 `index.html`，并且**返回 200**，也不区分 HTTP 方法。这样一来，[image-converter.ts:137](../src/lib/image-converter.ts#L137) 请求 `/api/webp-to-gif` 时会拿到一个「成功」的 HTML，当成 GIF 返回，它原有的客户端降级逻辑就不会触发。守卫返回 404，模拟的正是「没有服务端」，现有的降级逻辑就能接管。
+为什么需要这个守卫：已查 Tauri 源码（`crates/tauri/src/manager/mod.rs` 的 `get_asset`）确认，找不到的路径会依次回退到 `x.html`、`x/index.html`，最后回退到 `index.html`，并且**返回 200**，也不区分 HTTP 方法。这样一来，请求接口的代码（如笔记的 AI 生成 `/api/generate`）会拿到一个「成功」的 HTML、当成正常结果处理。守卫返回 404，模拟的正是「没有服务端」。（最初是为动图 WebP 转 GIF 加的，那个接口已在 2026-12-22 删除。）
 
 同一个模块还隐藏了 WebView2 里「有接口、不能用」的 `Translator` / `LanguageDetector`（实测见第十一节），让本地翻译工具走它现成的「不支持」提示，而不是卡在「翻译中…」。
 
@@ -366,7 +363,7 @@ desktop/
 
 ### 已知问题（建议本期接受，不阻塞发布）
 
-1. **动图 WebP 转 GIF 只保留首帧**：桌面端没有服务端，走的是 web 现有的客户端降级路径。这条路径用 `<img>` 只画了一帧，产出的是合法 GIF89a，但只有 1 帧。要修得改 web 代码（比如改用 WebCodecs 的 `ImageDecoder` 逐帧解码，WebView2 和 Chrome 都支持），web 端走降级路径时也会受益。按隔离红线单独提出，桌面端不绕开。
+1. **动图 WebP 转 GIF 只保留首帧**（2026-12-22 已在 web 端修复：改为前端逐帧解码，两端都保留全部帧）：桌面端没有服务端，走的是 web 现有的客户端降级路径。这条路径用 `<img>` 只画了一帧，产出的是合法 GIF89a，但只有 1 帧。要修得改 web 代码（比如改用 WebCodecs 的 `ImageDecoder` 逐帧解码，WebView2 和 Chrome 都支持），web 端走降级路径时也会受益。按隔离红线单独提出，桌面端不绕开。
 2. **全新的空笔记里，第一次粘贴图片没有效果**：新建笔记的文档是完全空的（连段落都没有），novel 的上传占位这时插不进去；先输入任意一个字就正常。这是 web 端和 novel 本来就有的行为，与桌面端无关，同样单独提出。
 3. **WebView2 文件被删、注册表还在的机器**（151 就是这种情况）：安装程序按注册表判断运行时已装，会跳过安装；应用启动时弹出 Tauri 自带的英文提示「Could not find the WebView2 Runtime. Make sure it is installed or download it from …」，附带微软的下载链接，用户照着装上即可。要彻底避开，只能用 `fixedRuntime` 模式把运行时打进安装包（多约 190MB），本期不采用。
 4. **需要在 Windows 桌面上人工确认的三处原生 UI**：剪贴板授权框、录屏的屏幕选择器、打印对话框。自动化已经确认它们会被调起（权限状态为 `prompt`，`print()` 被调用），但弹窗本身要人看。

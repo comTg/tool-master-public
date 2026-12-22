@@ -6,12 +6,54 @@
 const MonacoWebpackPlugin = require('monaco-editor-webpack-plugin');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const withLess = require('next-plugin-less');
+
+// ---- PWA 缓存策略 ----
+// 安装时只预缓存「外壳」（首页、工具列表、工作台），否则每个新访客都要在后台下载七百多个文件。
+// 各工具的代码在打开时、或在列表里滚动到（Next 预取）时进缓存，之后断网也能用。
+const PWA_SHELL_ENTRIES = [
+  'main-app',
+  'app/layout',
+  'app/page',
+  'app/tool/layout',
+  'app/tool/page',
+  'app/workspace/layout',
+  'app/workspace/page',
+];
+
+/** @param {{ asset: { name: string }, compilation: import('webpack').Compilation }} context */
+const isOutsideShell = ({ asset, compilation }) =>
+  !PWA_SHELL_ENTRIES.some((name) => compilation.entrypoints.get(name)?.getFiles().includes(asset.name));
+
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const withPWA = require('@ducanh2912/next-pwa').default({
   dest: 'public',
   register: true,
   skipWaiting: true,
   disable: process.env.NODE_ENV === 'development',
+  publicExcludes: [
+    '!noprecache/**/*',
+    '!image-compress/**/*', // 独立页面，自带 service worker
+    '!2025-junior-en-exam/**/*',
+    '!wasm/**/*',
+    '!**/*.map',
+  ],
+  extendDefaultRuntimeCaching: true,
+  workboxOptions: {
+    // workbox 遇到函数条件会直接采用它的结果、不再看后面的条件，所以函数要放最后，
+    // 并且要能覆盖插件自带的排除项（server/ 产物、构建清单）——它们都不属于外壳，自然被排除
+    exclude: [/\.map$/, isOutsideShell],
+    runtimeCaching: [
+      {
+        // 覆盖同名的默认规则（只留 64 个文件、24 小时）：文件名带内容哈希，可以放心久存
+        urlPattern: /\/_next\/static\/.+\.(?:js|mjs|css)$/i,
+        handler: 'CacheFirst',
+        options: {
+          cacheName: 'next-static-js-assets',
+          expiration: { maxEntries: 500, maxAgeSeconds: 30 * 24 * 60 * 60 },
+        },
+      },
+    ],
+  },
 });
 
 const nextConfig = {

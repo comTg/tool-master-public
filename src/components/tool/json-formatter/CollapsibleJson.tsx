@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 interface CollapsibleJsonProps {
@@ -9,17 +9,48 @@ interface CollapsibleJsonProps {
   level?: number;
 }
 
-export const CollapsibleJson: React.FC<CollapsibleJsonProps> = ({
-  data,
-  initialCollapsed = false,
-  level = 0,
-}) => {
+/** 展开时一批渲染多少个子节点。几千项的数组一次全渲染会让页面卡住好几秒 */
+const BATCH_SIZE = 100;
+
+/** 列表末尾的「继续显示」：滚动到附近时自动加载下一批，也可以点击 */
+function LoadMore({ remaining, onLoad }: { remaining: number; onLoad: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const onLoadRef = useRef(onLoad);
+  onLoadRef.current = onLoad;
+
+  // 每加载一批 remaining 都会变，重新观察一次：如果按钮仍在可视区内就接着加载
+  useEffect(() => {
+    const button = ref.current;
+    if (!button) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) onLoadRef.current();
+    });
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, [remaining]);
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onLoad}
+      className="my-1 min-h-9 cursor-pointer rounded px-2 text-xs text-muted-foreground hover:bg-muted"
+    >
+      继续显示（剩余 {remaining} 项）
+    </button>
+  );
+}
+
+function CollapsibleJsonNode({ data, initialCollapsed = false, level = 0 }: CollapsibleJsonProps) {
   // 折叠逻辑：
   // 1. 0级和1级默认展开
   // 2. 2级及以上默认折叠
   // 3. 如果initialCollapsed=true，则覆盖上述规则，全部折叠
   const shouldCollapse = initialCollapsed || (level >= 2);
   const [collapsed, setCollapsed] = useState(shouldCollapse);
+  // 已展开的数量跟着数据走，换了一份 JSON 就从第一批重新开始
+  const [shown, setShown] = useState({ data, count: BATCH_SIZE });
+  const shownCount = shown.data === data ? shown.count : BATCH_SIZE;
   
   const isObject = data !== null && typeof data === "object";
   const isArray = Array.isArray(data);
@@ -60,7 +91,8 @@ export const CollapsibleJson: React.FC<CollapsibleJsonProps> = ({
     );
   }
 
-  const isEmpty = Object.keys(data as Record<string, unknown>).length === 0;
+  const entries = Object.entries(data as Record<string, unknown>);
+  const isEmpty = entries.length === 0;
   const prefix = isArray ? "[" : "{";
   const suffix = isArray ? "]" : "}";
 
@@ -77,8 +109,7 @@ export const CollapsibleJson: React.FC<CollapsibleJsonProps> = ({
   if (collapsed) {
     const preview = isArray
       ? `Array(${(data as unknown[]).length})`
-      : Object.keys(data as Record<string, unknown>).slice(0, 3).join(", ") + 
-        (Object.keys(data as Record<string, unknown>).length > 3 ? "..." : "");
+      : entries.slice(0, 3).map(([key]) => key).join(", ") + (entries.length > 3 ? "..." : "");
     
     return (
       <span className="inline-flex items-center hover:bg-gray-100 dark:hover:bg-gray-800 rounded px-1 cursor-pointer max-w-full" onClick={handleToggle}>
@@ -101,7 +132,7 @@ export const CollapsibleJson: React.FC<CollapsibleJsonProps> = ({
       </span>
       
       <div className="pl-2 md:pl-4 border-l border-gray-200 dark:border-gray-700 ml-1 max-w-full">
-        {Object.entries(data as Record<string, unknown>).map(([key, value], index) => (
+        {entries.slice(0, shownCount).map(([key, value], index) => (
           <div key={key} className="my-1 break-words">
             {isArray ? (
               <span className="text-gray-500 dark:text-gray-400 text-xs mr-2">{index}:</span>
@@ -113,14 +144,23 @@ export const CollapsibleJson: React.FC<CollapsibleJsonProps> = ({
               initialCollapsed={false}
               level={level + 1}
             />
-            {index < Object.entries(data as Record<string, unknown>).length - 1 && (
+            {index < entries.length - 1 && (
               <span className="text-muted-foreground">,</span>
             )}
           </div>
         ))}
+        {entries.length > shownCount && (
+          <LoadMore
+            remaining={entries.length - shownCount}
+            onLoad={() => setShown({ data, count: shownCount + BATCH_SIZE })}
+          />
+        )}
       </div>
       
       <span className="text-muted-foreground">{suffix}</span>
     </span>
   );
-}; 
+}
+
+// memo：加载下一批时，已经渲染出来的子节点不重复渲染
+export const CollapsibleJson = memo(CollapsibleJsonNode);

@@ -2,8 +2,9 @@
 
 import { create } from 'zustand'
 import { openDB } from 'idb'
+import { TASK_STATUSES, type TaskStatus, isTaskStatus, moveTaskOver } from '@/lib/kanban-order'
 
-export type TaskStatus = 'todo' | 'doing' | 'done'
+export type { TaskStatus }
 
 export interface KanbanTask {
   id: string
@@ -22,7 +23,10 @@ interface KanbanState {
   addTask: (task: Omit<KanbanTask, 'id' | 'createdAt' | 'updatedAt' | 'order'>) => Promise<KanbanTask>
   updateTask: (taskId: string, updates: Partial<Omit<KanbanTask, 'id' | 'createdAt' | 'updatedAt'>>) => Promise<KanbanTask>
   deleteTask: (taskId: string) => Promise<void>
-  moveTask: (taskId: string, status: TaskStatus, newOrder: number) => Promise<void>
+  /** 只改内存，拖拽结束后由 reorderTasks 写库 */
+  moveTask: (activeId: string, overId: string) => void
+  /** 放弃未写库的改动，恢复成给定的任务列表 */
+  restoreTasks: (tasks: KanbanTask[]) => void
   reorderTasks: (tasks: KanbanTask[]) => Promise<void>
   exportData: () => Promise<string>
   importData: (jsonData: string) => Promise<void>
@@ -111,42 +115,14 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
     }
   },
 
-  // PERF-10:拖拽过程中仅更新内存(不写库),由 dragEnd 一次性持久化;
-  // 同时正确重排同列/跨列的 .order(原同列分支用 order 值当数组下标,存在潜在 bug)。
-  moveTask: async (taskId, status, newOrder) => {
-    const tasks = [...get().tasks]
-    const task = tasks.find(t => t.id === taskId)
-    if (!task) return
-    const oldStatus = task.status
-
-    // 目标列(去掉被移动任务)按 order 排序,插入到 newOrder 位置
-    const targetList = tasks
-      .filter(t => t.status === status && t.id !== taskId)
-      .sort((a, b) => a.order - b.order)
-    const clamped = Math.max(0, Math.min(newOrder, targetList.length))
-    const movedTask: KanbanTask = { ...task, status, updatedAt: new Date().toISOString() }
-    targetList.splice(clamped, 0, movedTask)
-
-    // 目标列重排 order
-    const orderById = new Map<string, number>()
-    targetList.forEach((t, i) => orderById.set(t.id, i))
-
-    // 跨列时,旧列也重排 order
-    if (oldStatus !== status) {
-      tasks
-        .filter(t => t.status === oldStatus && t.id !== taskId)
-        .sort((a, b) => a.order - b.order)
-        .forEach((t, i) => orderById.set(t.id, i))
-    }
-
-    const next = tasks.map(t => {
-      if (t.id === taskId) return { ...movedTask, order: orderById.get(taskId) ?? 0 }
-      if (orderById.has(t.id)) return { ...t, order: orderById.get(t.id)! }
-      return t
-    })
-
-    set({ tasks: next })
+  // PERF-10:拖拽过程中仅更新内存(不写库),由 dragEnd 一次性持久化。排序规则见 lib/kanban-order.ts
+  moveTask: (activeId, overId) => {
+    const tasks = get().tasks
+    const next = moveTaskOver(tasks, activeId, overId)
+    if (next !== tasks) set({ tasks: next })
   },
+
+  restoreTasks: (tasks) => set({ tasks }),
 
   reorderTasks: async (updatedTasks) => {
     try {
@@ -185,7 +161,6 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
       if (!Array.isArray(parsed)) {
         throw new Error('导入数据格式错误:应为任务数组')
       }
-      const validStatuses: TaskStatus[] = ['todo', 'doing', 'done']
       const seenIds = new Set<string>()
       const importedTasks: KanbanTask[] = parsed.map((item, i) => {
         if (!item || typeof item !== 'object') {
@@ -202,14 +177,14 @@ export const useKanbanStore = create<KanbanState>((set, get) => ({
         if (typeof t.title !== 'string') {
           throw new Error(`第 ${i + 1} 条缺少 title`)
         }
-        if (typeof t.status !== 'string' || !validStatuses.includes(t.status as TaskStatus)) {
-          throw new Error(`第 ${i + 1} 条 status 非法(应为 todo/doing/done)`)
+        if (!isTaskStatus(t.status)) {
+          throw new Error(`第 ${i + 1} 条 status 非法(应为 ${TASK_STATUSES.join('/')})`)
         }
         return {
           id: t.id,
           title: t.title,
           description: typeof t.description === 'string' ? t.description : '',
-          status: t.status as TaskStatus,
+          status: t.status,
           createdAt: typeof t.createdAt === 'string' ? t.createdAt : new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           order: typeof t.order === 'number' ? t.order : 0,

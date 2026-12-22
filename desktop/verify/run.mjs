@@ -158,7 +158,7 @@ export const checks = {
   async apiGuard() {
     const cdp = await mainPage();
     const r = await cdp.eval(`(async () => {
-      const api = await fetch("/api/webp-to-gif", { method: "POST", body: "x" });
+      const api = await fetch("/api/generate", { method: "POST", body: "x" });
       const page = await fetch("/tool");
       return { api: api.status, apiBody: await api.text(), page: page.status };
     })()`);
@@ -692,7 +692,7 @@ export const checks = {
     );
   },
 
-  /** 8.3-9 动图 WebP 转 GIF：/api 被守卫后走客户端降级 */
+  /** 8.3-9 动图 WebP 转 GIF：全部在前端完成，要保留多帧 */
   async webpToGif() {
     const cdp = await mainPage();
     await goto(cdp, "/tool/webp-converter");
@@ -721,7 +721,7 @@ export const checks = {
       { label: "GIF 结果", timeout: 90000 },
     ).catch((e) => ({ error: e.message }));
     cdp.close();
-    record("动图 WebP → GIF（客户端降级）", r.head === "GIF89a", JSON.stringify(r));
+    record("动图 WebP → GIF", r.head === "GIF89a" && r.frames > 1, JSON.stringify(r));
   },
 
   /** 8.3-9 本地翻译：WebView2 没有 Translator API 时显示「不支持」 */

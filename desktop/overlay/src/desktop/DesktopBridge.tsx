@@ -36,8 +36,7 @@ function hideUnusableTranslationApis() {
  * 同源的 /api/* 请求一律立即返回 404，模拟「没有服务端」。
  *
  * Tauri 找不到资源时会回退到 index.html 并返回 200，而且不区分 HTTP 方法。不拦的话，
- * image-converter 请求 /api/webp-to-gif 会拿到一段「成功」的 HTML、当成 GIF 返回，
- * 它原有的客户端降级逻辑就不会触发。返回 404 之后，现有的降级逻辑照常接管。
+ * 请求接口的代码（如笔记的 AI 生成 /api/generate）会拿到一段「成功」的 HTML、当成正常结果处理。
  */
 function installApiGuard() {
   const nativeFetch = window.fetch.bind(window);

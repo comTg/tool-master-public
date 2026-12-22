@@ -1,17 +1,17 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { KanbanTask, TaskStatus, useKanbanStore } from "./store"
 import { KanbanColumn } from "./KanbanColumn"
 import { TaskDrawer } from "./TaskDrawer"
 import { AddTaskDialog } from "./AddTaskDialog"
 import { Button } from "@/components/ui/button"
-import { DndContext, DragEndEvent, DragOverEvent, DragOverlay, PointerSensor, useSensor, useSensors, DragStartEvent } from "@dnd-kit/core"
-import { arrayMove } from "@dnd-kit/sortable"
+import { CollisionDetection, DndContext, DragEndEvent, DragOverEvent, DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors, DragStartEvent } from "@dnd-kit/core"
 import { restrictToWindowEdges } from "@dnd-kit/modifiers"
 import { Download, MoveHorizontal, Plus, Upload, Check } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { toast } from "sonner"
+import { isTaskStatus } from "@/lib/kanban-order"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,6 +23,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
+// 以指针所在位置判断落点：卡片优先，其次是列。
+// 默认的矩形相交算法拿整张卡片去比，卡片跨在两列中间时会在两列之间来回跳。
+const detectDropTarget: CollisionDetection = (args) => {
+  const hits = pointerWithin(args)
+  const card = hits.find((hit) => !isTaskStatus(hit.id))
+  return card ? [card] : hits
+}
+
 export function KanbanBoard() {
   const [selectedTask, setSelectedTask] = useState<KanbanTask | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -33,7 +41,10 @@ export function KanbanBoard() {
   const [isSuccessAlertOpen, setIsSuccessAlertOpen] = useState(false)
   const [importFile, setImportFile] = useState<File | null>(null)
   
-  const { tasks, isLoading, initialize, moveTask, reorderTasks, exportData, importData } = useKanbanStore()
+  // 拖拽开始时的任务列表，取消拖拽（按 Esc）时恢复
+  const tasksBeforeDrag = useRef<KanbanTask[]>([])
+  
+  const { tasks, isLoading, initialize, moveTask, restoreTasks, reorderTasks, exportData, importData } = useKanbanStore()
   
   // 使用指针传感器进行拖拽操作，减小激活距离以提高灵敏度
   const sensors = useSensors(
@@ -74,57 +85,30 @@ export function KanbanBoard() {
     const activeTaskData = tasks.find(t => t.id === activeId);
     if (activeTaskData) {
       setActiveTask(activeTaskData);
+      tasksBeforeDrag.current = tasks;
     }
   }
   
-  // 处理拖拽结束:PERF-10 —— 拖拽中 moveTask 只改内存,这里一次性持久化最终结果
-  const handleDragEnd = (event: DragEndEvent) => {
-    setActiveTask(null);
-    const { active, over } = event
-    // 用最新的 store 状态(dragOver 可能已更新内存)
-    const current = useKanbanStore.getState().tasks
-
-    if (over && active.id !== over.id) {
-      const activeIndex = current.findIndex(t => t.id === active.id)
-      const overIndex = current.findIndex(t => t.id === over.id)
-
-      if (activeIndex !== -1 && overIndex !== -1) {
-        const updatedTasks = arrayMove([...current], activeIndex, overIndex)
-        // 按各自所在列重新计算 order
-        updatedTasks.forEach((task) => {
-          const tasksInSameStatus = updatedTasks.filter(t => t.status === task.status)
-          task.order = tasksInSameStatus.findIndex(t => t.id === task.id)
-        })
-        reorderTasks(updatedTasks)
-        return
-      }
-    }
-
-    // 落在列上(over 是列 id)或无重排:持久化 dragOver 已更新的内存状态
-    reorderTasks(current)
-  }
-  
-  // 处理拖拽悬停
-  const handleDragOver = (event: DragOverEvent) => {
-    const { active, over } = event
-    
+  // 处理拖拽悬停：指针进入另一列时立即换过去(PERF-10:只改内存)。同列内的让位动画由 SortableContext 负责
+  const handleDragOver = ({ active, over }: DragOverEvent) => {
     if (!over) return
-    
-    const activeId = active.id as string
-    const overId = over.id as string
-    
-    const activeTask = tasks.find(t => t.id === activeId)
-    
-    // 如果悬停在列上而不是任务上，移动到该列
-    if (overId === "todo" || overId === "doing" || overId === "done") {
-      if (activeTask && activeTask.status !== overId) {
-        const newStatus = overId as TaskStatus
-        const tasksInNewStatus = tasks.filter(t => t.status === newStatus)
-        const newOrder = tasksInNewStatus.length
-        
-        moveTask(activeId, newStatus, newOrder)
-      }
-    }
+    const current = useKanbanStore.getState().tasks
+    const from = current.find(t => t.id === active.id)?.status
+    const to = isTaskStatus(over.id) ? over.id : current.find(t => t.id === over.id)?.status
+    if (from && to && from !== to) moveTask(String(active.id), String(over.id))
+  }
+  
+  // 处理拖拽结束：算出最终位置，一次性写库
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    setActiveTask(null)
+    if (over) moveTask(String(active.id), String(over.id))
+    const current = useKanbanStore.getState().tasks
+    if (current !== tasksBeforeDrag.current) reorderTasks(current)
+  }
+  
+  const handleDragCancel = () => {
+    setActiveTask(null)
+    restoreTasks(tasksBeforeDrag.current)
   }
   
   // 处理数据导出
@@ -230,9 +214,11 @@ export function KanbanBoard() {
         <DndContext
           sensors={sensors}
           modifiers={[restrictToWindowEdges]}
+          collisionDetection={detectDropTarget}
           onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
           onDragOver={handleDragOver}
+          onDragEnd={handleDragEnd}
+          onDragCancel={handleDragCancel}
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="relative">

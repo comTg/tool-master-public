@@ -401,7 +401,7 @@ export const ToolApp = [
       },
       {
         title: "笔记列表",
-        description: "支持记录笔记，展示笔记列表",
+        description: "记录和管理笔记，文字与图片都只存在本机浏览器，不上传",
         icon: FileText,
         href: "/tool/note-list",
         bgColor: "bg-green-50",
@@ -472,7 +472,7 @@ export const ToolApp = [
       },
       {
         title: "Webp转换",
-        description: "支持Webp转换为Gif,Jpg,Png等格式",
+        description: "WebP 转 GIF / JPG / PNG，动图保留全部帧，纯浏览器本地处理不上传",
         icon: Images,
         href: "/tool/webp-converter",
         bgColor: "bg-rose-50",

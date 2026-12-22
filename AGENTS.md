@@ -60,7 +60,7 @@
 
 桌面构建依赖下面这些 web 侧锚点。改到它们时桌面构建会报错并指出失效的规则，这是预期行为，按方案 3.3 同步即可，不影响 web 构建和部署：
 
-- `src/actions/navigation.ts`、`src/components/novel-editor/image-upload.ts` 的内容（桌面端有覆盖版，登记了原文件哈希）；
+- `src/actions/navigation.ts` 的内容（桌面端有覆盖版，登记了原文件哈希）；
 - `src/app/layout.tsx` 里的 `<SpeedInsights />` 及其 import；
 - `next.config.js` 里 next-pwa 的那一行 `disable:`；
 - `/noprecache/models/` 模型路径前缀，以及 `scripts/fetch-bg-models.mjs` 里 `MODELS` 的写法；

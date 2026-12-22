@@ -1,2 +1,0 @@
-# 忽略libwebp.js文件的ESLint检查
-src/lib/libwebp.js
