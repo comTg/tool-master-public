@@ -1,3 +1,4 @@
+import { decodeText } from "@/lib/text-encoding";
 import JSZip from "jszip";
 
 export interface ZipEntryInfo {
@@ -51,7 +52,11 @@ export async function createZipArchive(files: File[], onProgress?: (progress: Zi
 /** 读取 ZIP 的目录；不解压、不执行文件，也不支持带密码的压缩包。 */
 export async function openZipArchive(file: File): Promise<LoadedZipArchive> {
   try {
-    const archive = await JSZip.loadAsync(await file.arrayBuffer(), { createFolders: true });
+    const archive = await JSZip.loadAsync(await file.arrayBuffer(), {
+      createFolders: true,
+      // 只有没打 UTF-8 标记的条目才会走到这里：Windows 自带压缩和不少国产软件写的是 GBK 文件名
+      decodeFileName: (bytes) => decodeText(bytes as Uint8Array).text,
+    });
     return { archive, entries: listEntries(archive) };
   } catch {
     throw new Error("无法读取 ZIP：文件可能损坏、使用了密码或并非标准 ZIP");

@@ -11,8 +11,9 @@
 // v1 的路线 A 只处理 DCTDecode（JPEG）。FlateDecode 的原始位图要正确处理
 // colorspace / bits-per-component / SMask，坑多收益小，留到 v2。
 
-import { PDFDocument, type PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef } from "pdf-lib"
-import { getPdfjs } from "./pdf-thumbnail"
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream } from "pdf-lib"
+import { stripJpegExif } from "./jpeg-exif"
+import { loadPdfDocument } from "./pdf-thumbnail"
 
 export type PdfCompressRoute = "image" | "rasterize"
 
@@ -91,14 +92,33 @@ function filterText(dict: PDFDict): string {
   return raw.toString()
 }
 
-function colorSpaceText(dict: PDFDict): string {
-  const raw = dict.get(PDFName.of("ColorSpace"))
-  if (!raw) return ""
-  if (raw instanceof PDFRef) {
-    const resolved = dict.context.lookup(raw)
-    return resolved?.toString() ?? ""
+/**
+ * 颜色空间是不是普通的灰度 / RGB。
+ * 重压后的图一律是 RGB，CMYK、专色、索引色的分量另有含义（专色的 1 是满墨，灰度的 1 是白），
+ * 直接换成 RGB 会偏色甚至反相，只能原样保留。
+ */
+function isPlainColorSpace(dict: PDFDict): boolean {
+  const colorSpace = dict.lookup(PDFName.of("ColorSpace"))
+  if (!colorSpace) return true
+  if (!(colorSpace instanceof PDFArray)) {
+    return ["/DeviceGray", "/DeviceRGB"].includes(colorSpace.toString())
   }
-  return raw.toString()
+  const family = colorSpace.lookup(0)?.toString()
+  if (family === "/CalGray" || family === "/CalRGB") return true
+  if (family !== "/ICCBased") return false
+  const profile = colorSpace.lookup(1)
+  const components = profile instanceof PDFStream ? readNumber(profile.dict, "N") : undefined
+  return components === 1 || components === 3
+}
+
+/** 是否带有改变像素含义的 Decode（例如 [1 0] 表示反相）。[0 1 0 1 …] 等于没写。 */
+function hasCustomDecode(dict: PDFDict): boolean {
+  const decode = dict.lookup(PDFName.of("Decode"))
+  if (!(decode instanceof PDFArray)) return false
+  return decode.asArray().some((_, index) => {
+    const value = decode.lookup(index)
+    return !(value instanceof PDFNumber) || value.asNumber() !== index % 2
+  })
 }
 
 /** 用 canvas 把一张 JPEG 解码 → 可选降采样/灰度 → 重新编码成 JPEG。 */
@@ -107,7 +127,8 @@ async function recompressJpeg(
   { quality, maxSize, grayscale }: { quality: number; maxSize: number; grayscale: boolean },
 ): Promise<{ bytes: Uint8Array; width: number; height: number } | null> {
   // 复制一份再包 Blob：底层 buffer 可能是 pdf-lib 的大缓冲区的一个视图
-  const blob = new Blob([bytes.slice() as unknown as BlobPart], { type: "image/jpeg" })
+  // 去掉 EXIF：阅读器按原始像素摆放，浏览器解码却会照 EXIF 旋转，不去掉压完图片就转了向
+  const blob = new Blob([stripJpegExif(bytes).slice() as unknown as BlobPart], { type: "image/jpeg" })
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(blob)
@@ -154,9 +175,16 @@ async function compressByImages(
   // 先收集目标，再逐个处理：enumerateIndirectObjects 返回的是快照，
   // 但替换过程中再遍历容易踩到自己刚写进去的新对象。
   const targets: { ref: PDFRef; stream: PDFRawStream }[] = []
+  // 被别的图片当作蒙版引用的图：规范要求单通道灰度，而 canvas 只能编出三通道 JPEG，
+  // 换进去阅读器会解码失败，连主图一起消失，所以蒙版一律不动。
+  const maskRefs = new Set<PDFRef>()
   for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
     if (!(obj instanceof PDFRawStream)) continue
     if (obj.dict.get(PDFName.of("Subtype"))?.toString() !== "/Image") continue
+    for (const key of ["SMask", "Mask"]) {
+      const mask = obj.dict.get(PDFName.of(key))
+      if (mask instanceof PDFRef) maskRefs.add(mask)
+    }
     targets.push({ ref, stream: obj })
   }
 
@@ -179,6 +207,10 @@ async function compressByImages(
       afterBytes: beforeBytes,
     }
 
+    if (maskRefs.has(ref)) {
+      images.push({ ...base, skipped: "透明蒙版，保持原样" })
+      continue
+    }
     const filter = filterText(dict)
     if (!filter.includes("DCTDecode")) {
       images.push({ ...base, skipped: `暂不支持的编码 ${filter || "(无)"}` })
@@ -192,9 +224,12 @@ async function compressByImages(
       images.push({ ...base, skipped: "尺寸太小" })
       continue
     }
-    const colorSpace = colorSpaceText(dict)
-    if (colorSpace.includes("DeviceCMYK")) {
-      images.push({ ...base, skipped: "CMYK 图像，浏览器无法安全解码" })
+    if (!isPlainColorSpace(dict)) {
+      images.push({ ...base, skipped: "CMYK / 专色图像，重压会偏色" })
+      continue
+    }
+    if (hasCustomDecode(dict) || dict.lookup(PDFName.of("Mask")) instanceof PDFArray) {
+      images.push({ ...base, skipped: "带反相或透明色设置，重压会改变显示效果" })
       continue
     }
 
@@ -225,6 +260,7 @@ async function compressByImages(
     nextDict.set(PDFName.of("BitsPerComponent"), ctx.obj(8))
     nextDict.set(PDFName.of("Filter"), PDFName.of("DCTDecode"))
     // 这两个是给原编码用的，换成新的 JPEG 后必须删掉，否则渲染器会按旧参数解释像素
+    // （有实际作用的 Decode 前面已经跳过，走到这里的都等于没写）
     nextDict.delete(PDFName.of("DecodeParms"))
     nextDict.delete(PDFName.of("Decode"))
     ctx.assign(ref, PDFRawStream.of(nextDict, recompressed.bytes))
@@ -276,9 +312,8 @@ async function compressByRasterize(
   source: ArrayBuffer,
   options: PdfCompressOptions,
 ): Promise<PdfCompressResult> {
-  const pdfjs = await getPdfjs()
-  // getDocument 会转移（detach）传入的 buffer，必须给它独立副本，否则后面拿不到 byteLength
-  const loadingTask = pdfjs.getDocument({ data: source.slice(0) })
+  // pdfjs 会转移（detach）传入的 buffer，必须给它独立副本，否则后面拿不到 byteLength
+  const loadingTask = await loadPdfDocument(source.slice(0))
   const src = await loadingTask.promise
   const out = await PDFDocument.create()
 

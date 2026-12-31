@@ -12,7 +12,7 @@
 // 全程在浏览器本地完成，文件不上传。
 
 import type { TableData } from "@/lib/csv-json";
-import { getPdfjs } from "@/lib/pdf-thumbnail";
+import { loadPdfDocument } from "@/lib/pdf-thumbnail";
 
 export interface TextBox {
   str: string;
@@ -78,8 +78,7 @@ const SCANNED_CHAR_THRESHOLD = 8;
  * 加密文档会在 getDocument 阶段抛错，由调用方转成明确提示。
  */
 export async function extractPages(bytes: ArrayBuffer, options: ExtractOptions = {}): Promise<ExtractResult> {
-  const pdfjs = await getPdfjs();
-  const loadingTask = pdfjs.getDocument({ data: bytes });
+  const loadingTask = await loadPdfDocument(bytes);
   let doc: Awaited<typeof loadingTask.promise>;
   try {
     doc = await loadingTask.promise;

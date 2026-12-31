@@ -3,11 +3,13 @@
 // 该模块只在浏览器端调用（页面为 "use client"），并且是尽力而为：
 // 渲染失败不影响合并功能，调用方应捕获异常并降级为占位图标。
 
+import type { PDFDocumentLoadingTask } from "pdfjs-dist";
+
 type PdfjsModule = typeof import("pdfjs-dist");
 
 let pdfjsPromise: Promise<PdfjsModule> | null = null;
 
-export async function getPdfjs(): Promise<PdfjsModule> {
+async function getPdfjs(): Promise<PdfjsModule> {
   if (!pdfjsPromise) {
     pdfjsPromise = import("pdfjs-dist").then((lib) => {
       // webpack 会将该 worker 文件作为静态资源发出，并把 URL 重写为最终产物地址。
@@ -16,6 +18,26 @@ export async function getPdfjs(): Promise<PdfjsModule> {
     });
   }
   return pdfjsPromise;
+}
+
+/**
+ * 打开 PDF 的统一入口，所有调用方都应走这里，不要直接用 pdfjs.getDocument：
+ * 不带下面这些资源路径时，未嵌入字体的中文、JBIG2 / JPEG 2000 扫描图会被画成空白，而且不报错。
+ * 资源由 scripts/copy-pdfjs-assets.mjs 按已安装的版本号落盘。
+ *
+ * 注意：pdfjs 会「转移」传入的 ArrayBuffer（detach），之后还要用的话请传独立副本。
+ */
+export async function loadPdfDocument(data: ArrayBuffer): Promise<PDFDocumentLoadingTask> {
+  const pdfjs = await getPdfjs();
+  const base = new URL(`/noprecache/pdfjs/${pdfjs.version}/`, window.location.href).href;
+  return pdfjs.getDocument({
+    data,
+    cMapUrl: `${base}cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${base}standard_fonts/`,
+    wasmUrl: `${base}wasm/`,
+    iccUrl: `${base}iccs/`,
+  });
 }
 
 export interface Thumbnail {
@@ -30,8 +52,7 @@ export interface Thumbnail {
  * 因此调用方需传入一份不会被复用的独立副本（例如 buffer.slice(0)）。
  */
 export async function renderFirstPageThumbnail(bytes: ArrayBuffer, maxWidth = 240): Promise<Thumbnail> {
-  const pdfjs = await getPdfjs();
-  const loadingTask = pdfjs.getDocument({ data: bytes });
+  const loadingTask = await loadPdfDocument(bytes);
   const doc = await loadingTask.promise;
 
   try {
@@ -73,8 +94,7 @@ export interface PdfDocumentHandle {
 }
 
 export async function openPdfDocument(bytes: ArrayBuffer): Promise<PdfDocumentHandle> {
-  const pdfjs = await getPdfjs();
-  const loadingTask = pdfjs.getDocument({ data: bytes });
+  const loadingTask = await loadPdfDocument(bytes);
   const doc = await loadingTask.promise.catch(async (error) => {
     await loadingTask.destroy();
     throw error;

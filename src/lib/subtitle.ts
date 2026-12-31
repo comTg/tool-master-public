@@ -1,6 +1,8 @@
 // 字幕处理的纯逻辑：SRT / VTT / ASS 解析，SRT / VTT 序列化，时间轴偏移与缩放，
 // 双语合并与批量清洗。时间统一用「整数毫秒」表示，避免浮点累积误差。
-// 不引入 React，仅用到浏览器的 TextDecoder（用于编码识别）。
+// 不引入 React。
+
+import { type DecodedText, type TextEncoding, decodeText, decodeWith } from "@/lib/text-encoding";
 
 export type SubtitleFormat = "srt" | "vtt" | "ass";
 
@@ -22,7 +24,7 @@ export interface ParseResult {
 
 // ---------------------------------------------------------------- 编码识别
 
-export type SubtitleEncoding = "utf-8" | "gbk" | "utf-16le" | "utf-16be";
+export type SubtitleEncoding = TextEncoding;
 
 export const ENCODING_LABELS: Record<SubtitleEncoding, string> = {
   "utf-8": "UTF-8",
@@ -31,45 +33,11 @@ export const ENCODING_LABELS: Record<SubtitleEncoding, string> = {
   "utf-16be": "UTF-16 BE",
 };
 
-export interface DecodedSubtitle {
-  text: string;
-  encoding: SubtitleEncoding;
-  /** 是否按 BOM 判定（BOM 判定可信度最高，界面上不必再提示可切换） */
-  fromBom: boolean;
-}
+export type DecodedSubtitle = DecodedText;
 
-/**
- * 解码字幕文件字节。
- * 顺序：先看 BOM → 再按严格 UTF-8 试解 → 失败或出现大量替换字符时回退 GBK。
- * 国内字幕组的 SRT 大量是 GBK，直接按 UTF-8 解会整篇乱码，因此必须做回退。
- */
-export function decodeSubtitle(bytes: Uint8Array): DecodedSubtitle {
-  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
-    return { text: decodeWith(bytes.subarray(2), "utf-16le"), encoding: "utf-16le", fromBom: true };
-  }
-  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-    return { text: decodeWith(bytes.subarray(2), "utf-16be"), encoding: "utf-16be", fromBom: true };
-  }
-  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
-    return { text: decodeWith(bytes.subarray(3), "utf-8"), encoding: "utf-8", fromBom: true };
-  }
-
-  try {
-    const strict = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    return { text: strict, encoding: "utf-8", fromBom: false };
-  } catch {
-    return { text: decodeWith(bytes, "gbk"), encoding: "gbk", fromBom: false };
-  }
-}
-
-export function decodeWith(bytes: Uint8Array, encoding: SubtitleEncoding): string {
-  try {
-    return new TextDecoder(encoding).decode(bytes).replace(/^﻿/, "");
-  } catch {
-    // 个别浏览器可能不支持 gbk 之类的旧编码，退回 UTF-8 有损解码总比空白好。
-    return new TextDecoder("utf-8").decode(bytes).replace(/^﻿/, "");
-  }
-}
+/** 解码字幕文件字节。国内字幕组的 SRT 大量是 GBK，识别规则见 text-encoding。 */
+export const decodeSubtitle = decodeText;
+export { decodeWith };
 
 // ---------------------------------------------------------------- 时间戳
 

@@ -69,6 +69,7 @@ pnpm dev          # http://localhost:3000
 | `pnpm heic:assets` | HEIC 解码器 |
 | `pnpm ort:assets` | ONNX Runtime Web 运行时 |
 | `pnpm harfbuzz:assets` | 字体子集化的 HarfBuzz WASM |
+| `pnpm pdfjs:assets` | PDF 的中文字符映射、标准字体与扫描图解码器 |
 | `pnpm bg:models` | 抠图 / 修复 / 超分模型（**需要联网下载**，失败不阻断构建） |
 
 这些资产都不进 git。已经跑过一次之后，可以用 `npx next dev` 跳过资产步骤直接起服务。

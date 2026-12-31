@@ -2,8 +2,17 @@
 // PDF→图片用 pdfjs-dist 渲染每页到 canvas 导出 PNG/JPEG；图片→PDF 用 pdf-lib 逐张嵌入。
 // 全程在浏览器本地完成，文件不上传。
 
-import { PDFDocument } from "pdf-lib"
-import { getPdfjs } from "./pdf-thumbnail"
+import {
+  PDFDocument,
+  type PDFImage,
+  type PDFPage,
+  concatTransformationMatrix,
+  drawObject,
+  popGraphicsState,
+  pushGraphicsState,
+} from "pdf-lib"
+import { type ExifOrientation, readJpegOrientation } from "./jpeg-exif"
+import { loadPdfDocument } from "./pdf-thumbnail"
 
 export type ImageFormat = "png" | "jpeg"
 
@@ -30,8 +39,7 @@ export async function renderPdfToImages(
   bytes: ArrayBuffer,
   { format, dpi, quality = 0.92, pageNumbers, onProgress }: RenderOptions,
 ): Promise<RenderedPage[]> {
-  const pdfjs = await getPdfjs()
-  const loadingTask = pdfjs.getDocument({ data: bytes })
+  const loadingTask = await loadPdfDocument(bytes)
   const doc = await loadingTask.promise
   const pages: RenderedPage[] = []
   const pad = String(doc.numPages).length
@@ -102,12 +110,13 @@ const A4_MARGIN = 24
 // 将任意图片文件转为 pdf-lib 可直接嵌入的 jpg/png 字节。
 async function toEmbeddable(
   file: File,
-): Promise<{ kind: "jpg" | "png"; bytes: ArrayBuffer }> {
+): Promise<{ kind: "jpg" | "png"; bytes: ArrayBuffer; orientation: ExifOrientation }> {
   if (/jpe?g/i.test(file.type) || /\.jpe?g$/i.test(file.name)) {
-    return { kind: "jpg", bytes: await file.arrayBuffer() }
+    const bytes = await file.arrayBuffer()
+    return { kind: "jpg", bytes, orientation: readJpegOrientation(new Uint8Array(bytes)) }
   }
   if (/png/i.test(file.type) || /\.png$/i.test(file.name)) {
-    return { kind: "png", bytes: await file.arrayBuffer() }
+    return { kind: "png", bytes: await file.arrayBuffer(), orientation: 1 }
   }
   // 其他格式（webp/avif 等）经 canvas 重编码为 png
   const bitmap = await createImageBitmap(file)
@@ -121,7 +130,39 @@ async function toEmbeddable(
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("图片编码失败"))), "image/png")
   })
-  return { kind: "png", bytes: await blob.arrayBuffer() }
+  return { kind: "png", bytes: await blob.arrayBuffer(), orientation: 1 }
+}
+
+/**
+ * EXIF 方向 → PDF 变换矩阵（图片的单位正方形 → 摆正后的单位正方形，y 向上）。
+ * PDF 阅读器不看 EXIF，得在页面上自己摆正；用矩阵而不重新编码，照片画质与体积都不变。
+ */
+const ORIENTATION_MATRIX: Record<ExifOrientation, [number, number, number, number, number, number]> = {
+  1: [1, 0, 0, 1, 0, 0],
+  2: [-1, 0, 0, 1, 1, 0],
+  3: [-1, 0, 0, -1, 1, 1],
+  4: [1, 0, 0, -1, 0, 1],
+  5: [0, -1, -1, 0, 1, 1],
+  6: [0, -1, 1, 0, 0, 1],
+  7: [0, 1, 1, 0, 0, 0],
+  8: [0, 1, -1, 0, 1, 0],
+}
+
+/** 把图片按 EXIF 方向摆正后画进指定矩形，width / height 是摆正后的尺寸。 */
+function drawOriented(
+  page: PDFPage,
+  image: PDFImage,
+  orientation: ExifOrientation,
+  { x, y, width, height }: { x: number; y: number; width: number; height: number },
+) {
+  const [a, b, c, d, e, f] = ORIENTATION_MATRIX[orientation]
+  const name = page.node.newXObject("Image", image.ref)
+  page.pushOperators(
+    pushGraphicsState(),
+    concatTransformationMatrix(a * width, b * height, c * width, d * height, x + e * width, y + f * height),
+    drawObject(name),
+    popGraphicsState(),
+  )
 }
 
 export interface ImagesToPdfOptions {
@@ -137,20 +178,24 @@ export async function imagesToPdf(
   const pdf = await PDFDocument.create()
 
   for (let i = 0; i < files.length; i++) {
-    const { kind, bytes } = await toEmbeddable(files[i])
+    const { kind, bytes, orientation } = await toEmbeddable(files[i])
     const image = kind === "jpg" ? await pdf.embedJpg(bytes) : await pdf.embedPng(bytes)
+    // 5~8 是横竖互换的方向，页面尺寸要用摆正后的宽高
+    const swapped = orientation >= 5
+    const width = swapped ? image.height : image.width
+    const height = swapped ? image.width : image.height
 
     if (pageSize === "original") {
-      const page = pdf.addPage([image.width, image.height])
-      page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height })
+      const page = pdf.addPage([width, height])
+      drawOriented(page, image, orientation, { x: 0, y: 0, width, height })
     } else {
       const page = pdf.addPage([A4.width, A4.height])
       const maxW = A4.width - A4_MARGIN * 2
       const maxH = A4.height - A4_MARGIN * 2
-      const scale = Math.min(maxW / image.width, maxH / image.height, 1)
-      const w = image.width * scale
-      const h = image.height * scale
-      page.drawImage(image, {
+      const scale = Math.min(maxW / width, maxH / height, 1)
+      const w = width * scale
+      const h = height * scale
+      drawOriented(page, image, orientation, {
         x: (A4.width - w) / 2,
         y: (A4.height - h) / 2,
         width: w,

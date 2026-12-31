@@ -20,6 +20,7 @@ export const copy = [
   { from: "scripts/copy-heic-assets.mjs" },
   { from: "scripts/copy-ort-assets.mjs" },
   { from: "scripts/copy-harfbuzz-assets.mjs" },
+  { from: "scripts/copy-pdfjs-assets.mjs" },
 ];
 
 /**
@@ -33,7 +34,7 @@ export const exclude = [
   {
     path: "public/noprecache/",
     optional: true,
-    reason: "全是生成物：models/ 改为运行时下载，其余 4 份运行时由 runtimeScripts 在暂存区里重新生成",
+    reason: "全是生成物：models/ 改为运行时下载，其余 5 份运行时由 runtimeScripts 在暂存区里重新生成",
   },
   { path: "public/sw.js", optional: true, reason: "PWA 历史构建产物" },
   { path: "public/sw.js.map", optional: true, reason: "PWA 历史构建产物" },
@@ -111,6 +112,7 @@ export const runtimeScripts = [
   { script: "scripts/copy-heic-assets.mjs", output: "public/noprecache/heic-to" },
   { script: "scripts/copy-ort-assets.mjs", output: "public/noprecache/ort" },
   { script: "scripts/copy-harfbuzz-assets.mjs", output: "public/noprecache/harfbuzz" },
+  { script: "scripts/copy-pdfjs-assets.mjs", output: "public/noprecache/pdfjs" },
 ];
 
 /**
