@@ -20,6 +20,7 @@ use tauri::webview::{DownloadEvent, NewWindowResponse};
 use tauri::{AppHandle, Runtime, Url, Webview, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
+mod system_fonts;
 #[cfg(all(windows, feature = "github-updater", not(feature = "verify-cdp")))]
 mod updater;
 
@@ -244,6 +245,11 @@ pub fn run() {
                 .open_js_links_on_click(false)
                 .build(),
         )
+        // 「PDF 编辑器」读系统字体用；字体有十几 MB，放到别的线程读，别卡住 webview 的事件回调
+        .register_asynchronous_uri_scheme_protocol(system_fonts::SCHEME, |_, request, responder| {
+            let path = request.uri().path().to_string();
+            std::thread::spawn(move || responder.respond(system_fonts::respond(&path)));
+        })
         .setup(|app| {
             build_window(app.handle(), "main", WebviewUrl::default())?;
             #[cfg(all(windows, feature = "github-updater", not(feature = "verify-cdp")))]

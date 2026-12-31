@@ -338,8 +338,12 @@ function rewriteModelUrls() {
 // ---------------------------------------------------------------- 6. 运行时与第三方资源
 
 function runRuntimeScripts() {
-  for (const { script, output } of rules.runtimeScripts) {
-    const result = spawnSync(process.execPath, [path.join(stageDir, script)], { cwd: stageDir, encoding: "utf8" });
+  for (const { script, output, env = {} } of rules.runtimeScripts) {
+    const result = spawnSync(process.execPath, [path.join(stageDir, script)], {
+      cwd: stageDir,
+      encoding: "utf8",
+      env: { ...process.env, ...env },
+    });
     if (result.status !== 0) {
       throw new RuleError(
         "运行时",

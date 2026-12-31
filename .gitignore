@@ -38,6 +38,9 @@
 # 字体子集化的 HarfBuzz WASM（从 node_modules 复制，见 scripts/copy-harfbuzz-assets.mjs）
 /public/noprecache/harfbuzz/
 
+# PDF 编辑器的 PDFium 与字体（见 scripts/fetch-pdf-editor-assets.mjs）
+/public/noprecache/pdf-editor/
+
 # pdfjs 的字符映射、标准字体与图像解码器（从 node_modules 复制，见 scripts/copy-pdfjs-assets.mjs）
 /public/noprecache/pdfjs/
 

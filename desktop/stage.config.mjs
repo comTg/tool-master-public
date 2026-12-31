@@ -21,6 +21,7 @@ export const copy = [
   { from: "scripts/copy-ort-assets.mjs" },
   { from: "scripts/copy-harfbuzz-assets.mjs" },
   { from: "scripts/copy-pdfjs-assets.mjs" },
+  { from: "scripts/fetch-pdf-editor-assets.mjs" },
 ];
 
 /**
@@ -34,7 +35,7 @@ export const exclude = [
   {
     path: "public/noprecache/",
     optional: true,
-    reason: "全是生成物：models/ 改为运行时下载，其余 5 份运行时由 runtimeScripts 在暂存区里重新生成",
+    reason: "全是生成物：models/ 改为运行时下载，其余 6 份运行时由 runtimeScripts 在暂存区里重新生成",
   },
   { path: "public/sw.js", optional: true, reason: "PWA 历史构建产物" },
   { path: "public/sw.js.map", optional: true, reason: "PWA 历史构建产物" },
@@ -51,6 +52,8 @@ export const exclude = [
 export const overrides = {
   // server action → 普通函数，GoDashboard 把它当 <form action> 用
   "src/actions/navigation.ts": "733450ae4104cf9b09ee4a5ffa0d19139e25ffc4efed220ccb53d90207cc71d5",
+  // PDF 编辑器的补字字体：随站点发布的开放许可字体 → Windows 自带的字体
+  "src/lib/pdf-editor/fonts.ts": "f6cf2ff5cc66eea6b75e3168eb7241a856a123f9d1967897e504c1885e73e1e9",
 };
 
 /** 精确锚点补丁：`find` 在文件里出现的次数必须等于 `count`，否则构建失败。按顺序执行。 */
@@ -106,13 +109,22 @@ export const models = {
   scan: ["src", "public"],
 };
 
-/** 在暂存区里跑的 web 运行时 copy 脚本；每个脚本的产物目录都必须原样出现在导出产物里。 */
+/**
+ * 在暂存区里跑的 web 运行时资源脚本；每个脚本的产物目录都必须原样出现在导出产物里。
+ * `env` 是只传给这个脚本的环境变量。
+ */
 export const runtimeScripts = [
   { script: "scripts/copy-ffmpeg-assets.mjs", output: "public/noprecache/ffmpeg" },
   { script: "scripts/copy-heic-assets.mjs", output: "public/noprecache/heic-to" },
   { script: "scripts/copy-ort-assets.mjs", output: "public/noprecache/ort" },
   { script: "scripts/copy-harfbuzz-assets.mjs", output: "public/noprecache/harfbuzz" },
   { script: "scripts/copy-pdfjs-assets.mjs", output: "public/noprecache/pdfjs" },
+  {
+    script: "scripts/fetch-pdf-editor-assets.mjs",
+    output: "public/noprecache/pdf-editor",
+    // 桌面版用系统自带的字体（见 overlay/src/lib/pdf-editor/fonts.ts），不下载、不打包
+    env: { PDF_EDITOR_SKIP_FONTS: "1" },
+  },
 ];
 
 /**

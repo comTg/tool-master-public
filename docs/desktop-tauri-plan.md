@@ -54,7 +54,7 @@ next build（cwd=.stage）──▶ .stage/out ──▶ Tauri frontendDist ─�
 - **出错就立刻停**：web 侧相关代码一变，桌面构建就报错，并指出是哪条规则失效，不会悄悄打出一个坏包。
 - **不干扰 web 开发**：暂存区有自己的 `.next`，不会覆盖根目录正在跑的 `next dev`。
 - **不复制 `.env*`**：复制清单里没有它，所以桌面包里不会带进任何服务端密钥。
-- **构建引擎零依赖**：只用 Node 内置模块。运行时资源用根目录现成的 `scripts/copy-{ffmpeg,heic,ort,harfbuzz}-assets.mjs` 准备（只复制文件、不联网），**不跑** `bg:models`。这 4 个脚本复制进暂存区后在暂存区里跑，产物只写进 `.stage/public/noprecache/`，不碰根目录的 `public/`。
+- **构建引擎零依赖**：只用 Node 内置模块。运行时资源用根目录现成的 `scripts/copy-{ffmpeg,heic,ort,harfbuzz,pdfjs}-assets.mjs` 和 `scripts/fetch-pdf-editor-assets.mjs` 准备，**不跑** `bg:models`。这些脚本复制进暂存区后在暂存区里跑，产物只写进 `.stage/public/noprecache/`，不碰根目录的 `public/`。都只复制文件、不联网（PDF 编辑器的字体在桌面版跳过，见第六节「系统字体」）。
 - **暂存区自带两份第三方静态资源**：monaco 的 AMD 包（从根 `node_modules/monaco-editor/min/vs` 复制）和 tldraw 的字体、图标、翻译（从 `desktop/node_modules/@tldraw/assets` 复制），都放在 `.stage/public/noprecache/` 下。原因见 4.6。
 - **Next 配置不重复维护**：根 [next.config.js](../next.config.js) 复制过去时改名为 `next.config.web.js`，再由桌面版 `next.config.js` 包一层。web 的 webpack 定制（wasm、Monaco、less）原样继承。
 
@@ -139,7 +139,7 @@ desktop/
 | `src/app/api/`（generate Route Handler） | 静态导出不支持，桌面端也没有服务端 |
 | [src/middleware.ts](../src/middleware.ts) | 只设置了 X-Frame-Options，而 [next.config.js](../next.config.js) 和 [vercel.json](../vercel.json) 里已经设过；静态导出不支持 middleware |
 | [src/app/actions.ts](../src/app/actions.ts) | web-push 的 server action，没有任何调用方。静态导出一遇到 server action 就报 `ExportError`（已在 Next 15.2.8 源码中确认） |
-| `public/noprecache/` 整个目录 | 里面全是 web 构建前生成的文件，不进 git。其中 `models/` 是 142MB 模型，改为运行时下载（第五节）；ffmpeg、ort、heic-to、harfbuzz 这 4 份运行时由 copy 脚本在暂存区里重新生成（第二节），这样产物不受根目录 `public/` 里残留文件的影响 |
+| `public/noprecache/` 整个目录 | 里面全是 web 构建前生成的文件，不进 git。其中 `models/` 是 142MB 模型，改为运行时下载（第五节）；ffmpeg、ort、heic-to、harfbuzz、pdfjs、pdf-editor 这 6 份运行时由脚本在暂存区里重新生成（第二节），这样产物不受根目录 `public/` 里残留文件的影响 |
 | `public/sw.js*`、`workbox-*`、`swe-worker-*`、`fallback-*` | PWA 历史构建留下的文件 |
 
 ### 4.2 覆盖
@@ -147,6 +147,7 @@ desktop/
 | 文件 | 桌面版行为 | 原因 |
 | --- | --- | --- |
 | [src/actions/navigation.ts](../src/actions/navigation.ts) | 改成普通函数：`goToToolHome()` 调用 `window.location.assign("/tool")` | 原版是 server action，[GoDashboard.tsx](../src/components/home/GoDashboard.tsx) 把它当 `<form action>` 用，静态导出会失败 |
+| [src/lib/pdf-editor/fonts.ts](../src/lib/pdf-editor/fonts.ts) | PDF 编辑器的补字字体改读 Windows 自带的（第六节「系统字体」） | 随站点发布的字体约 39MB，打进安装包会超出体积目标 |
 
 ### 4.3 注入
 
@@ -225,6 +226,13 @@ desktop/
 
 **安全面**：前端不用任何 Tauri JS API，`withGlobalTauri` 设为 false，capabilities 只保留 `core:default`，尽量少暴露 IPC。CSP 和 web 版一致，暂时不设。
 
+**系统字体**：PDF 编辑器改字时要把字形写进文档，得拿到字体文件本身。安装包不带字体，壳注册一个 `system-font` 协议（`src-tauri/src/system_fonts.rs`）把 Windows 自带的交给页面，不需要开 IPC：
+
+- 根路径返回本机装了哪些，`/<文件名>` 返回内容。只认代码里写明的二十来个文件名，页面没法借它读别的文件。
+- TTC（雅黑、宋体）在壳里拆成单个字体再给：PDFium 的字体回调不认字体集合。
+- 选哪款由前端定（`overlay/src/lib/pdf-editor/fonts.ts`）：有思源用思源，没有用微软雅黑、宋体。两边的文件清单要一致。
+- 没有用 Chromium 的 Local Font Access：它要弹授权框，而且只能在用户操作时调用，缺字补字发生在 Worker 里。
+
 **下载**：文件直接存进「下载」文件夹，这和 Chrome 的默认行为一样。原生「另存为」对话框不在本期范围内。
 
 桌面版没有浏览器的下载栏，PDF 拆分这类工具导出后用户不知道文件去了哪里，所以壳用 `on_download` 接管下载（2026-12-17）：
@@ -258,7 +266,7 @@ desktop/
 
 ### 8.2 桌面构建
 
-- `pnpm -C desktop build:web`：每条规则都按预期命中，产物断言通过（没有 `/noprecache/models/`；ffmpeg、ort、heic、harfbuzz 运行时和 monaco、tldraw 资源齐全；`src/app` 下的每个页面都导出了对应的 html），并输出体积报告。
+- `pnpm -C desktop build:web`：每条规则都按预期命中，产物断言通过（没有 `/noprecache/models/`；ffmpeg、ort、heic、harfbuzz、pdfjs、pdf-editor 运行时和 monaco、tldraw 资源齐全；`src/app` 下的每个页面都导出了对应的 html），并输出体积报告。
 - `npx tsc -p desktop/tsconfig.json --noEmit` 通过。
 - **CSS 完整性抽查**：Tailwind v4 以 cwd（也就是暂存区）为起点自动扫描，而暂存区在 gitignore 里，所以要抽查几个只有某个工具才用到的类名是否进了 CSS。如果缺了，就加一条补丁，在暂存区的 `globals.css` 里显式写 `@source`。
 
@@ -322,6 +330,7 @@ desktop/
 - **opener 插件默认注入的点击拦截脚本要关掉**：`tauri-plugin-opener` 默认会注入一段 JS，拦截 `target="_blank"` 的 http(s) 链接，先 `preventDefault` 再通过 IPC 打开。前端没有开放 IPC 权限，结果就是链接点了没反应，同源的 `_blank` 链接也会被它拦下。现在用 `open_js_links_on_click(false)` 关掉，外链统一由 Rust 侧的导航回调处理。
 - **wry 不设 new-window 回调就拒绝所有 `window.open`**：wry 0.55 的 Windows 实现里，没有回调时直接 `SetHandled(true)`。所以第六节的 `on_new_window` 是必需的，不是可选的增强。
 - **体积**：暂存区产物原始 102MB，按 Tauri 嵌入资源时用的 brotli q9 实测压缩后是 25.3MB，加上壳，安装包会贴近 30MB 的上限。所以把 web 的历史遗留 `public/monaco-editor-workers/`（7MB，源码无引用）也排除掉了（4.1）。
+- **体积（2026-12-31 复测）**：加上 PDF 编辑器和 pdfjs 资源后，产物原始 104.6MB，brotli q9 压缩后 28.4MB。PDF 编辑器用的 `pdfium.wasm` 占其中 1.8MB（原始 4.4MB）；补字字体没有打进来（第六节「系统字体」）。
 
 ### 2026-09-29 P3 构建机实测
 

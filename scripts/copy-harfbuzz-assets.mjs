@@ -1,12 +1,14 @@
-// 把 harfbuzzjs 的子集化 WASM（harfbuzz-subset.wasm，约 600KB）复制到
-// public/noprecache/harfbuzz/ 下。
+// 把 harfbuzzjs 的运行时复制到 public/noprecache/harfbuzz/ 下：
+//   harfbuzz-subset.wasm（约 600KB）            字体子集化，「字体子集化」与「PDF 编辑器」共用
+//   index.mjs + harfbuzz.js + harfbuzz.wasm      文字整形，「PDF 编辑器」的 Worker 用动态 import 直接加载
 //
 // 与 ffmpeg core / ort 同理：打进 webpack 产物会被 next-pwa 写进 Service Worker
 // 预缓存清单，等于让所有访客白下 600KB；放在 public/noprecache/ 下由
 // src/lib/font-subset.ts 在用到时才 fetch。
 //
-// 这个 wasm 的 imports 是空的（自包含，不需要 emscripten 胶水层），
-// 所以直接 WebAssembly.instantiate 即可，不必再复制任何 .js。
+// 子集化的 wasm imports 是空的（自包含，不需要 emscripten 胶水层），直接 WebAssembly.instantiate 即可。
+// 整形库则要连胶水层一起放：它按自身模块地址找同目录的 wasm，且含一段只给 Node 用的 import("module")，
+// 交给 webpack 打包会解析失败。
 
 import { copyFile, mkdir, readFile, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -31,14 +33,16 @@ if (installed !== EXPECTED_VERSION) {
 }
 
 const targetDir = path.join(rootDir, "public", "noprecache", "harfbuzz", EXPECTED_VERSION);
-const target = path.join(targetDir, "harfbuzz-subset.wasm");
-
 await mkdir(targetDir, { recursive: true });
-const sourceStat = await stat(source);
-const targetStat = await stat(target).catch(() => null);
-if (!targetStat || targetStat.size !== sourceStat.size) {
-  await copyFile(source, target);
-  console.log("Copied harfbuzz-subset.wasm.");
-} else {
-  console.log("harfbuzz assets are ready.");
+
+let copied = 0;
+for (const name of ["harfbuzz-subset.wasm", "index.mjs", "harfbuzz.js", "harfbuzz.wasm"]) {
+  const from = path.join(packageDir, "dist", name);
+  const target = path.join(targetDir, name);
+  const sourceStat = await stat(from);
+  const targetStat = await stat(target).catch(() => null);
+  if (targetStat?.size === sourceStat.size) continue;
+  await copyFile(from, target);
+  copied += 1;
 }
+console.log(copied ? `Copied ${copied} harfbuzz asset(s).` : "harfbuzz assets are ready.");

@@ -1,8 +1,8 @@
 # Tool Master
 
-**90 个工具，全部在你的浏览器里跑完，文件一个字节都不上传。**
+**91 个工具，全部在你的浏览器里跑完，文件一个字节都不上传。**
 
-一个隐私优先的在线工具箱：PDF 合并拆分加水印、视频转码裁剪、图片去背景去水印、本地 OCR 与翻译、加解密、正则/JSON/SQL 调试……常见的「找个在线工具处理一下」的活儿，这里都能干，而且处理过程完全发生在本地——没有上传，没有服务端，关掉标签页什么也不剩。
+一个隐私优先的在线工具箱：PDF 编辑与合并拆分、视频转码裁剪、图片去背景去水印、本地 OCR 与翻译、加解密、正则/JSON/SQL 调试……常见的「找个在线工具处理一下」的活儿，这里都能干，而且处理过程完全发生在本地——没有上传，没有服务端，关掉标签页什么也不剩。
 
 ---
 
@@ -16,6 +16,7 @@
 | --- | --- |
 | 视频转码 / 裁剪 / 转 GIF / 抽音轨 | FFmpeg 编译成的 WebAssembly，在浏览器里跑 |
 | PDF 解析与生成 | `pdfjs-dist` + `pdf-lib` |
+| PDF 编辑（改字、批注、签章、涂黑） | PDFium 的 WebAssembly 渲染，自研引擎用 `@cantoo/pdf-lib` 写回（[实现说明](docs/pdf-editor.md)） |
 | 图片去背景 / 去水印 / AI 放大 | ONNX Runtime Web，模型在本地推理（WebGPU，回退 WASM） |
 | 中文字体子集化 | HarfBuzz 的 `hb-subset`（WebAssembly） |
 | OCR 文字识别 | `tesseract.js` |
@@ -28,12 +29,12 @@
 
 ## 工具目录
 
-按七个分类组织，共 90 个：
+按七个分类组织，共 91 个：
 
 | 分类 | 数量 | 代表工具 |
 | --- | --- | --- |
 | 开发工具 | 19 | 本地加解密、JSON 格式化、正则测试、JWT 解析、Cron 解析、IP / 子网计算、进制转换、哈希、UUID |
-| 文本与文档 | 21 | PDF 合并 / 拆分 / 整理 / 转图 / 水印 / **压缩** / **手写签章** / 提取、Word 转 Markdown、Markdown 转公众号、字幕转换、文本对比 |
+| 文本与文档 | 22 | **PDF 编辑器**、PDF 合并 / 拆分 / 整理 / 转图 / 水印 / **压缩** / **手写签章** / 提取、Word 转 Markdown、Markdown 转公众号、字幕转换、文本对比 |
 | 图片处理 | 22 | 抠图去背景、去水印、**AI 放大超分**、**工程记录水印**、批量转换、拼接、切图、马赛克、EXIF 查看、证件照排版、HEIC / WebP 转换 |
 | 音视频处理 | 8 | 视频转码、裁剪、转 GIF、**水印 / 字幕烧录**、抽取音轨、音频剪切、录屏、视频对比 |
 | 设计与颜色 | 8 | CSS 效果生成、SVG 优化压缩、SVG 路径编辑、**字体子集化**、印章生成、颜色转换、对比度检查 |
@@ -68,8 +69,9 @@ pnpm dev          # http://localhost:3000
 | `pnpm ffmpeg:assets` | FFmpeg core（wasm）|
 | `pnpm heic:assets` | HEIC 解码器 |
 | `pnpm ort:assets` | ONNX Runtime Web 运行时 |
-| `pnpm harfbuzz:assets` | 字体子集化的 HarfBuzz WASM |
+| `pnpm harfbuzz:assets` | 字体子集化和 PDF 编辑器用的 HarfBuzz WASM |
 | `pnpm pdfjs:assets` | PDF 的中文字符映射、标准字体与扫描图解码器 |
+| `pnpm pdf-editor:assets` | PDF 编辑器的补字字体（字体**需要联网下载**，失败不阻断构建） |
 | `pnpm bg:models` | 抠图 / 修复 / 超分模型（**需要联网下载**，失败不阻断构建） |
 
 这些资产都不进 git。已经跑过一次之后，可以用 `npx next dev` 跳过资产步骤直接起服务。
@@ -78,6 +80,8 @@ pnpm dev          # http://localhost:3000
 pnpm build        # 生产构建（output: standalone）
 pnpm start        # 跑构建产物
 npx tsc --noEmit  # 类型检查
+pnpm test:pdf-editor     # PDF 编辑器引擎测试
+pnpm test:pdf-editor:ui  # PDF 编辑器界面测试（先起好站点，见 docs/pdf-editor.md）
 npx biome check <文件>   # 代码检查与格式
 ```
 

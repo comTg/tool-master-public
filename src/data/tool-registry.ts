@@ -108,6 +108,8 @@ const SIZE_HINTS: Record<string, { width: number; height: number }> = {
   "code-runner": { width: 940, height: 660 },
   map: { width: 900, height: 620 },
   kanban: { width: 960, height: 640 },
+  // 全局快捷键、整窗拖放、PDFium 与改字 Worker、按需下载的几十 MB 字体，保持 iframe 隔离且不注册组件加载器。
+  "pdf-editor": { width: 1280, height: 860 },
   "pdf-merge": { width: 880, height: 640 },
   "pdf-split": { width: 900, height: 660 },
   "pdf-organizer": { width: 980, height: 700 },

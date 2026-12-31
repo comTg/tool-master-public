@@ -3,8 +3,8 @@ import {
   Archive,
   AudioLines,
   Barcode,
-  Blend,
   Binary,
+  Blend,
   Braces,
   Brush,
   Calculator,
@@ -29,6 +29,7 @@ import {
   FileDown,
   FileImage,
   FileJson,
+  FilePenLine,
   FileStack,
   FileText,
   FileType2,
@@ -59,9 +60,9 @@ import {
   Ruler,
   ScanSearch,
   ScanText,
-  Signature,
   Scissors,
   Shrink,
+  Signature,
   Spline,
   Stamp,
   Table,
@@ -241,7 +242,8 @@ export const ToolApp = [
     list: [
       {
         title: "Markdown 转换",
-        description: "仿 Typora 导出：GitHub 主题排版、纸面实时预览，导出 HTML 或另存为 PDF，支持本地图片，纯浏览器本地处理不上传",
+        description:
+          "仿 Typora 导出：GitHub 主题排版、纸面实时预览，导出 HTML 或另存为 PDF，支持本地图片，纯浏览器本地处理不上传",
         icon: FileType2,
         href: "/tool/markdown-converter",
         bgColor: "bg-slate-50",
@@ -270,6 +272,14 @@ export const ToolApp = [
         href: "/tool/table-cleaner",
         bgColor: "bg-emerald-50",
         iconColor: "text-emerald-600",
+      },
+      {
+        title: "PDF 编辑器",
+        description: "直接修改 PDF 里的文字和图片，批注、页面整理、表单、签章、涂黑与加密，纯浏览器本地处理不上传",
+        icon: FilePenLine,
+        href: "/tool/pdf-editor",
+        bgColor: "bg-teal-50",
+        iconColor: "text-teal-600",
       },
       {
         title: "PDF 合并",

@@ -16,6 +16,7 @@
 - **包管理器只用 pnpm**（`preinstall` 用 `only-allow pnpm` 强制）。安装依赖到根：`pnpm add -w <pkg>`。
 - 本机 Bash 环境经 fnm 管理 node/pnpm；构建 `pnpm build`（等价 `next build --no-lint`），lint 用 Biome（`pnpm lint`）。
 - UI 组件库为 shadcn 风格，位于 `src/components/ui/*`；类名合并用 `@/lib/utils` 的 `cn()`；图标用 `lucide-react`；轻提示用 `sonner` 的 `toast`。
+- PDF 编辑器（`src/lib/pdf-editor/`、`src/components/tool/pdf-editor/`）自成一套引擎，改它之前先读 [docs/pdf-editor.md](docs/pdf-editor.md)。
 - 优先复用已装依赖：`pdf-lib`/`pdfjs-dist`（PDF）、`jszip`+`file-saver`（打包下载）、`sharp`、`jsqr`/`qrcode.react`、`dexie`（IndexedDB）等。
 
 ## 新增一个工具（标准流程）

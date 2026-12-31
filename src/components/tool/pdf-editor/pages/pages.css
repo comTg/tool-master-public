@@ -1,0 +1,198 @@
+.pdf-editor {
+  & .pg-root {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    background: var(--pe-bench);
+    user-select: none;
+  }
+  & .pg-root:focus-visible {
+    outline: 0;
+  }
+
+  & .pg-bar {
+    position: sticky;
+    top: 10px;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    margin: 10px auto 0;
+    padding: 4px 8px;
+    background: var(--pe-surface);
+    border: 1px solid var(--pe-line);
+    border-radius: 8px;
+    box-shadow: var(--pe-shadow);
+  }
+  & .pg-bar button {
+    border-color: transparent;
+    background: transparent;
+    padding: 0 7px;
+    gap: 4px;
+  }
+  & .pg-bar .divider {
+    margin: 0 6px;
+  }
+  & .pg-count {
+    padding: 0 8px 0 4px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  & .pg-bar button.pg-delete:not(:disabled) {
+    color: var(--pe-danger);
+  }
+  & .pg-bar input.pg-size {
+    flex: none;
+    width: 96px;
+    margin: 0 4px 0 16px;
+  }
+
+  & .pg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, var(--pg-cell));
+    justify-content: center;
+    align-content: start;
+    gap: 8px;
+    padding: 18px 24px 72px;
+  }
+  & .pg-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: none;
+  }
+  & .pg-card:hover:not(.pg-add) {
+    background: color-mix(in srgb, var(--pe-text) 6%, transparent);
+  }
+  & .pg-card[aria-selected="true"] {
+    background: var(--pe-accent-soft);
+  }
+  & .pg-card.pg-moving {
+    opacity: 0.4;
+  }
+  & .pg-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--pg-size);
+    height: var(--pg-size);
+  }
+  & .pg-paper {
+    position: relative;
+    background: #fff;
+    box-shadow: var(--pe-shadow);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+  & .pg-card[aria-selected="true"] .pg-paper {
+    outline-color: var(--pe-accent);
+  }
+  & .pg-check {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--pe-accent);
+    color: var(--pe-accent-ink);
+    box-shadow: var(--pe-shadow);
+  }
+  & .pg-num {
+    min-width: 22px;
+    padding: 0 6px;
+    border-radius: 9px;
+    text-align: center;
+    font-size: 11.5px;
+    line-height: 18px;
+    color: var(--pe-muted);
+  }
+  & .pg-card[aria-selected="true"] .pg-num {
+    background: var(--pe-accent);
+    color: var(--pe-accent-ink);
+    font-weight: 600;
+  }
+
+  & .pg-add {
+    cursor: default;
+  }
+  & .pg-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 100px;
+    border: 1.5px dashed color-mix(in srgb, var(--pe-muted) 60%, transparent);
+    border-radius: var(--pe-radius);
+  }
+  & .pg-drop button {
+    padding: 0 8px;
+  }
+  & .pg-drop.pg-over {
+    border-color: var(--pe-accent);
+    background: var(--pe-accent-soft);
+  }
+  & .pg-drop.pg-over * {
+    pointer-events: none;
+  }
+
+  & .pg-marquee {
+    position: absolute;
+    z-index: 4;
+    border: 1px solid var(--pe-accent);
+    background: var(--pe-accent-soft);
+    pointer-events: none;
+  }
+  & .pg-insert {
+    position: absolute;
+    z-index: 4;
+    border-radius: 1px;
+    background: var(--pe-accent);
+    pointer-events: none;
+  }
+  & .pg-ghost {
+    position: fixed;
+    z-index: 30;
+    padding: 3px 10px;
+    border-radius: 4px;
+    background: var(--pe-accent);
+    color: var(--pe-accent-ink);
+    font-weight: 600;
+    box-shadow: var(--pe-shadow);
+    pointer-events: none;
+  }
+}
+
+.pdf-editor {
+  &[data-narrow] .pg-bar {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    width: auto;
+    margin: 8px;
+    max-width: none;
+    overflow-x: auto;
+  }
+  &[data-narrow] .pg-bar > * {
+    flex: none;
+  }
+  &[data-narrow] .pg-grid {
+    padding: 8px 8px 24px;
+  }
+  @media (pointer: coarse) {
+    & .pg-card {
+      touch-action: pan-y;
+    }
+  }
+}
